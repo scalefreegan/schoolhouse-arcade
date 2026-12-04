@@ -15,7 +15,7 @@ import { useArcade } from "../state.tsx";
  */
 export function Attract({ signedOut = false }: { signedOut?: boolean }) {
   return signedOut ? (
-    <Title to="signin" signedOut />
+    <Title to="signin" />
   ) : (
     <PlayerTitle />
   );
@@ -54,7 +54,7 @@ function ArcadePicker({ signed }: { signed: Signed }) {
   );
 }
 
-function Title({ to, signedOut = false, children }: { to: string; signedOut?: boolean; children?: ReactNode }) {
+function Title({ to, children }: { to: string; children?: ReactNode }) {
   useEffect(() => {
     const start = () => {
       sfx.coin();

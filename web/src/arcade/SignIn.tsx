@@ -3,7 +3,9 @@ import { ARCADE_NAME_MAX, cleanArcadeName } from "../../shared/arcades.ts";
 import type { ArcadeSummary } from "../../shared/wire.ts";
 import { ApiError, choosePin, makeArcade } from "../api/client.ts";
 import { GOOGLE_CLIENT_ID, supabase } from "../auth.ts";
+import { startGuest } from "../guest.ts";
 import { go } from "../router.ts";
+import { sfx } from "../sound.ts";
 import { PinPad } from "./PinPad.tsx";
 
 // The grown-up's door: signing in on this device, making the arcade, and
@@ -174,12 +176,30 @@ export function SignIn({ joining = false }: { joining?: boolean }) {
           </>
         )}
         <EmailCode onError={setError} />
+        {/* The third way: no sign-in at all. A guest plays with nothing saved (web/src/guest.ts). */}
+        {!joining && (
+          <>
+            <p className="font-display my-4 text-xs text-dim">or</p>
+            <button
+              type="button"
+              className="btn w-full"
+              onClick={() => {
+                sfx.coin();
+                startGuest();
+                go("players");
+              }}
+            >
+              Play as guest
+            </button>
+            <p className="mt-2 mb-0 text-dim">Nothing is saved</p>
+          </>
+        )}
         {error && (
           <p role="alert" className="mt-3 mb-0 text-cyan">
             {error}
           </p>
         )}
-        <button type="button" className="btn btn-quiet mt-4" onClick={() => go("home")}>
+        <button type="button" className="btn btn-quiet mt-4!" onClick={() => go("home")}>
           Back
         </button>
       </div>

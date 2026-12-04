@@ -1,7 +1,8 @@
 # What is stored where
 
 Schoolhouse Arcade keeps who plays and what they have earned in a local
-Postgres 17 database, `schoolhouse_arcade`. Game ids, level ids, avatar
+Postgres 17 database, `schoolhouse_arcade`. (The hosted arcade being built
+moves it to Supabase: see "Hosted (v2)" under the tables.) Game ids, level ids, avatar
 ids and colour ids come from `web/shared/` and are the keys the database
 uses, which is why an id never changes once live. Mirrors Lean Into It's `docs/DATA.md`.
 
@@ -32,6 +33,40 @@ uses, which is why an id never changes once live. Mirrors Lean Into It's `docs/D
 
 The high score tables are queries over `plays`. Which card comes next is
 worked out from a player's latest `answers`.
+
+### Hosted (v2, being built: beads epic `arc-vhp`)
+
+The hosted arcade keeps the tables above and adds arcades, so that many
+households and classrooms share one database and never see each other
+(`docs/PRD.md`, "v2: the hosted arcade").
+
+| Table | One row is | Written by |
+|---|---|---|
+| `arcades` | one account: a household or a classroom (`kind`), its name | `scripts/db/arcades.ts` |
+| `arcade_members` | a grown-up who may sign a device in to an arcade: Supabase's user id for them, and `role` (`owner` or `grownup`) | `scripts/db/arcades.ts` |
+
+- `players` and `prizes` get `arcade_id`; every other table hangs off a
+  player and so belongs to that player's arcade. The PIN's hash (and its
+  wrong-try lock) is per arcade. The round clocks' key becomes one secret
+  in the server's environment.
+- The migration that adds them puts every existing row into one household
+  arcade, "Home", so the family's history comes across whole.
+- Every function in `scripts/db/` that reads or writes a player's rows
+  takes the arcade id and checks the player is in it.
+- Sign-in lives in Supabase's own `auth` schema, never in our tables: our
+  rows hold a grown-up's user id, never an email or a password. About a
+  child we keep a first name or nickname, a character, and what they played
+  and earned.
+- Where it runs: one Supabase Postgres project (no staging for now: a pull
+  request's preview saves nothing, and a new migration is first applied to
+  a copy restored from the nightly backup). The app connects through Supabase's pooler (transaction mode);
+  migrations use the direct connection, applied by CI before code that
+  needs them is deployed, and written expand-then-contract so the deploy
+  before keeps working while the next rolls out.
+- Supabase's Data API does not reach our tables and row level security is
+  on: only our server reads the database.
+- Deleting an arcade deletes every row of it, its ticket ledger included:
+  the one time ledger rows go.
 
 **An answer is a number or text.** Comet Cards answers in numbers
 (`answers.given`); Sound Machine answers in text (`answers.given_text`,

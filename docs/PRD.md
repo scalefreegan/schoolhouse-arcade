@@ -37,6 +37,25 @@ all answers below are final for v1):
 | Stack | Match Lean Into It: React 19 + Vite 8 + TS strict, Vite middleware API behind `wrap()`, Tailwind 4, oxlint, `node --test`, beads (prefix `arc`); **port 38900** |
 | Repo | **Private** for now, `github.com/scalefreegan/schoolhouse-arcade`, **AGPL-3.0-only** |
 
+## v2: the hosted arcade
+
+Decided 2026-12-04, after a first-grade teacher asked to use it with a
+class. Being built (beads epic `arc-vhp`); until it ships, the Mac server
+above is what runs. These replace the v1 rows for Hosting and Players and
+the first Non-goal; everything else stands.
+
+| Decision | Choice |
+|---|---|
+| Hosting | **Vercel and Supabase.** Vercel serves the built app and runs the API as one function over the same route handlers. Supabase holds the Postgres database and the sign-in. A push to `main` migrates the database and then deploys; every pull request gets a preview that saves nothing. No staging database for now (Supabase's free plan has two projects); a change to the schema is first tried on a copy restored from the nightly backup. Not a long-running server, and not the Mac behind a tunnel |
+| The Mac | **Retired once the family has moved.** The family's players, plays, stars, tickets, badges, prizes and hand-overs are copied into a household arcade, checked player by player, and then the Mac's server, Dock app and backup job are turned off |
+| Accounts | **An account is an arcade**: a *household* or a *classroom*, with its own players, prizes, grown-up PIN and high score tables. Nothing is shared or shown between arcades |
+| Who signs in | **Grown-ups only**, with Google, Microsoft or a link sent by email. Not Apple (it needs a paid developer account). Google's own button on our page (Supabase's ID-token sign-in), so Google's screen names the arcade's site, never `<project>.supabase.co`; Microsoft starts with Supabase's redirect. The arcade has its own domain. A second grown-up (a parent, a co-teacher) joins by an invite |
+| Children | **Never sign in.** A child is a first name or a nickname and a character in a grown-up's arcade: no email, no password, no account |
+| Devices | **A grown-up signs the device in once**; it stays signed in, and a child picks their character on "Who is playing?" as before. Signing out is behind the PIN. In a class the teacher signs in each tablet. No class join code for home devices (not now) |
+| The PIN | **Stays, one per arcade**, as the lock on a shared device for what costs real money. The arcade's owner sets the first one just after making the arcade |
+| Guest | **Play without signing in, and nothing is kept**: any cabinet, worked out in the browser, no tickets, badges or prizes |
+| Privacy | **Keep almost nothing about a child**, no analytics, no ads. A privacy policy and terms; a teacher confirms the school allows it; a grown-up can export or delete the whole arcade |
+
 ## Vocabulary
 
 | Word | Meaning |
@@ -62,6 +81,9 @@ all answers below are final for v1):
 | **Badge** | A mastery achievement, earned once |
 | **Prize** | A real-world reward with a ticket price and sometimes a badge it needs |
 | **Grown-up area** | The PIN-locked screens where prizes are set and handed over |
+| **Arcade** | (v2) One account: a household or a classroom, with its own players, prizes, PIN and high scores |
+| **Member** | (v2) A grown-up who can sign a device in to an arcade: its owner, or one invited |
+| **Guest** | (v2) Someone playing without a signed-in arcade. Nothing they play is kept |
 
 ## User flow
 
@@ -697,9 +719,39 @@ out; it is not a safe. A forgotten PIN is reset at the Mac:
   never points already earned. No ads, no streak guilt, no timers on when
   to come back.
 
+### When hosted (v2)
+
+The first three points above are the Mac's. On a public host they become:
+
+- **The wall.** Every route still goes through `wrap()`. The Host must be
+  one of an exact list (the site's own name, this deploy's Vercel name,
+  localhost in development), never a pattern; the Origin must match it;
+  the request must come from the app; and it must carry a signed-in
+  grown-up's session, except the routes that sign in and make an arcade.
+- **Every request acts in one arcade**, the session's. A player, prize or
+  play named in a request that is not that arcade's is refused as if it
+  did not exist. A test plays two arcades against each other.
+- **The database is read only by our server.** Supabase's Data API does
+  not reach our tables, and row level security is on, so the public key the
+  browser holds reads nothing.
+- **What costs real money is behind the arcade's PIN**, checked on the
+  server on every such request, with its wrong-try lock kept in the
+  database (a hosted function remembers nothing between requests).
+- **What is kept about a child**: a first name or nickname, a character,
+  and their plays, stars, tickets, badges and hand-overs. About a grown-up:
+  the sign-in identity Supabase keeps (our tables hold only its user id).
+  Nothing else, and nothing sent anywhere else. A grown-up can export the
+  arcade, or delete it and everything in it.
+- **Schools.** A teacher making a classroom confirms the school allows it
+  (the school-authorization route in the US children's privacy rule,
+  COPPA, and student records under FERPA). The privacy policy says the
+  above in plain words.
+
 ## Non-goals (v1)
 
 - Logins, accounts, or play away from home (a later sync could add it).
+  *Taken up by v2, above: grown-ups sign in; children still never do.*
+- (v2) A class join code for home devices, Apple sign-in, payments.
 - Multiplication, division or numbers past 20 in Comet Cards.
 - Speech input, or speech made while the game runs (Sound Machine's clips
   are made ahead of time).
@@ -715,6 +767,11 @@ web/src/        the arcade: shell (arcade/), sprites, sound, one folder per game
 scripts/db/     the schema, migrations, setup CLI and the row-level functions
 docs/           this file, DATA.md (what is stored where), ART.md (the sprites)
 ```
+
+Hosted (v2): the same folders. The built `web/` is served by Vercel; the
+route table in `web/server/api.ts` runs in one Vercel function as well as
+in the dev server; the database is Supabase's Postgres, reached through its
+pooler; sign-in is Supabase Auth, checked by the server on every request.
 
 ## What the first PRs contain
 

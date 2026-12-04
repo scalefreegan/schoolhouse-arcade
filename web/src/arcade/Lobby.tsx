@@ -1,11 +1,11 @@
-import { GAMES, type GameInfo } from "../../shared/games.ts";
+import { GROUPS, type GameInfo, gamesIn, suggestHref } from "../../shared/games.ts";
 import { GAME_SCREENS } from "../games/index.ts";
 import { useGuest } from "../guest.ts";
 import { go, href } from "../router.ts";
 import { sfx } from "../sound.ts";
 import { Picture, Sprite } from "../sprites/Sprite.tsx";
 import { useArcade } from "../state.tsx";
-import { Hud } from "./Hud.tsx";
+import { GrownupsButton, Hud } from "./Hud.tsx";
 
 /** One cabinet on the floor: a lit marquee, a screen, and what it teaches. */
 function Cabinet({ game }: { game: GameInfo }) {
@@ -58,27 +58,46 @@ function CounterDoor() {
   );
 }
 
-/** The arcade floor: every cabinet, then the Prize Counter. */
+/** The arcade floor: Math, Reading, then the Prize Counter; last, a quiet way to suggest a game. */
 export function Lobby() {
   // A guest has no tickets to trade and no way behind the PIN.
   const guest = useGuest() !== null;
   return (
     <main className="screen">
-      <Hud>{guest && <LeaveGuest />}</Hud>
+      <Hud>{guest ? <LeaveGuest /> : <GrownupsButton />}</Hud>
       <h1 className="font-display glow mt-10 mb-0 text-center text-cyan text-[clamp(1rem,3.4vw,1.75rem)]">Pick a game</h1>
       {guest && <p className="mt-2 mb-0 text-center text-dim">Guest play: not saved</p>}
-      <div className="mt-8 flex flex-wrap justify-center gap-4">
-        {GAMES.map((g) => (
-          <Cabinet key={g.id} game={g} />
-        ))}
-        {!guest && <CounterDoor />}
-        <div className="panel flex w-full max-w-sm flex-col items-center justify-center gap-4 py-6 text-center text-dim">
-          <span className="font-display text-base">? ? ?</span>
-          <span>More cabinets are on the delivery truck.</span>
-        </div>
-      </div>
+      {GROUPS.map((group) => (
+        <section key={group.id} aria-labelledby={`floor-${group.id}`} className="mt-10">
+          <h2 id={`floor-${group.id}`} className="font-display glow m-0 text-center text-cyan text-[clamp(1.125rem,4vw,2rem)]">
+            {group.title}
+          </h2>
+          <div className="mt-6 flex flex-wrap justify-center gap-4">
+            {gamesIn(group.id).map((g) => (
+              <Cabinet key={g.id} game={g} />
+            ))}
+          </div>
+        </section>
+      ))}
       {!guest && (
-        <p className="mt-10 mb-0 text-center">
+        <section aria-labelledby="floor-prizes" className="mt-10">
+          <h2 id="floor-prizes" className="font-display glow m-0 text-center text-yellow text-[clamp(1.125rem,4vw,2rem)]">
+            Prizes
+          </h2>
+          <div className="mt-6 flex flex-wrap justify-center gap-4">
+            <CounterDoor />
+          </div>
+        </section>
+      )}
+      {/* For a grown-up: quiet, last, and nothing like a cabinet. It opens the device's own mail app. */}
+      <p className="mt-12 mb-0 text-center text-dim">
+        Grown-ups: have an idea?{" "}
+        <a href={suggestHref()} className="inline-flex min-h-14 items-center text-dim underline">
+          Suggest a new game
+        </a>
+      </p>
+      {!guest && (
+        <p className="mt-2 mb-0 text-center">
           <a href={href("grownups")} className="text-dim">
             Grown-ups
           </a>

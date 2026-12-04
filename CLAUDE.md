@@ -21,6 +21,7 @@ web/shared/roundid.ts    newRoundId(): the id a round keeps through every try at
 web/shared/guest.ts      guest play: the wall (refuseIfGuest(), before every request) and a round scored in the browser (guestReply())
 web/shared/within.ts     within(): a limit on a wait (getting a round ready, starting it, saving it)
 web/shared/rules.ts      each live game's rules, by game id (the server scores with these)
+web/shared/legal.ts      the privacy page and the terms, as data; /privacy and /terms as plain addresses
 web/shared/tickets.ts    what a play pays: the arcade's bonuses, the reasons on a ledger row
 web/shared/badges.ts     every badge and the pure test for whether it is earned
 web/shared/prizes.ts     what a prize may be (pictures, limits), what a PIN is
@@ -70,7 +71,8 @@ web/src/AuthGate.tsx     the door when sign-in is on: signed out, an invite to a
 web/src/signed.ts        past the door: the grown-up's arcades, the one in use, switching (useSigned)
 web/src/arcade/          the shell: Attract (title), Players, Lobby (the floor), Hud,
                          PrizeCounter, Grownups (in sections: Family, Players, Prizes,
-                         Tickets, Settings), PinPad, TicketsWon, SoundCheck, SignIn, Join
+                         Tickets, Settings), PinPad, TicketsWon, SoundCheck, SignIn, Join,
+                         Legal (the privacy page and the terms)
 web/src/games/index.ts   each live cabinet's screen, by game id
 web/src/games/Cabinet.tsx  any cabinet's flow: set up, the server's clock, the round, saving, results
 web/src/games/           Setup, Results, Scores, format: the screens every cabinet shares
@@ -96,6 +98,7 @@ scripts/db/badges.ts     badges earned
 scripts/db/prizes.ts     the shelf and hand-overs; handOverPrize() spends tickets
 scripts/db/settings.ts   the server's own settings (the round-clock key when ARCADE_CLOCK_SECRET is not set)
 scripts/db/limits.ts     limits every instance shares: the PIN's wrong-try lock, rounds started a minute
+scripts/db/whole.ts      a whole arcade at once: export all it holds, delete every row of it
 scripts/db/migrations/   the SQL that reaches a database (generated, committed)
 scripts/tests/testdb.mjs freshDb(): an in-process PGlite with the real migrations
 scripts/db/backup*.mjs   npm run db:backup: pg_dump into backups/, newest 14 kept
@@ -197,7 +200,21 @@ follows these, and replaces the Mac-only rules as it lands:
   (`mayChooseFirst()` in `pin.ts`), and never replaces one that exists.
 - **Tickets are a ledger** (`ticket_events`): rows are added, never updated
   or deleted. Whatever reads a balance and then pays or spends against it
-  does so in one transaction that takes `lockPlayer()` first.
+  does so in one transaction that takes `lockPlayer()` first. The one
+  exception: an arcade's owner may delete the whole arcade
+  (`deleteArcade()` in `scripts/db/whole.ts`), and its ledger goes with it;
+  no row is ever deleted on its own.
+- **An arcade can be taken away whole** (`POST /api/grownup/delete`): its
+  owner, with sign-in on, behind the PIN, with its name typed exactly; one
+  transaction, and no row of it is left in any table. A test walks every
+  table, so a new table that can hold an arcade's rows must be seeded in
+  `web/server/whole.test.ts` and emptied by `deleteArcade()`. Any grown-up
+  of it downloads all it holds first (`GET /api/grownup/export`): names and
+  play, never an account id, an email or the PIN.
+- **The privacy page and the terms are data** (`web/shared/legal.ts`), true
+  to the schema: when what is kept, where, or who handles it changes, they
+  change in the same pull request, with `LEGAL_UPDATED`. They are readable
+  signed out, by a guest, and at `/privacy` and `/terms`.
 - **A play is settled all or nothing** (`settlePlay()` in
   `web/server/plays.ts`): the play, its stars, its badges and its tickets.
   A game supplies only `pay()`; bonuses and badges are the arcade's. And
@@ -286,7 +303,8 @@ follows these, and replaces the Mac-only rules as it lands:
 - **Letters to be read are lower case in `--font-letters`** (`.sm-letter`):
   the display face has no true small letters.
 - Each table is read and written by one module under `scripts/db/`, whose
-  functions take the player id.
+  functions take the player id. `scripts/db/whole.ts` alone reads across
+  them all, for one arcade.
 - Files under `web/shared/` and `scripts/db/*.ts` are run directly by Node
   (type stripping): explicit `.ts` import extensions, erasable syntax only.
 - **Colours mean one thing each**: cyan is the game talking, magenta is the

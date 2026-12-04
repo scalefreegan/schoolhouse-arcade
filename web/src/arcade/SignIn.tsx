@@ -6,6 +6,7 @@ import { GOOGLE_CLIENT_ID, supabase } from "../auth.ts";
 import { startGuest } from "../guest.ts";
 import { go } from "../router.ts";
 import { sfx } from "../sound.ts";
+import { LegalLinks } from "./Legal.tsx";
 import { PinPad } from "./PinPad.tsx";
 
 // The grown-up's door: signing in on this device, making the arcade, and
@@ -202,6 +203,7 @@ export function SignIn({ joining = false }: { joining?: boolean }) {
         <button type="button" className="btn btn-quiet mt-4!" onClick={() => go("home")}>
           Back
         </button>
+        <LegalLinks className="mt-2" />
       </div>
     </main>
   );
@@ -255,6 +257,7 @@ export function MakeArcade({ email, onMade, onSignOut }: { email: string | null;
             Make the arcade
           </button>
         </div>
+        <LegalLinks className="mt-2" />
       </form>
     </main>
   );

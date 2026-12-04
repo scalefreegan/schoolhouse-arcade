@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { legalPath } from "../shared/legal.ts";
 
 // Hash routing: the app is one page served by the dev server, and a hash
 // route survives a reload and a home-screen relaunch without any server
@@ -10,6 +11,11 @@ import { useEffect, useState } from "react";
 //   #/play/<game>   a game (ids in shared/games.ts)
 //   #/prizes        the Prize Counter: tickets, the shelf, badges
 //   #/grownups      behind the PIN: prizes, tickets by hand, players
+//   #/privacy       what is kept, and what is not (shared/legal.ts)
+//   #/terms         the terms
+// The last two also answer at /privacy and /terms: a link from outside
+// (Google's sign-in screen) needs a plain address. Hosted, any path serves
+// the one page (scripts/vercel-build.mjs); here it becomes the hash route.
 
 export interface Route {
   name: string;
@@ -21,6 +27,9 @@ function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   return { name: parts[0] ?? "home", ...(parts[1] ? { arg: parts[1] } : {}), ...(parts[1] && parts[2] ? { sub: parts[2] } : {}) };
 }
+
+const plain = legalPath(window.location.pathname);
+if (plain) window.history.replaceState(null, "", `/${href(plain)}`);
 
 // A new route starts at the top: once, here, before any useRoute listener.
 window.addEventListener("hashchange", () => window.scrollTo(0, 0));

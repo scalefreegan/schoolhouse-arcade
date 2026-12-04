@@ -100,7 +100,12 @@ export function PlayerForm({ editing, onDone, onCancel, guest = false, send }: {
               spellCheck={false}
               autoFocus={!guest}
               placeholder={guest ? GUEST_NAME : "AAA"}
+              aria-describedby="name-hint"
             />
+            {/* For the grown-up at their shoulder: never a full name (the privacy page says so too). */}
+            <span id="name-hint" className="mt-2 block text-dim">
+              A first name or a nickname
+            </span>
           </label>
           {error && (
             <p role="alert" className="panel panel-cyan mt-4 text-cyan">

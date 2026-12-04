@@ -215,6 +215,31 @@ Migrations are applied by hash (`scripts/db/migrations.mjs`), not by
 drizzle-kit's `migrate` or `push`, so two branches that each add a migration
 can merge in either order without one being skipped.
 
+### Rehearse it on the family's data before merging
+
+There is no staging database, so before a pull request that adds a
+migration is merged:
+
+```sh
+npm run db:backup             # if the newest backup is old
+npm run db:check-migration    # scripts/db/check-migration.mjs
+```
+
+It restores the newest `backups/schoolhouse_arcade-*.dump` into a scratch
+database it makes and names itself (`schoolhouse_arcade_check_<stamp>_<pid>`),
+applies the migrations this checkout has and the backup lacks, compares
+every player's tickets, plays, answers, stars, badges and hand-overs before
+and after, and drops the scratch database, whatever happened. It prints
+players by id, never by name, and exits 1 on any difference. It reaches the
+server through its maintenance database (`CHECK_SERVER_URL`, default
+`postgres://localhost/postgres`), never through `DATABASE_URL`, and creates
+and drops only names with that prefix, so it cannot touch the real
+database. `SCHOOLHOUSE_ARCADE_BACKUPS_DIR` points it at the backups from a
+worktree.
+
+Production is migrated by CI on `main` before the code is deployed
+(`docs/HOSTING.md`, "Deploys").
+
 ## Branches and worktrees
 
 A linked git worktree never uses the real database: with no `DATABASE_URL`

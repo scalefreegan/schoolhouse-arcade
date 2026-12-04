@@ -116,7 +116,10 @@ test("making an arcade: a name, and the grown-up's tick, from everyone", async (
   const post = async (body: unknown) => request<Reply<ArcadeSummary>>(me, "POST", "/arcades", body, await as(ms));
   assert.equal((await post({ name: "   ", consent: true })).status, 400);
   assert.equal((await post({ name: "x".repeat(41), consent: true })).status, 400);
-  for (const consent of [undefined, false, "yes"]) assert.equal((await post({ name: "Room 4", consent })).status, 400, "the tick is required");
+  for (const consent of [undefined, false, "yes"]) {
+    const refused = await post({ name: "Room 4", consent });
+    assert.deepEqual([refused.status, refused.body.error], [400, "Tick the box to say you're an adult."], "the tick is required");
+  }
   // A kind sent from an old page changes nothing: every new arcade is a "household".
   const room = await post({ kind: "classroom", name: "Room 4", consent: true });
   assert.equal(room.status, 201);

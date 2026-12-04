@@ -201,7 +201,7 @@ export interface MeReply {
 /** POST /api/me/arcades: a new arcade, owned by the grown-up signed in. */
 export interface MakeArcadeRequest {
   name: string;
-  /** Required: "I'm a parent or guardian, or my school says it's OK." */
+  /** Required: "I'm an adult." */
   consent: true;
 }
 

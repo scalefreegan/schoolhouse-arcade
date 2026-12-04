@@ -34,10 +34,8 @@ export async function handleMe(req: IncomingMessage, res: ServerResponse): Promi
   const body = await readJsonBody<Partial<MakeArcadeRequest>>(req);
   const name = cleanArcadeName(body.name);
   if (!name) throw new HttpError(400, "Give the arcade a name.");
-  // Whoever makes an arcade says they are a parent or guardian, or that their
-  // school says it is OK (under the US children's privacy rule, COPPA, a
-  // school may consent for its pupils). Only that, and when, is kept.
-  if (body.consent !== true) throw new HttpError(400, "Tick the box to say you're a parent or guardian, or your school says it's OK.");
+  // Whoever makes an arcade ticks "I'm an adult." Only that, and when, is kept.
+  if (body.consent !== true) throw new HttpError(400, "Tick the box to say you're an adult.");
   const owned = (await mine()).filter((a) => a.role === "owner");
   if (owned.length >= MAX_OWNED_ARCADES) throw new HttpError(409, `You have ${MAX_OWNED_ARCADES} arcades already.`);
   const made = await createArcade(db, { kind: "household", name, owner: session.userId, consent: true });

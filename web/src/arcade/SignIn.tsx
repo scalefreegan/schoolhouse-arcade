@@ -213,7 +213,7 @@ export function MakeArcade({ email, onMade, onSignOut }: { email: string | null;
         </label>
         <label className="mt-4 flex min-h-14 cursor-pointer items-start gap-3">
           <input type="checkbox" className="mt-1 size-6 shrink-0 accent-[var(--cyan)]" checked={consent} onChange={(ev) => setConsent(ev.target.checked)} />
-          <span>I'm a parent or guardian, or my school says it's OK.</span>
+          <span>I'm an adult.</span>
         </label>
         {error && (
           <p role="alert" className="mt-3 mb-0 text-cyan">

@@ -34,8 +34,8 @@ export const EXAMPLE_PRIZES: readonly { name: string; icon: string; cost: number
 ];
 
 /** Make an arcade, with the example prizes on its shelf, and its owner when
- *  one is given. `consent`: its maker confirmed they are a parent or
- *  guardian, or their school says it is OK (only that, and when, is kept). */
+ *  one is given. `consent`: its maker ticked "I'm an adult." (only that,
+ *  and when, is kept). */
 export async function createArcade(db: Db, input: { kind: ArcadeKind; name: string; owner?: string; consent?: boolean }): Promise<ArcadeRow> {
   if (!ARCADE_KINDS.includes(input.kind)) throw new Error(`no such kind of arcade: ${input.kind}`);
   return db.transaction(async (tx) => {

@@ -24,7 +24,7 @@ export const arcades = pgTable("arcades", {
   kind: text("kind").notNull(),
   name: text("name").notNull(),
   pinHash: text("pin_hash"),
-  /** When the grown-up who made it confirmed they are a parent or guardian, or their school says it is OK. Null for Home (made by migration). */
+  /** When the grown-up who made it ticked "I'm an adult." Null for Home (made by migration). */
   consentAt: tz("consent_at"),
   createdAt: tz("created_at").notNull().defaultNow(),
 });

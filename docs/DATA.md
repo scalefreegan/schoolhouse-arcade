@@ -65,7 +65,7 @@ beads epic `arc-vhp`).
 - A new arcade (`createArcade()`, `scripts/db/arcades.ts`, made by a
   signed-in grown-up at `POST /api/me/arcades`, who becomes its owner)
   starts with the three example prizes on its shelf. It is made only once
-  they tick "I'm a parent or guardian, or my school says it's OK"; the time
+  they tick "I'm an adult"; the time
   is kept in `arcades.consent_at` (migration `0007_arcade_consent`; null for
   Home). A grown-up owns at most five.
 - Sign-in lives in Supabase's own `auth` schema, never in our tables: our

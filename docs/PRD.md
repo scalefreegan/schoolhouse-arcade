@@ -48,13 +48,13 @@ the first Non-goal; everything else stands.
 |---|---|
 | Hosting | **Vercel and Supabase.** Vercel serves the built app and runs the API as one function over the same route handlers. Supabase holds the Postgres database and the sign-in. A push to `main` migrates the database and then deploys; every pull request gets a preview that saves nothing. No staging database for now (Supabase's free plan has two projects); a change to the schema is first tried on a copy restored from the nightly backup. Not a long-running server, and not the Mac behind a tunnel |
 | The Mac | **Retired once the family has moved.** The family's players, plays, stars, tickets, badges, prizes and hand-overs are copied into a household arcade, checked player by player, and then the Mac's server, Dock app and backup job are turned off |
-| Accounts | **An account is an arcade**: a *household* or a *classroom*, with its own players, prizes, grown-up PIN and high score tables. Nothing is shared or shown between arcades |
+| Accounts | **An account is an arcade**: a family or a group (a class is a group), with its own players, prizes, grown-up PIN and high score tables. Making one asks only its name, and a tick from the grown-up: "I'm a parent or guardian, or my school says it's OK" (when is kept). No separate kind for a class. Nothing is shared or shown between arcades |
 | Who signs in | **Grown-ups only**, with Google, Microsoft or a link sent by email. Not Apple (it needs a paid developer account). Google's own button on our page (Supabase's ID-token sign-in), so Google's screen names the arcade's site, never `<project>.supabase.co`; Microsoft starts with Supabase's redirect. The arcade has its own domain. A second grown-up (a parent, a co-teacher) joins by an invite |
 | Children | **Never sign in.** A child is a first name or a nickname and a character in a grown-up's arcade: no email, no password, no account |
 | Devices | **A grown-up signs the device in once**; it stays signed in, and a child picks their character on "Who is playing?" as before. Signing out is behind the PIN. In a class the teacher signs in each tablet. No class join code for home devices (not now) |
 | The PIN | **Stays, one per arcade**, as the lock on a shared device for what costs real money. The arcade's owner sets the first one just after making the arcade |
 | Guest | **Play without signing in, and nothing is kept**: any cabinet, worked out in the browser, no tickets, badges or prizes |
-| Privacy | **Keep almost nothing about a child**, no analytics, no ads. A privacy policy and terms; a teacher confirms the school allows it; a grown-up can export or delete the whole arcade |
+| Privacy | **Keep almost nothing about a child**, no analytics, no ads. A privacy policy and terms; whoever makes an arcade ticks that they are a parent or guardian, or that their school says it's OK; a grown-up can export or delete the whole arcade |
 
 ## Vocabulary
 
@@ -81,7 +81,7 @@ the first Non-goal; everything else stands.
 | **Badge** | A mastery achievement, earned once |
 | **Prize** | A real-world reward with a ticket price and sometimes a badge it needs |
 | **Grown-up area** | The PIN-locked screens where prizes are set and handed over |
-| **Arcade** | (v2) One account: a household or a classroom, with its own players, prizes, PIN and high scores |
+| **Arcade** | (v2) One account: a family or a group, with its own players, prizes, PIN and high scores |
 | **Member** | (v2) A grown-up who can sign a device in to an arcade: its owner, or one invited |
 | **Guest** | (v2) Someone playing without a signed-in arcade. Nothing they play is kept |
 
@@ -742,9 +742,10 @@ The first three points above are the Mac's. On a public host they become:
   the sign-in identity Supabase keeps (our tables hold only its user id).
   Nothing else, and nothing sent anywhere else. A grown-up can export the
   arcade, or delete it and everything in it.
-- **Schools.** A teacher making a classroom confirms the school allows it
-  (the school-authorization route in the US children's privacy rule,
-  COPPA, and student records under FERPA). The privacy policy says the
+- **Consent.** Whoever makes an arcade ticks "I'm a parent or guardian, or
+  my school says it's OK", and when is kept (`arcades.consent_at`): the
+  parent's own say-so, or the school-authorization route in the US
+  children's privacy rule, COPPA (student records: FERPA). The privacy policy says the
   above in plain words.
 
 ## Non-goals (v1)

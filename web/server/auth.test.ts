@@ -97,7 +97,7 @@ test("with sign-in on, no route acts without a session, and a new grown-up makes
   const before = await request<MeReply>(me, "GET", "/", undefined, await as(ada));
   assert.deepEqual([before.body.auth, before.body.user?.id, before.body.arcades], [true, ada, []]);
 
-  const made = await request<Reply<ArcadeSummary>>(me, "POST", "/arcades", { kind: "household", name: "  The   Lovelaces " }, await as(ada));
+  const made = await request<Reply<ArcadeSummary>>(me, "POST", "/arcades", { name: "  The   Lovelaces ", consent: true }, await as(ada));
   assert.equal(made.status, 201);
   assert.deepEqual({ ...made.body, id: "" }, { id: "", kind: "household", name: "The Lovelaces", role: "owner", pinSet: false });
   assert.equal((await request<PlayersReply>(players, "GET", "/", undefined, await as(ada))).body.players.length, 0);
@@ -110,24 +110,25 @@ test("with sign-in on, no route acts without a session, and a new grown-up makes
   assert.equal((await request(grownup, "GET", "/", undefined, await as(ada, { "x-grownup-pin": "4821" }))).status, 200);
 });
 
-test("making an arcade: a name, a kind, and for a class the school's OK", async (t) => {
+test("making an arcade: a name, and the grown-up's tick, from everyone", async (t) => {
   const { as, query } = await signedIn(t);
   const ms = randomUUID();
   const post = async (body: unknown) => request<Reply<ArcadeSummary>>(me, "POST", "/arcades", body, await as(ms));
-  assert.equal((await post({ kind: "castle", name: "x" })).status, 400);
-  assert.equal((await post({ kind: "household", name: "   " })).status, 400);
-  assert.equal((await post({ kind: "household", name: "x".repeat(41) })).status, 400);
-  assert.deepEqual([(await post({ kind: "classroom", name: "Room 4" })).status], [400], "a class needs the school's OK");
-  const room = await post({ kind: "classroom", name: "Room 4", schoolConfirmed: true });
+  assert.equal((await post({ name: "   ", consent: true })).status, 400);
+  assert.equal((await post({ name: "x".repeat(41), consent: true })).status, 400);
+  for (const consent of [undefined, false, "yes"]) assert.equal((await post({ name: "Room 4", consent })).status, 400, "the tick is required");
+  // A kind sent from an old page changes nothing: every new arcade is a "household".
+  const room = await post({ kind: "classroom", name: "Room 4", consent: true });
   assert.equal(room.status, 201);
+  assert.equal(room.body.kind, "household");
   const [row] = (await query(
-    "select school_confirmed_at, (select count(*)::int from arcade_members where arcade_id = a.id) members, (select count(*)::int from prizes where arcade_id = a.id) prizes from arcades a where id = $1",
+    "select consent_at, (select count(*)::int from arcade_members where arcade_id = a.id) members, (select count(*)::int from prizes where arcade_id = a.id) prizes from arcades a where id = $1",
     [room.body.id],
-  )) as { school_confirmed_at: Date | null; members: number; prizes: number }[];
-  assert.ok(row.school_confirmed_at instanceof Date);
+  )) as { consent_at: Date | null; members: number; prizes: number }[];
+  assert.ok(row.consent_at instanceof Date);
   assert.deepEqual([row.members, row.prizes], [1, 3], "its owner, and the example shelf");
-  for (let i = 2; i <= 5; i++) assert.equal((await post({ kind: "household", name: `Home ${i}` })).status, 201);
-  assert.equal((await post({ kind: "household", name: "One too many" })).status, 409);
+  for (let i = 2; i <= 5; i++) assert.equal((await post({ name: `Home ${i}`, consent: true })).status, 201);
+  assert.equal((await post({ name: "One too many", consent: true })).status, 409);
 });
 
 test("a grown-up acts only in their own arcades: naming another is refused, and its players do not exist", async (t) => {
@@ -135,7 +136,7 @@ test("a grown-up acts only in their own arcades: naming another is refused, and 
   const ada = randomUUID();
   const bea = randomUUID();
   const mine = (await createArcade(db, { kind: "household", name: "Ada's", owner: ada })).id;
-  const theirs = (await createArcade(db, { kind: "classroom", name: "Bea's class", owner: bea, schoolConfirmed: true })).id;
+  const theirs = (await createArcade(db, { kind: "household", name: "Bea's group", owner: bea, consent: true })).id;
   const zoe = (await request<Player>(players, "POST", "/", { name: "Zoe", avatar: "rex" }, await as(bea))).body.id;
 
   const named = await request<Reply<PlayersReply>>(players, "GET", "/", undefined, await as(ada, { [ARCADE_HEADER]: theirs }));

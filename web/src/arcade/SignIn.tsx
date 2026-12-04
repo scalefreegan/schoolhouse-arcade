@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ARCADE_NAME_MAX, cleanArcadeName, type ArcadeKind } from "../../shared/arcades.ts";
+import { ARCADE_NAME_MAX, cleanArcadeName } from "../../shared/arcades.ts";
 import type { ArcadeSummary } from "../../shared/wire.ts";
 import { ApiError, choosePin, makeArcade } from "../api/client.ts";
 import { GOOGLE_CLIENT_ID, supabase } from "../auth.ts";
@@ -180,15 +180,14 @@ export function SignIn() {
   );
 }
 
-/** A grown-up's first arcade: for their family, or for their class. */
+/** A grown-up's first arcade: one name for their family or group, and their say-so. */
 export function MakeArcade({ email, onMade, onSignOut }: { email: string | null; onMade: (a: ArcadeSummary) => void; onSignOut: () => void }) {
-  const [kind, setKind] = useState<ArcadeKind | null>(null);
   const [name, setName] = useState("");
-  const [school, setSchool] = useState(false);
+  const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const clean = cleanArcadeName(name);
-  const ready = kind !== null && clean !== null && (kind === "household" || school);
+  const ready = clean !== null && consent;
 
   const submit = async (ev: FormEvent) => {
     ev.preventDefault();
@@ -196,7 +195,7 @@ export function MakeArcade({ email, onMade, onSignOut }: { email: string | null;
     setBusy(true);
     setError(null);
     try {
-      onMade(await makeArcade({ kind, name: clean, ...(kind === "classroom" ? { schoolConfirmed: true } : {}) }));
+      onMade(await makeArcade({ name: clean, consent: true }));
     } catch (e) {
       setError(message(e));
       setBusy(false);
@@ -208,29 +207,14 @@ export function MakeArcade({ email, onMade, onSignOut }: { email: string | null;
       <form className="panel panel-cyan w-full max-w-xl" onSubmit={submit}>
         <h1 className="font-display glow m-0 text-sm text-cyan">Make your arcade</h1>
         {email && <p className="mt-3 mb-0 text-dim">Signed in as {email}</p>}
-        <p className="mt-4 mb-2">Who is it for?</p>
-        <div className="grid grid-cols-2 gap-3" role="group" aria-label="Who is it for?">
-          {(
-            [
-              ["household", "My family"],
-              ["classroom", "My class"],
-            ] as const
-          ).map(([k, label]) => (
-            <button key={k} type="button" className="panel pick font-display text-xs" aria-pressed={kind === k} onClick={() => setKind(k)}>
-              {label}
-            </button>
-          ))}
-        </div>
         <label className="mt-4 block">
-          Its name
-          <input className="field field-plain" value={name} maxLength={ARCADE_NAME_MAX} onChange={(ev) => setName(ev.target.value)} placeholder={kind === "classroom" ? "Room 4" : "The Lovelaces"} />
+          A name for your family or group
+          <input className="field field-plain" value={name} maxLength={ARCADE_NAME_MAX} onChange={(ev) => setName(ev.target.value)} placeholder="The Lovelaces" />
         </label>
-        {kind === "classroom" && (
-          <label className="mt-4 flex min-h-14 cursor-pointer items-start gap-3">
-            <input type="checkbox" className="mt-1 size-6 shrink-0 accent-[var(--cyan)]" checked={school} onChange={(ev) => setSchool(ev.target.checked)} />
-            <span>My school allows me to use this arcade with my class. It keeps only each child's first name or nickname, their character, and what they play.</span>
-          </label>
-        )}
+        <label className="mt-4 flex min-h-14 cursor-pointer items-start gap-3">
+          <input type="checkbox" className="mt-1 size-6 shrink-0 accent-[var(--cyan)]" checked={consent} onChange={(ev) => setConsent(ev.target.checked)} />
+          <span>I'm a parent or guardian, or my school says it's OK.</span>
+        </label>
         {error && (
           <p role="alert" className="mt-3 mb-0 text-cyan">
             {error}

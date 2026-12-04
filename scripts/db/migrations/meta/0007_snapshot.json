@@ -1,5 +1,5 @@
 {
-  "id": "e1c574f0-653f-4af8-bc90-7a209a1533c7",
+  "id": "070ea8eb-e052-4f57-bdb8-10080b2f9359",
   "prevId": "f58f5c7a-4f0d-4e0b-8ab2-3c1fe780268f",
   "version": "7",
   "dialect": "postgresql",
@@ -244,8 +244,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "school_confirmed_at": {
-          "name": "school_confirmed_at",
+        "consent_at": {
+          "name": "consent_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

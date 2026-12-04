@@ -8,7 +8,7 @@
 //
 // A player is a row picked on the "Who is playing?" screen, and every
 // personal row hangs off it. Each player and each prize belongs to one
-// arcade (a household or a classroom); arcades never see each other. Game ids, level ids, avatar
+// arcade (a family or a group); arcades never see each other. Game ids, level ids, avatar
 // ids and colour ids are the ones in web/shared/, which is why they must
 // never change once live.
 
@@ -16,7 +16,7 @@ import { bigint, bigserial, boolean, index, integer, pgTable, primaryKey, smalli
 
 const tz = (name: string) => timestamp(name, { withTimezone: true });
 
-/** One account: a household or a classroom (`kind`), with its own players,
+/** One account: a family or a group, with its own players,
  *  prizes, PIN and high score tables. `pin_hash` is the grown-up PIN's salted
  *  hash (web/server/pin.ts), null until the first is chosen. */
 export const arcades = pgTable("arcades", {
@@ -24,8 +24,8 @@ export const arcades = pgTable("arcades", {
   kind: text("kind").notNull(),
   name: text("name").notNull(),
   pinHash: text("pin_hash"),
-  /** A classroom's teacher confirmed, when making it, that their school allows it. Null for a household. */
-  schoolConfirmedAt: tz("school_confirmed_at"),
+  /** When the grown-up who made it confirmed they are a parent or guardian, or their school says it is OK. Null for Home (made by migration). */
+  consentAt: tz("consent_at"),
   createdAt: tz("created_at").notNull().defaultNow(),
 });
 

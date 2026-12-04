@@ -101,7 +101,7 @@ The arcade is moving to Vercel and Supabase, with grown-up accounts
 (`docs/PRD.md`, "v2: the hosted arcade"; `docs/DATA.md`, "Hosted (v2)").
 Until it ships, the rules below describe what runs. Work on the epic
 follows these, and replaces the Mac-only rules as it lands:
-- **An account is an arcade** (household or classroom). Every route acts
+- **An account is an arcade** (a family or a group). Every route acts
   only in the session's arcade, from one function, `arcadeOf(req)`; a
   player, prize or play id from a request that is not in that arcade is
   refused as missing. A test plays two arcades against each other

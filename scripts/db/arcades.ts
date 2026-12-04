@@ -1,7 +1,8 @@
 // Arcades and their grown-ups: the only code that reads or writes the
-// arcades and arcade_members tables. An arcade is one account, a household
-// or a classroom; every player and prize belongs to one, and nothing is
-// shared or shown between them.
+// arcades and arcade_members tables. An arcade is one account, a family or
+// a group; every player and prize belongs to one, and nothing is shared or
+// shown between them. `kind` predates that: every arcade made is a
+// "household" (Home is one); the value stays, since rows are keyed on it.
 //
 // Erasable TypeScript only, like schema.ts: `node --test` imports it as is.
 
@@ -33,14 +34,14 @@ export const EXAMPLE_PRIZES: readonly { name: string; icon: string; cost: number
 ];
 
 /** Make an arcade, with the example prizes on its shelf, and its owner when
- *  one is given. `schoolConfirmed`: a classroom's teacher said their school
- *  allows it (only that, and when, is kept). */
-export async function createArcade(db: Db, input: { kind: ArcadeKind; name: string; owner?: string; schoolConfirmed?: boolean }): Promise<ArcadeRow> {
+ *  one is given. `consent`: its maker confirmed they are a parent or
+ *  guardian, or their school says it is OK (only that, and when, is kept). */
+export async function createArcade(db: Db, input: { kind: ArcadeKind; name: string; owner?: string; consent?: boolean }): Promise<ArcadeRow> {
   if (!ARCADE_KINDS.includes(input.kind)) throw new Error(`no such kind of arcade: ${input.kind}`);
   return db.transaction(async (tx) => {
     const [row] = await tx
       .insert(arcades)
-      .values({ kind: input.kind, name: input.name, ...(input.schoolConfirmed ? { schoolConfirmedAt: new Date() } : {}) })
+      .values({ kind: input.kind, name: input.name, ...(input.consent ? { consentAt: new Date() } : {}) })
       .returning(columns);
     await tx.insert(prizes).values(EXAMPLE_PRIZES.map((p) => ({ ...p, arcadeId: row.id })));
     if (input.owner) await tx.insert(arcadeMembers).values({ arcadeId: row.id, userId: input.owner, role: "owner" });

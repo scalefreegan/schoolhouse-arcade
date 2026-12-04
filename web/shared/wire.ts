@@ -200,10 +200,9 @@ export interface MeReply {
 
 /** POST /api/me/arcades: a new arcade, owned by the grown-up signed in. */
 export interface MakeArcadeRequest {
-  kind: "household" | "classroom";
   name: string;
-  /** A classroom only, and required for one: the teacher says their school allows it. */
-  schoolConfirmed?: boolean;
+  /** Required: "I'm a parent or guardian, or my school says it's OK." */
+  consent: true;
 }
 
 /** One level of one game, for one player, as a grown-up sees it. */

@@ -1,8 +1,7 @@
-// What an arcade (one account: a household or a classroom) may be called,
-// shared by the make-an-arcade screen and the server that checks it.
-
-export const ARCADE_KINDS = ["household", "classroom"] as const;
-export type ArcadeKind = (typeof ARCADE_KINDS)[number];
+// What an arcade (one account: a family or a group) may be called, shared
+// by the make-an-arcade screen and the server that checks it. A grown-up
+// makes every arcade the same way; each is stored with kind "household"
+// (arcades.kind, scripts/db/arcades.ts), the kind Home has.
 
 export const ARCADE_NAME_MAX = 40;
 

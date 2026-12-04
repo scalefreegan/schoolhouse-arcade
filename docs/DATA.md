@@ -21,7 +21,7 @@ uses, which is why an id never changes once live. Mirrors Lean Into It's `docs/D
 
 | Table | One row is | Written by |
 |---|---|---|
-| `arcades` | one account: a household or a classroom (`kind`), its `name`, and its grown-up PIN's hash (`pin_hash`, null until chosen) | `scripts/db/arcades.ts` |
+| `arcades` | one account: a family or a group, its `name`, its grown-up PIN's hash (`pin_hash`, null until chosen), and when its maker gave their consent (`consent_at`). `kind` is `household` for every arcade (Home and every new one) | `scripts/db/arcades.ts` |
 | `arcade_members` | a grown-up who may sign a device in to an arcade: Supabase Auth's user id for them, and `role` (`owner` or `grownup`) | `scripts/db/arcades.ts` |
 | `players` | someone on an arcade's "Who is playing?" screen: its `arcade_id`, a name, a character (`avatar`) and its `colour` (null: its own look) | `scripts/db/players.ts` |
 | `plays` | one finished round, scored by the server; `round_id` is the round's own id | `scripts/db/plays.ts` |
@@ -39,7 +39,7 @@ worked out from a player's latest `answers`.
 
 ### Arcades
 
-Many households and classrooms share one database and never see each other
+Many families and groups share one database and never see each other
 (`docs/PRD.md`, "v2: the hosted arcade"; the rest of it is being built,
 beads epic `arc-vhp`).
 
@@ -64,10 +64,10 @@ beads epic `arc-vhp`).
   in the arcade, so their functions take the player id alone.
 - A new arcade (`createArcade()`, `scripts/db/arcades.ts`, made by a
   signed-in grown-up at `POST /api/me/arcades`, who becomes its owner)
-  starts with the three example prizes on its shelf. A classroom is made only
-  once its teacher confirms their school allows it; the time is kept in
-  `arcades.school_confirmed_at` (migration `0007_arcade_school_confirmed`;
-  null for a household). A grown-up owns at most five.
+  starts with the three example prizes on its shelf. It is made only once
+  they tick "I'm a parent or guardian, or my school says it's OK"; the time
+  is kept in `arcades.consent_at` (migration `0007_arcade_consent`; null for
+  Home). A grown-up owns at most five.
 - Sign-in lives in Supabase's own `auth` schema, never in our tables: our
   rows hold a grown-up's user id, never an email or a password. About a
   child we keep a first name or nickname, a character, and what they played

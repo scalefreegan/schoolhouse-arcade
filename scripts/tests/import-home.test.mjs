@@ -7,7 +7,7 @@ import { freshDb } from "./testdb.mjs";
 // into the hosted one. Two PGlites stand in for the two: a source holding a
 // family, and a fresh target as a first deploy leaves it.
 
-const OWNER = "6b210082-0000-4000-8000-000000000001";
+const OWNER = "00000000-0000-4000-8000-000000000001";
 
 async function home(query) {
   const [{ id }] = await query(`select id::text as id from arcades where kind = 'household' order by created_at, id limit 1`);
@@ -20,7 +20,7 @@ async function seedFamily(query) {
   const arcade = await home(query);
   await query(`update arcades set pin_hash = 'scrypt$test$hash' where id = $1`, [arcade]);
   const ids = [];
-  for (const [name, avatar] of [["AARON", "rex"], ["EMERSON", "robot"], ["HAWTHORN", "owl"]]) {
+  for (const [name, avatar] of [["PIP", "rex"], ["MAX", "robot"], ["ROO", "owl"]]) {
     const [{ id }] = await query(`insert into players (arcade_id, name, avatar, colour, created_at) values ($1, $2, $3, 'cyan', '2026-11-24T18:00:00.123456Z') returning id::text as id`, [arcade, name, avatar]);
     ids.push(id);
   }
@@ -76,7 +76,7 @@ test("a dry run checks everything and keeps nothing", async (t) => {
   assert.deepEqual(await target.query(`select id from prizes order by id`), prizesBefore);
   const [{ pin_hash }] = await target.query(`select pin_hash from arcades`);
   assert.equal(pin_hash, null);
-  assert.ok(formatReport(report).some((l) => l.startsWith("EMERSON")));
+  assert.ok(formatReport(report).some((l) => l.startsWith("MAX")));
 });
 
 test("--commit copies the family whole: every row, id, timestamp and balance, the PIN, and the owner", async (t) => {
@@ -145,7 +145,7 @@ test("different migrations on the two are refused", async (t) => {
 test("no owner, or not a user id, is refused", async (t) => {
   const { source, target } = await pair(t);
   await seedFamily(source.query);
-  for (const owner of [undefined, "", "aaron", "6b210082"]) {
+  for (const owner of [undefined, "", "someone", "00000000"]) {
     await assert.rejects(importHome({ source: source.query, target: target.query, owner, commit: true }), (e) => e instanceof Refused && /--owner/.test(e.message));
   }
   assert.equal(await count(target.query, "players"), 0);

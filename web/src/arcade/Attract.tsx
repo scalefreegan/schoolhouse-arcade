@@ -15,7 +15,7 @@ import { useArcade } from "../state.tsx";
  */
 export function Attract({ signedOut = false }: { signedOut?: boolean }) {
   return signedOut ? (
-    <Title to="signin" signedOut />
+    <Title to="signin" />
   ) : (
     <PlayerTitle />
   );
@@ -54,7 +54,7 @@ function ArcadePicker({ signed }: { signed: Signed }) {
   );
 }
 
-function Title({ to, signedOut = false, children }: { to: string; signedOut?: boolean; children?: ReactNode }) {
+function Title({ to, children }: { to: string; children?: ReactNode }) {
   useEffect(() => {
     const start = () => {
       sfx.coin();
@@ -96,7 +96,7 @@ function Title({ to, signedOut = false, children }: { to: string; signedOut?: bo
       </div>
 
       <p className="font-display glow blink mt-14 text-yellow text-[clamp(0.875rem,3vw,1.5rem)]">Press start</p>
-      {!signedOut && <p className="mt-6 text-dim">Tap the screen or press any key</p>}
+      <p className="mt-6 text-dim">Tap the screen or press any key</p>
       {children}
     </main>
   );

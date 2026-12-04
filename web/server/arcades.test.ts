@@ -12,7 +12,6 @@ import { readClock, startClock } from "./clock.ts";
 import { handleCounter } from "./counter.ts";
 import { rawDb, setDb } from "./db.ts";
 import { handleGrownup } from "./grownup.ts";
-import { resetPinGuard } from "./pin.ts";
 import { handlePlayers } from "./players.ts";
 import { handlePlays } from "./plays.ts";
 import { playedClock, request, type Sent } from "./testhttp.ts";
@@ -37,7 +36,6 @@ const ARCADE_HEADER = "x-test-arcade";
 async function twoArcades(t: { after: (fn: () => unknown) => void }) {
   const fresh = await freshDb();
   setDb(fresh.db);
-  resetPinGuard();
   const home = (await homeArcade(fresh.db))!;
   const school = (await createArcade(fresh.db, { kind: "classroom", name: "Room 4", owner: randomUUID() })).id;
   setArcadeResolver(async (req) => {

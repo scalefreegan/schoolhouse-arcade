@@ -8,6 +8,7 @@ import type { BoardReply, PlayReply, PlayRequest, ProgressReply, RoundStartReply
 import { awardBadges, badgesOf } from "../../scripts/db/badges.ts";
 import { findPlayer, lockPlayer } from "../../scripts/db/players.ts";
 import { bestsOf, board, lastPlayOf, opensOf, playOfRound, rankOf, recentAnswers, recordPlay, starsOf, tallyOf, type BoardKey, type BoardRow, type StoredPlay } from "../../scripts/db/plays.ts";
+import { countInWindow } from "../../scripts/db/limits.ts";
 import { addTickets, balanceOf, linesOf } from "../../scripts/db/tickets.ts";
 import { arcadeOf } from "./arcade.ts";
 import { readClock, startClock, type RoundOf } from "./clock.ts";
@@ -158,15 +159,24 @@ async function storedReply(db: Db, arcadeId: string, playerId: string, roundId: 
   return found && replyOf(db, arcadeId, found.at, found.told);
 }
 
+/** How many rounds one player may start in a minute. A real round takes far
+ *  longer than two seconds (a countdown, then every card or word), so no
+ *  child at a screen comes near it; something starting rounds in a loop does. */
+export const ROUND_STARTS_PER_MINUTE = 30;
+
 /** A round begins: the server notes the time, in a clock the browser keeps
  *  for the round and sends back with it. */
-async function startRound(req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function startRound(req: IncomingMessage, res: ServerResponse, now: number = Date.now()): Promise<void> {
   const db = rawDb();
   const arcade = await arcadeOf(req, db);
   const body = await readJsonBody<Partial<RoundStartRequest>>(req);
   rulesFor(body.gameId);
   const playerId = await playerFor(db, arcade, body.playerId);
   if (!isUuid(body.roundId)) throw new HttpError(400, "This page is too old to start a round. Reload it.");
+  // Counted in the database: every server instance sees the same count.
+  if ((await countInWindow(db, `round-start:${playerId}`, 60_000, now)) > ROUND_STARTS_PER_MINUTE) {
+    throw new HttpError(429, "Slow down! Wait a minute, then play again.", "slow_down");
+  }
   const clock = await startClock(db, { playerId, gameId: body.gameId as string, roundId: body.roundId.toLowerCase() });
   sendJson(res, 201, { clock } satisfies RoundStartReply);
 }

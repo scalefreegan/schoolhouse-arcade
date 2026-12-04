@@ -11,7 +11,7 @@ import { addTickets, balanceOf, balances, recentLedger } from "../../scripts/db/
 import { arcadeOf, roleOf } from "./arcade.ts";
 import { authOn } from "./auth.ts";
 import { toPrize, toWon } from "./counter.ts";
-import { rawDb, type Db } from "./db.ts";
+import { hosted, rawDb, type Db } from "./db.ts";
 import { HttpError, isUuid, methodNotAllowed, pathSegments, readJsonBody, sendJson } from "./http.ts";
 import { atThisMac } from "./origin.ts";
 import { changePin, mayChooseFirst, pinIsSet, requirePin, setFirstPin, type FirstPinBy } from "./pin.ts";
@@ -113,9 +113,12 @@ export async function handleGrownup(req: IncomingMessage, res: ServerResponse): 
 
   if (what === "pin" && id === undefined) {
     // Who may choose the first PIN: with sign-in on, the arcade's signed-in
-    // owner; on the Mac at home, whoever is at the Mac itself.
+    // owner; on the Mac at home, whoever is at the Mac itself. Hosted, never
+    // "at the Mac": a copy on the internet has no Mac, and a socket address
+    // there says nothing about who is asking (arcadeOf has already refused a
+    // hosted copy without sign-in).
     const role = await roleOf(req, db, arcade);
-    const by: FirstPinBy = authOn() ? { signIn: true, owner: role === "owner" } : { signIn: false, atMac: atThisMac(req.headers.host, req.socket.remoteAddress) };
+    const by: FirstPinBy = authOn() || hosted() ? { signIn: true, owner: role === "owner" } : { signIn: false, atMac: atThisMac(req.headers.host, req.socket.remoteAddress) };
     if (req.method === "GET") {
       const set = await pinIsSet(db, arcade);
       return sendJson(res, 200, { set, mayChoose: !set && mayChooseFirst(by) } satisfies PinState);

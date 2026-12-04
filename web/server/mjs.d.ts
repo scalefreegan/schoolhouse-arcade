@@ -54,6 +54,11 @@ declare module "*/scripts/vercel-build.mjs" {
   type Route = { src: string; dest?: string; headers?: Record<string, string>; continue?: boolean } | { handle: "filesystem" };
   export const RUNTIME: string;
   export const ROUTES: Route[];
+  /** The routes for a build with this environment (the CSP names its Supabase project). */
+  export function routesFor(env?: Record<string, string | undefined>): Route[];
+  /** The headers every response carries. */
+  export function securityHeaders(env?: Record<string, string | undefined>): Record<string, string>;
+  export function contentSecurityPolicy(supabaseUrl: string | undefined): string;
   export const FUNCTION_CONFIG: { runtime: string; handler: string; launcherType: string; shouldAddHelpers: boolean; supportsResponseStreaming: boolean };
   /** Writes .vercel/output; `app: false` reuses an existing web/dist. */
   export function vercelBuild(opts?: { app?: boolean }): Promise<string>;

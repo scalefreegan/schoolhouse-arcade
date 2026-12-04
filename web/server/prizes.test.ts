@@ -39,7 +39,6 @@ type Reply<T> = T & ErrorReply;
 async function arcade(t: { after: (fn: () => unknown) => void }, opts: { pin?: boolean } = {}) {
   const fresh = await freshDb();
   setDb(fresh.db);
-  resetPinGuard();
   t.after(async () => {
     setDb(null);
     await fresh.close();
@@ -270,7 +269,7 @@ test("nothing behind the PIN happens without it: no PIN, a wrong PIN and a malfo
     for (const pin of [undefined, "0000", "48211", ""]) {
       const headers: Record<string, string> = { ...from, ...(pin === undefined ? {} : { "x-grownup-pin": pin }) };
       for (const [method, url, body] of behindThePin(em, candy.id)) {
-        resetPinGuard(); // this test is about the wall, not the lock
+        await resetPinGuard(rawDb(), (await homeArcade(rawDb()))!); // this test is about the wall, not the lock
         const sent = await request<ErrorReply>(grownup, method, url, body, headers, address);
         assert.deepEqual([sent.status, sent.body.code], [401, "pin_wrong"], `${method} ${url} from ${address} with ${JSON.stringify(pin)}`);
       }

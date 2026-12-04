@@ -1,9 +1,11 @@
-// Who may call the API: this Mac or a device on the home network, from this
-// app's own pages. A leaf module (no imports), so any route can use it
-// without a cycle; api.ts applies sameOrigin, homeHost and fromApp in wrap(),
-// and grownup.ts asks atThisMac before it takes a first PIN.
+// Who may call the API, from this app's own pages. At home: this Mac or a
+// device on the home network (homeHost). Hosted: the site's own names and
+// this deployment's, exactly (publicHost). A leaf module (no imports), so any
+// route can use it without a cycle; api.ts applies the host check, sameOrigin
+// and fromApp in wrap(), and grownup.ts asks atThisMac before it takes a
+// first PIN on the Mac (never when hosted: there the arcade's owner does).
 //
-// Unlike the sibling apps, this one is served to the home network on
+// Unlike the sibling apps, the Mac's copy is served to the home network on
 // purpose: the game is played on a tablet, the database is on the Mac.
 
 /**
@@ -54,6 +56,29 @@ export function homeHost(host: string | undefined, also: readonly string[] = [])
   if (loopbackName(name) || privateIpv4(name)) return true;
   if (also.includes(name)) return true;
   return /^[a-z0-9]([a-z0-9-]*[a-z0-9])?\.local$/.test(name);
+}
+
+/** A plain DNS name of two or more labels: no scheme, port, path or wildcard. */
+const DNS_NAME = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/;
+
+/**
+ * The names a hosted copy answers to, exactly: ARCADE_PUBLIC_HOSTS (comma
+ * or space separated: the site's own names, e.g. schoolhouse-arcade.app and
+ * www.schoolhouse-arcade.app) and the names Vercel gives this deployment
+ * (VERCEL_URL, VERCEL_BRANCH_URL, VERCEL_PROJECT_PRODUCTION_URL). Never a
+ * pattern: anything that is not a plain name is dropped. Lower-case.
+ */
+export function publicHosts(env: Record<string, string | undefined>): string[] {
+  const raw = [env.ARCADE_PUBLIC_HOSTS, env.VERCEL_URL, env.VERCEL_BRANCH_URL, env.VERCEL_PROJECT_PRODUCTION_URL].join(" ");
+  const names = raw.split(/[\s,]+/).map((n) => n.trim().toLowerCase()).filter((n) => DNS_NAME.test(n));
+  return [...new Set(names)];
+}
+
+/** A hosted copy's Host check: one of `allowed`, exactly (a port is never
+ *  part of a public name, so a Host with one is refused). */
+export function publicHost(host: string | undefined, allowed: readonly string[]): boolean {
+  if (!host) return false;
+  return allowed.includes(host.toLowerCase());
 }
 
 /** A socket address that only this machine can have: ::1 or 127/8. A server

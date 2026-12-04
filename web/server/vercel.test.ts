@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Player, PlayersReply } from "../shared/wire.ts";
 import { freshDb } from "../../scripts/tests/testdb.mjs";
-import { FUNCTION_CONFIG, ROUTES as VERCEL_ROUTES } from "../../scripts/vercel-build.mjs";
+import { FUNCTION_CONFIG, ROUTES as VERCEL_ROUTES, contentSecurityPolicy, routesFor } from "../../scripts/vercel-build.mjs";
 import { ROUTES, wrap } from "./api.ts";
 import { NO_DATABASE, poolConfig, setDb } from "./db.ts";
 import { handlePlayers } from "./players.ts";
@@ -66,4 +66,30 @@ test("the deploy sends all of /api to the function before any file, and the rest
   assert.deepEqual(VERCEL_ROUTES.at(-1), { src: "^/(.*)$", dest: "/index.html" });
   // Vercel's helpers would read the body before readJsonBody() could.
   assert.equal(FUNCTION_CONFIG.shouldAddHelpers, false);
+});
+
+test("every response carries the security headers: only this site's code runs, Google's button and the Supabase project aside, and no page may frame the arcade", () => {
+  const routes = routesFor({ VITE_ARCADE_SUPABASE_URL: "https://abc.supabase.co/" });
+  const first = routes[0] as { src: string; headers: Record<string, string>; continue: boolean };
+  assert.equal(first.src, "^/(.*)$", "first, for every path");
+  assert.equal(first.continue, true);
+  const headers = first.headers;
+  const csp = Object.fromEntries(
+    headers["content-security-policy"].split("; ").map((d) => {
+      const [k, ...v] = d.split(" ");
+      return [k, v.join(" ")];
+    }),
+  );
+  assert.equal(csp["default-src"], "'self'");
+  assert.equal(csp["script-src"], "'self' https://accounts.google.com/gsi/client");
+  assert.equal(csp["frame-ancestors"], "'none'");
+  assert.equal(csp["object-src"], "'none'");
+  assert.equal(csp["connect-src"], "'self' https://accounts.google.com/gsi/ https://abc.supabase.co wss://abc.supabase.co");
+  assert.ok(!csp["script-src"].includes("unsafe") && !csp["default-src"].includes("unsafe"), "no inline or eval'd script");
+  assert.equal(csp["style-src"], "'self' 'unsafe-inline' https://accounts.google.com/gsi/style", "inline styles: Google's button sets them");
+  assert.equal(headers["x-content-type-options"], "nosniff");
+  assert.equal(headers["referrer-policy"], "strict-origin-when-cross-origin");
+  assert.match(headers["permissions-policy"], /camera=\(\)/);
+  // Without sign-in configured, no Supabase origin is let in.
+  assert.equal(contentSecurityPolicy(undefined).includes("supabase"), false);
 });

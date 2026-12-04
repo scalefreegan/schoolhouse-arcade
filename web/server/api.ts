@@ -2,11 +2,12 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 import type { ErrorReply } from "../shared/wire.ts";
 import { handleCounter } from "./counter.ts";
-import { checkDatabase, setDb, type Db } from "./db.ts";
+import { authOn, requireSession } from "./auth.ts";
+import { checkDatabase, hosted, setDb, type Db } from "./db.ts";
 import { handleGrownup } from "./grownup.ts";
 import { handleMe } from "./me.ts";
 import { HttpError, INTERNAL_ERROR, sendJson } from "./http.ts";
-import { fromApp, homeHost, sameOrigin } from "./origin.ts";
+import { fromApp, homeHost, publicHost, publicHosts, sameOrigin } from "./origin.ts";
 import { tailnetHosts } from "./tailnet.ts";
 import { handlePlayers } from "./players.ts";
 import { handlePlays } from "./plays.ts";
@@ -14,11 +15,11 @@ import { handlePlays } from "./plays.ts";
 // The whole "backend": the route table below, served by one middleware on
 // the Vite dev server and, hosted, by one Vercel function (vercel.ts), both
 // through apiDispatch(). Same shape as Lean Into It's, with one difference:
-// this server is reachable from the home network (a tablet plays, the Mac
-// keeps score), so the wall in wrap() admits a private address as well as
-// localhost.
+// the Mac's copy is reachable from the home network (a tablet plays, the
+// Mac keeps score), so its wall admits a private address as well as
+// localhost; a hosted copy admits only its own names (hostAdmitted()).
 
-export { fromApp, homeHost, sameOrigin };
+export { fromApp, homeHost, publicHost, publicHosts, sameOrigin };
 
 export type Handler = (req: IncomingMessage, res: ServerResponse) => void | Promise<void>;
 
@@ -26,19 +27,34 @@ export type Handler = (req: IncomingMessage, res: ServerResponse) => void | Prom
 const TAILNET: readonly string[] = tailnetHosts();
 
 /**
- * Every route goes through here: the home-host, same-origin and
- * from-the-app checks first, then a JSON error envelope for anything
- * thrown. No exceptions: a route that bypasses wrap() is the bug the rule
- * in CLAUDE.md exists to prevent.
+ * Whether this copy answers to a request's Host. Hosted (on Vercel): one of
+ * the site's own names or this deployment's, exactly (origin.ts
+ * publicHosts: ARCADE_PUBLIC_HOSTS and Vercel's own). On the Mac: this
+ * machine, the home network, or the set Tailscale name (homeHost). The
+ * environment is read on every request: nothing is kept between them.
+ */
+export function hostAdmitted(host: string | undefined, also: readonly string[] = TAILNET, env: NodeJS.ProcessEnv = process.env): boolean {
+  return hosted(env) ? publicHost(host, publicHosts(env)) : homeHost(host, also);
+}
+
+/**
+ * Every route goes through here: the host, same-origin and from-the-app
+ * checks first; then, with sign-in on, a grown-up's session (every route
+ * needs one; which arcade it acts in is arcade.ts's); then a JSON error
+ * envelope for anything thrown. No exceptions: a route that bypasses wrap()
+ * is the bug the rule in CLAUDE.md exists to prevent.
  */
 export function wrap(fn: Handler, also: readonly string[] = TAILNET): Handler {
   return (req, res) => {
-    if (!homeHost(req.headers.host, also) || !sameOrigin(req.headers.origin, req.headers.host) || !fromApp(req.headers)) {
+    if (!hostAdmitted(req.headers.host, also) || !sameOrigin(req.headers.origin, req.headers.host) || !fromApp(req.headers)) {
       sendJson(res, 403, { error: "cross-origin request refused" } satisfies ErrorReply);
       return;
     }
     return Promise.resolve()
-      .then(() => fn(req, res))
+      .then(async () => {
+        if (authOn()) await requireSession(req);
+        return fn(req, res);
+      })
       .catch((e) => {
         const known = e instanceof HttpError;
         const status = known ? e.status : 500;

@@ -12,7 +12,6 @@ import { configureAuth, sessionOf, supabaseUrl } from "./auth.ts";
 import { setDb } from "./db.ts";
 import { handleGrownup } from "./grownup.ts";
 import { handleMe } from "./me.ts";
-import { resetPinGuard } from "./pin.ts";
 import { handlePlayers } from "./players.ts";
 import { request } from "./testhttp.ts";
 
@@ -46,7 +45,6 @@ async function keys() {
 async function signedIn(t: { after: (fn: () => unknown) => void }) {
   const fresh = await freshDb();
   setDb(fresh.db);
-  resetPinGuard();
   const k = await keys();
   configureAuth({ url: URL_, keys: k.jwks });
   t.after(async () => {
@@ -178,10 +176,20 @@ test("sign-in off is the Mac at home: Home for every request, and never on a hos
   assert.equal((await request(me, "POST", "/arcades", { kind: "household", name: "x" }, h)).status, 404);
 
   process.env.VERCEL = "1";
+  const hosts = process.env.ARCADE_PUBLIC_HOSTS;
+  process.env.ARCADE_PUBLIC_HOSTS = "arcade.example";
+  t.after(() => {
+    if (hosts === undefined) delete process.env.ARCADE_PUBLIC_HOSTS;
+    else process.env.ARCADE_PUBLIC_HOSTS = hosts;
+  });
+  // Hosted, the Mac's own names are not this copy's (the wall), and at its
+  // own name Home is still never served without sign-in.
+  assert.equal((await request(players, "GET", "/", undefined, h)).status, 403);
+  const site = { host: "arcade.example", "x-schoolhouse-arcade": "1" };
   for (const [what, r] of [
-    ["players", await request<ErrorReply>(players, "GET", "/", undefined, h)],
-    ["me", await request<ErrorReply>(me, "GET", "/", undefined, h)],
-    ["grown-ups", await request<ErrorReply>(grownup, "GET", "/pin", undefined, h)],
+    ["players", await request<ErrorReply>(players, "GET", "/", undefined, site)],
+    ["me", await request<ErrorReply>(me, "GET", "/", undefined, site)],
+    ["grown-ups", await request<ErrorReply>(grownup, "GET", "/pin", undefined, site)],
   ] as const)
     assert.equal(r.status, 503, `${what}: hosted, Home is never served without sign-in`);
 });

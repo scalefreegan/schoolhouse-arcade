@@ -90,6 +90,7 @@ scripts/db/tickets.ts    the ticket ledger: a balance, add rows (never change on
 scripts/db/badges.ts     badges earned
 scripts/db/prizes.ts     the shelf and hand-overs; handOverPrize() spends tickets
 scripts/db/settings.ts   the server's own settings (the round-clock key when ARCADE_CLOCK_SECRET is not set)
+scripts/db/limits.ts     limits every instance shares: the PIN's wrong-try lock, rounds started a minute
 scripts/db/migrations/   the SQL that reaches a database (generated, committed)
 scripts/tests/testdb.mjs freshDb(): an in-process PGlite with the real migrations
 scripts/db/backup*.mjs   npm run db:backup: pg_dump into backups/, newest 14 kept
@@ -117,14 +118,27 @@ follows these, and replaces the Mac-only rules as it lands:
   or nickname and a character, never an account. (Built: Google's button
   and an emailed code or link; sign-out is in Grown-ups, behind the PIN.
   Hosted, sign-in must be on: without it every route answers 503.)
-- **The wall on a public host**: `wrap()` admits an exact list of hosts
-  (the site, this deploy's Vercel name, localhost), never a pattern, keeps
-  the Origin and from-the-app checks, and requires a session except to sign
-  in and make an arcade. These replace the home-network, Tailscale and
-  `atThisMac()` rules: the first PIN is set by the arcade's owner.
+- **The wall on a public host** (`hostAdmitted()` in `web/server/api.ts`):
+  hosted, the Host must be one of `ARCADE_PUBLIC_HOSTS` or this
+  deployment's own Vercel names (`VERCEL_URL`, `VERCEL_BRANCH_URL`,
+  `VERCEL_PROJECT_PRODUCTION_URL`), exactly (`publicHosts()` in
+  `web/server/origin.ts`), never a pattern, never localhost or the home
+  network. The Origin and from-the-app checks stay. With sign-in on,
+  `wrap()` requires a grown-up's session on every route; `/api/me` is the
+  only one that works without an arcade. Hosted, the first PIN is always
+  the arcade owner's, never `atThisMac()`. The Mac keeps its home wall
+  (below) until it retires. `web/server/wall.test.ts` walks every route.
 - **Serverless remembers nothing**: no state between requests in module
-  memory (the PIN's wrong-try lock and any rate limit live in the
-  database). One pooled connection per function instance.
+  memory. The PIN's wrong-try lock (`pin_guards`) and the limit on rounds
+  started (`rate_windows`, 30 a minute a player) live in the database,
+  read and written only by `scripts/db/limits.ts`. One pooled connection per
+  function instance.
+- **Security headers** on every hosted response (`securityHeaders()` in
+  `scripts/vercel-build.mjs`): a CSP with scripts from this site and
+  Google's sign-in only, connections to this site, Google's sign-in and the
+  Supabase project only, `frame-ancestors 'none'`; plus nosniff, a strict
+  referrer policy and a permissions policy. A new outside origin the page
+  needs goes there, in a test, and nowhere else.
 - **Only our server reads the database**: Supabase's Data API never
   reaches our tables, and RLS stays on.
 - **Migrations reach production from CI**, before the code that needs

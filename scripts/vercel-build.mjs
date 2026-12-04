@@ -28,11 +28,67 @@ const OUT = path.join(ROOT, ".vercel", "output");
 const DIST = path.join(ROOT, "web", "dist");
 const FUNC = path.join(OUT, "functions", "api.func");
 
+/** Google Identity Services: its script, its button's frame and styles, and
+ *  what it fetches, as Google's CSP guidance lists them. */
+const GIS = "https://accounts.google.com/gsi/";
+
+/**
+ * The page's Content-Security-Policy. Only this site's own files run and
+ * load, except Google's sign-in button (GIS) and the Supabase project the
+ * page signs in with (https, and wss for its realtime socket, which nothing
+ * uses yet). No page may frame the arcade. Inline styles are allowed, for
+ * Google's button: its script sets `style` attributes on the box and frame it
+ * draws in our page (seen blocked, 2026-12-04, without this). Scripts stay
+ * this site's and Google's sign-in only; a style cannot run code.
+ * `supabaseUrl`: the build's VITE_ARCADE_SUPABASE_URL, or none (sign-in off).
+ */
+export function contentSecurityPolicy(supabaseUrl) {
+  let supabase = [];
+  if (supabaseUrl) {
+    const u = new URL(supabaseUrl);
+    supabase = [u.origin, `wss://${u.host}`];
+  }
+  return [
+    "default-src 'self'",
+    `script-src 'self' ${GIS}client`,
+    `style-src 'self' 'unsafe-inline' ${GIS}style`,
+    `frame-src ${GIS}`,
+    `connect-src 'self' ${GIS} ${supabase.join(" ")}`.trim(),
+    "img-src 'self' data:",
+    // Vite inlines the smallest font files into the CSS as data: URLs.
+    "font-src 'self' data:",
+    "media-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
+/** The headers every response carries. */
+export function securityHeaders(env = process.env) {
+  return {
+    "content-security-policy": contentSecurityPolicy(env.VITE_ARCADE_SUPABASE_URL?.trim()),
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    // Nothing here needs a camera, a microphone or where you are. Sign-in
+    // (Google's identity-credentials-get, for FedCM) is left alone.
+    "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=()",
+  };
+}
+
 /** The routes, in order. Headers first (they `continue`); then everything
  *  under /api goes to the function before the filesystem is looked at, so
  *  no file can stand in for a route; then files; then any other path is the
  *  SPA's, so a reload on a client route gets index.html. */
-export const ROUTES = [
+export function routesFor(env = process.env) {
+  return [
+    { src: "^/(.*)$", headers: securityHeaders(env), continue: true },
+    ...CACHE_AND_SPA,
+  ];
+}
+
+const CACHE_AND_SPA = [
   { src: "^/assets/(.*)$", headers: { "cache-control": "public, max-age=31536000, immutable" }, continue: true },
   // Speech clips keep their names when remade (scripts/speech/), so a day, not forever.
   { src: "^/speech/(.*)$", headers: { "cache-control": "public, max-age=86400, stale-while-revalidate=604800" }, continue: true },
@@ -40,6 +96,9 @@ export const ROUTES = [
   { handle: "filesystem" },
   { src: "^/(.*)$", dest: "/index.html" },
 ];
+
+/** The routes as this build's environment makes them. */
+export const ROUTES = routesFor();
 
 /** The function's own config: Vercel's request helpers off, so the body is
  *  the raw stream readJsonBody() reads. */
@@ -77,7 +136,7 @@ export async function vercelBuild({ app = true } = {}) {
     logLevel: "warning",
   });
   fs.writeFileSync(path.join(FUNC, ".vc-config.json"), `${JSON.stringify(FUNCTION_CONFIG, null, 2)}\n`);
-  fs.writeFileSync(path.join(OUT, "config.json"), `${JSON.stringify({ version: 3, routes: ROUTES }, null, 2)}\n`);
+  fs.writeFileSync(path.join(OUT, "config.json"), `${JSON.stringify({ version: 3, routes: routesFor() }, null, 2)}\n`);
   return OUT;
 }
 

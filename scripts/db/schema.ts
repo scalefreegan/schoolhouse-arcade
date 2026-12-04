@@ -45,6 +45,30 @@ export const arcadeMembers = pgTable(
   (t) => [primaryKey({ columns: [t.arcadeId, t.userId] }), index("arcade_members_user").on(t.userId)],
 );
 
+/** An arcade's wrong PIN tries in a row, and until when nobody may try
+ *  (web/server/pin.ts). In the database, not in memory: a hosted function
+ *  forgets everything between requests. Written by scripts/db/limits.ts. */
+export const pinGuards = pgTable("pin_guards", {
+  arcadeId: uuid("arcade_id")
+    .primaryKey()
+    .references(() => arcades.id, { onDelete: "cascade" }),
+  fails: integer("fails").notNull().default(0),
+  lockedUntil: tz("locked_until"),
+});
+
+/** How many times one thing (`key`, e.g. a player starting rounds) happened
+ *  in one window of time starting at `window_start`. Old windows are
+ *  deleted as new ones are counted. Written by scripts/db/limits.ts. */
+export const rateWindows = pgTable(
+  "rate_windows",
+  {
+    key: text("key").notNull(),
+    windowStart: tz("window_start").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
+);
+
 /** Who plays. `avatar` is a character id from web/shared/avatars.ts and
  *  `colour` one of its colours (null: the character's own look; always null
  *  for the ids from before colours, which have their own). A retired

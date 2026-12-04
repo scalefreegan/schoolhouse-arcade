@@ -33,6 +33,8 @@ uses, which is why an id never changes once live. Mirrors Lean Into It's `docs/D
 | `prizes` | a prize on an arcade's shelf (`arcade_id`; a removed one is retired, not deleted) | `scripts/db/prizes.ts` |
 | `redemptions` | a prize handed over, with its name and price on the day | `scripts/db/prizes.ts` |
 | `settings` | one of the server's own settings, shared by every arcade: today the key round clocks are signed with when `ARCADE_CLOCK_SECRET` is not set | `scripts/db/settings.ts` |
+| `pin_guards` | an arcade's wrong PIN tries in a row, and until when its PIN is locked (migration `0008`; in the database so every server instance sees it) | `scripts/db/limits.ts` |
+| `rate_windows` | how many times one thing happened in one window of time: today rounds a player started in a minute (old windows are deleted as new ones are counted) | `scripts/db/limits.ts` |
 
 The high score tables are queries over `plays`. Which card comes next is
 worked out from a player's latest `answers`.

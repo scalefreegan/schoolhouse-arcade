@@ -169,7 +169,9 @@ export type ErrorCode =
   /** The grown-up signed in has no arcade yet: make one. */
   | "no_arcade"
   /** The request named an arcade this grown-up is not one of the grown-ups of. */
-  | "not_member";
+  | "not_member"
+  /** Too many of something in a short time (rounds started): wait a little. */
+  | "slow_down";
 
 /** GET /api/grownup/pin */
 export interface PinState {

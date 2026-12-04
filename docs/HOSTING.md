@@ -71,8 +71,32 @@ The round clock's secret adds one more; its bead says which.
 No boot check runs in the function: migrations reach production from CI
 before the code that needs them (arc-vhp.10).
 
+## The wall
+
+A hosted copy answers only to its own names (`hostAdmitted()` in
+`web/server/api.ts`). Set, for **Production and Preview**:
+
+| Variable | What |
+|---|---|
+| `ARCADE_PUBLIC_HOSTS` | `schoolhouse-arcade.app,www.schoolhouse-arcade.app`: the site's names, exactly (comma or space separated; no scheme, port or wildcard: anything else is dropped) |
+
+The deployment's own Vercel names (`VERCEL_URL`, `VERCEL_BRANCH_URL`,
+`VERCEL_PROJECT_PRODUCTION_URL`) are admitted as well; Vercel sets them, so
+the `*.vercel.app` address of any deploy works without being listed. Any
+other Host, including localhost and the home network, gets 403. With
+sign-in on, every route also needs a grown-up's session (401
+`signed_out`).
+
+Limits kept in the database, so every instance sees them: five wrong PINs
+in a row lock an arcade's PIN for a minute (`pin_guards`), and a player can
+start 30 rounds a minute (`rate_windows`; more gets 429 `slow_down`).
+
+Every response carries the headers in `securityHeaders()`
+(`scripts/vercel-build.mjs`): the CSP lets in only this site, Google's
+sign-in (`https://accounts.google.com/gsi/`) and the Supabase project named
+by `VITE_ARCADE_SUPABASE_URL` at build time. Inline styles are allowed,
+because Google's button sets them; inline scripts are not.
+
 ## Not yet
 
-Until the public wall lands (arc-vhp.6), `wrap()` still admits only this
-Mac's names and the home network, so a deployed copy answers 403 to every
-API request. Its pages load; nothing saves.
+The Supabase database has no tables until CI migrates it (arc-vhp.10).

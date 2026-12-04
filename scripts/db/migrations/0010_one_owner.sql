@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "arcade_members_one_owner" ON "arcade_members" USING btree ("arcade_id") WHERE "arcade_members"."role" = 'owner';

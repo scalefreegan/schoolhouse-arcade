@@ -145,25 +145,33 @@ test("joining needs a session; a grown-up already in the arcade leaves the invit
   assert.equal(row.used_at, null);
 });
 
-test("only the owner, with the PIN, lists, invites, cancels or removes", async (t) => {
+test("only the owner, with the PIN, invites, cancels, removes or hands over; any grown-up sees the list", async (t) => {
   const { as, withPin, ada, lovelaces, invite, join, db } = await setup(t);
   const cal = randomUUID();
   await join(cal, { token: (await invite()).body.token });
+  await invite(); // one waiting, which only the owner sees
 
-  // Cal is a grown-up of the arcade, and knows the PIN: still not the owner.
-  for (const [method, path] of [
-    ["GET", "/"],
-    ["POST", "/invites"],
-    ["DELETE", `/invites/${randomUUID()}`],
-    ["DELETE", `/${ada}`],
+  // Cal is a grown-up of the arcade, and knows the PIN: he sees who is in it, not the invites.
+  const seen = await request<MembersReply>(members, "GET", "/", undefined, await withPin(cal));
+  assert.equal(seen.status, 200);
+  assert.deepEqual(seen.body.members.map((m) => [m.role, m.you]), [["owner", false], ["grownup", true]]);
+  assert.deepEqual(seen.body.invites, []);
+  // Still not the owner.
+  for (const [method, path, body] of [
+    ["POST", "/owner", { userId: cal }],
+    ["POST", "/invites", undefined],
+    ["DELETE", `/invites/${randomUUID()}`, undefined],
+    ["DELETE", `/${ada}`, undefined],
   ] as const) {
-    const r = await request<ErrorReply>(members, method, path, undefined, await withPin(cal));
+    const r = await request<ErrorReply>(members, method, path, body, await withPin(cal));
     assert.deepEqual([r.status, r.body.code], [403, "owner_only"], `${method} ${path}`);
   }
   // The owner without the PIN (a child on the tablet) cannot either.
   for (const [method, path] of [
     ["GET", "/"],
     ["POST", "/invites"],
+    ["PATCH", "/me"],
+    ["POST", "/owner"],
     ["DELETE", `/${cal}`],
   ] as const)
     assert.equal((await request(members, method, path, undefined, await as(ada))).status, 401, `${method} ${path} without the PIN`);
@@ -220,4 +228,61 @@ test("the owner renames the arcade, with the PIN; a grown-up who joined cannot, 
   const byBea = await rename(bea, "Taken", { [ARCADE_HEADER]: lovelaces });
   assert.deepEqual([byBea.status, byBea.body.code], [403, "not_member"]);
   assert.equal((await request<MeReply>(me, "GET", "/", undefined, await as(ada))).body.arcades[0].name, "The Brookses", "unchanged by either");
+});
+
+test("each grown-up names only themself, with the PIN; never an email", async (t) => {
+  const { as, withPin, ada, bea, invite, join, query } = await setup(t);
+  const cal = randomUUID();
+  await join(cal, { token: (await invite()).body.token });
+  const name = (_who: string, body: unknown, extra: Record<string, string> = {}) => request<Reply<{ name: string }>>(members, "PATCH", "/me", body, extra);
+
+  // The owner, nameless until now, names herself; Cal renames himself.
+  assert.deepEqual((await name(ada, { name: "  Mum " }, await withPin(ada))).body, { name: "Mum" });
+  assert.equal((await name(cal, { name: "Dad" }, await withPin(cal))).status, 200);
+  for (const bad of ["", "   ", "x".repeat(21), 7, null]) assert.equal((await name(cal, { name: bad }, await withPin(cal))).status, 400, `name ${JSON.stringify(bad)}`);
+  assert.equal((await name(cal, { name: "Dad" }, await as(cal))).status, 401, "not without the PIN");
+
+  // There is no way to name another: /me is always the caller, and a user id is not a route for PATCH.
+  assert.equal((await request(members, "PATCH", `/${ada}`, { name: "Nope" }, await withPin(cal))).status, 403);
+  // Bea, another arcade's owner, names herself there, not here.
+  assert.equal((await name(bea, { name: "Bea" }, await withPin(bea))).status, 200);
+  const rows = (await query("select user_id, name from arcade_members order by name")) as { user_id: string; name: string }[];
+  assert.deepEqual(rows.map((r) => [r.user_id, r.name]), [[bea, "Bea"], [cal, "Dad"], [ada, "Mum"]]);
+  const list = await request<MembersReply>(members, "GET", "/", undefined, await withPin(ada));
+  assert.deepEqual(list.body.members.map((m) => m.name), ["Mum", "Dad"]);
+});
+
+test("the owner hands the arcade over: roles swap at once, and there is only ever one owner", async (t) => {
+  const { as, withPin, ada, bea, lovelaces, invite, join, query } = await setup(t);
+  const cal = randomUUID();
+  await join(cal, { token: (await invite()).body.token });
+  const hand = (from: string, to: unknown) => withPin(from).then((h) => request<ErrorReply>(members, "POST", "/owner", { userId: to }, h));
+
+  // Not to a stranger, not to another arcade's owner, not to herself, not to a non-uuid.
+  for (const [to, why] of [
+    [randomUUID(), "no one"],
+    [bea, "another arcade's owner"],
+    [ada, "herself"],
+    ["cal", "not an id"],
+  ] as const)
+    assert.equal((await hand(ada, to)).status, 404, why);
+  const roles = async () => Object.fromEntries(((await query("select user_id, role from arcade_members where arcade_id = $1", [lovelaces])) as { user_id: string; role: string }[]).map((r) => [r.user_id, r.role]));
+  assert.deepEqual(await roles(), { [ada]: "owner", [cal]: "grownup" }, "nothing changed");
+
+  // To Cal: he owns it, Ada is a grown-up of it still.
+  assert.equal((await hand(ada, cal)).status, 200);
+  assert.deepEqual(await roles(), { [ada]: "grownup", [cal]: "owner" });
+  const me_ = await request<MeReply>(me, "GET", "/", undefined, await as(ada));
+  assert.equal(me_.body.arcades.find((a) => a.id === lovelaces)?.role, "grownup");
+
+  // Ada can no longer invite, remove, rename or hand over; Cal can.
+  assert.equal((await invite(ada)).status, 403);
+  assert.equal((await request(members, "DELETE", `/${cal}`, undefined, await withPin(ada))).status, 403);
+  assert.equal((await hand(ada, ada)).status, 403);
+  assert.equal((await request(wrap(handleGrownup), "PATCH", "/arcade", { name: "Ada's" }, await withPin(ada))).status, 403);
+  assert.equal((await invite(cal)).status, 201);
+  assert.equal((await request(members, "DELETE", `/${ada}`, undefined, await withPin(cal))).status, 200, "the new owner may take the old one out");
+
+  // The database itself refuses a second owner.
+  await assert.rejects(query("insert into arcade_members (arcade_id, user_id, role) values ($1, $2, 'owner')", [lovelaces, randomUUID()]));
 });

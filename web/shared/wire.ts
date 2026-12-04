@@ -279,7 +279,7 @@ export interface OpenLevelRequest {
 export interface MemberSummary {
   userId: string;
   role: "owner" | "grownup";
-  /** What they asked to be called on joining; null for the owner. */
+  /** What they asked to be called; null until they give one. */
   name: string | null;
   /** The grown-up asking. */
   you: boolean;

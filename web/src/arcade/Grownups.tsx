@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ARCADE_NAME_MAX, cleanArcadeName } from "../../shared/arcades.ts";
+import { ARCADE_NAME_MAX, MEMBER_NAME_MAX, cleanArcadeName, cleanMemberName } from "../../shared/arcades.ts";
 import { BADGES, badgeById } from "../../shared/badges.ts";
 import { ADJUST_MAX, NOTE_MAX, PRIZE_COST_MAX, PRIZE_ICONS, PRIZE_NAME_MAX, cleanPrize, type PrizeFields } from "../../shared/prizes.ts";
 import type { GrownupPlayer, GrownupReply, LedgerLine, MadeInvite, MembersReply, PinState, Prize } from "../../shared/wire.ts";
-import { ApiError, addPrize, adjustTickets, cancelInvite, changePrize, renameArcade, choosePin, getGrownup, getMembers, getPinState, makeInvite, openLevelFor, removeMember, removePrize, retirePlayer } from "../api/client.ts";
+import { ApiError, addPrize, adjustTickets, cancelInvite, changePrize, renameArcade, choosePin, getGrownup, getMembers, getPinState, handOver, makeInvite, openLevelFor, removeMember, removePrize, retirePlayer, setMyName } from "../api/client.ts";
 import { authOn, signOut } from "../auth.ts";
 import { go } from "../router.ts";
 import { useSigned, type Signed } from "../signed.ts";
@@ -185,14 +185,17 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
   const [removing, setRemoving] = useState<string | null>(null);
   /** The name being typed, while renaming. */
   const [renaming, setRenaming] = useState<string | null>(null);
+  /** Your own name being typed. */
+  const [naming, setNaming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(() => getMembers(pin).then(setData, (e) => setError(message(e))), [pin]);
+  // Again when the role changes (the arcade was handed over).
   useEffect(() => {
-    if (owner) void load();
-  }, [owner, load]);
+    void load();
+  }, [load, owner]);
 
   const act = async (what: () => Promise<unknown>, done: string | null): Promise<boolean> => {
     setBusy(true);
@@ -200,7 +203,7 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
     try {
       await what();
       setNotice(done);
-      if (owner) await load();
+      await load();
       return true;
     } catch (e) {
       setNotice(null);
@@ -258,7 +261,7 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
               Rename
             </button>
           )}
-          <p className="m-0 w-full">{owner ? "Invite another grown-up to sign in to it with their own account. Tell them the PIN yourself." : "The grown-up who made it invites others."}</p>
+          <p className="m-0 w-full">{owner ? "The grown-ups who can sign in here, each with their own account. Tell a new one the PIN yourself." : "The grown-ups who can sign in here. Its owner invites others."}</p>
         </div>
       )}
       {signed.arcades.length > 1 && (
@@ -281,17 +284,48 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
           {notice}
         </p>
       )}
-      {owner && data && (
+      {data && (
         <>
-          <ul className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
+          <h3 className="font-display mt-6 mb-0 text-xs text-dim">Grown-ups</h3>
+          <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
             {data.members.map((m) => (
               <li key={m.userId} className="panel flex flex-wrap items-center gap-x-4 gap-y-2">
-                <span className="min-w-32 flex-1">
-                  {m.name ?? "Made the arcade"}
-                  {m.you && <span className="text-dim"> (you)</span>}
-                  <span className="block text-dim">Since {day(m.since)}</span>
-                </span>
-                {m.role !== "owner" &&
+                {m.you && naming !== null ? (
+                  <form
+                    className="flex min-w-48 flex-1 flex-wrap items-end gap-3"
+                    onSubmit={(ev) => {
+                      ev.preventDefault();
+                      const name = cleanMemberName(naming);
+                      if (name) void act(() => setMyName(pin, name), null).then((ok) => ok && setNaming(null));
+                    }}
+                  >
+                    <label className="block min-w-40 flex-1">
+                      Your name, as the others see it
+                      <input className="field field-plain" value={naming} maxLength={MEMBER_NAME_MAX} onChange={(ev) => setNaming(ev.target.value)} autoFocus />
+                    </label>
+                    <button type="button" className="btn btn-quiet" onClick={() => setNaming(null)}>
+                      Cancel
+                    </button>
+                    <button type="submit" className="btn btn-cyan" disabled={busy || !cleanMemberName(naming)}>
+                      Save
+                    </button>
+                  </form>
+                ) : (
+                  <span className="min-w-32 flex-1">
+                    {m.name ?? (m.you ? "You" : "A grown-up")}
+                    {m.you && m.name && <span className="text-dim"> (you)</span>}
+                    <span className="block text-dim">
+                      {m.role === "owner" ? "Owner" : "Grown-up"}, since {day(m.since)}
+                    </span>
+                    {m.you && !m.name && <span className="block text-cyan">Add your name, so the others know it is you.</span>}
+                  </span>
+                )}
+                {m.you && naming === null && (
+                  <button type="button" className="btn btn-quiet" onClick={() => setNaming(m.name ?? "")}>
+                    {m.name ? "Edit name" : "Add your name"}
+                  </button>
+                )}
+                {owner && m.role !== "owner" &&
                   (removing === m.userId ? (
                     <>
                       <span>Take them out? They can join again only with a new invite.</span>
@@ -310,7 +344,7 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
               </li>
             ))}
           </ul>
-          {data.invites.length > 0 && (
+          {owner && data.invites.length > 0 && (
             <ul className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
               {data.invites.map((i) => (
                 <li key={i.id} className="panel flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -324,7 +358,7 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
               ))}
             </ul>
           )}
-          {made ? (
+          {!owner ? null : made ? (
             <div className="panel panel-cyan mt-4">
               <p className="m-0">Send this link to the grown-up you are inviting. It works once, for {Math.round((Date.parse(made.expiresAt) - Date.parse(made.createdAt)) / 86_400_000)} days. It is shown only now.</p>
               <input className="field field-plain mt-2" readOnly value={link} aria-label="The invite link" onFocus={(ev) => ev.target.select()} />
@@ -359,6 +393,70 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
         </>
       )}
     </>
+  );
+}
+
+/** The owner hands the arcade to another of its grown-ups (Settings). */
+function HandOver({ pin, signed }: { pin: string; signed: Signed }) {
+  const [others, setOthers] = useState<MembersReply["members"] | null>(null);
+  const [to, setTo] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    getMembers(pin).then((r) => setOthers(r.members.filter((m) => !m.you)), (e) => setError(message(e)));
+  }, [pin]);
+  const target = others?.find((m) => m.userId === to) ?? null;
+  const nameOf = (m: { name: string | null }) => m.name ?? "A grown-up";
+
+  return (
+    <div className="panel mt-4">
+      <h3 className="font-display m-0 text-xs text-dim">Hand over the arcade</h3>
+      {error && (
+        <p role="alert" className="mt-2 mb-0 text-cyan">
+          {error}
+        </p>
+      )}
+      {others && others.length === 0 && <p className="mt-2 mb-0">Invite another grown-up first, in Family.</p>}
+      {others && others.length > 0 && !target && (
+        <>
+          <p className="mt-2 mb-0">Who will own it? You stay as a grown-up.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {others.map((m) => (
+              <button key={m.userId} type="button" className="btn btn-quiet" onClick={() => setTo(m.userId)}>
+                {nameOf(m)}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {target && (
+        <>
+          <p className="mt-2 mb-0">
+            Hand it to {nameOf(target)}? Only they can then invite, take out or rename. They can hand it back.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-bad"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                setError(null);
+                handOver(pin, target.userId).then(
+                  () => signed.reload(),
+                  (e) => (setError(message(e)), setBusy(false)),
+                );
+              }}
+            >
+              Hand over
+            </button>
+            <button type="button" className="btn btn-quiet" onClick={() => setTo(null)}>
+              Keep it
+            </button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -707,6 +805,7 @@ export function Grownups() {
             Sound check
           </button>
         </div>
+        {family && signed.arcade.role === "owner" && <HandOver pin={pin} signed={signed} />}
       </Section>
 
       {changing && (

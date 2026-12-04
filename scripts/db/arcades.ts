@@ -138,6 +138,41 @@ export async function removeMember(db: Db, arcadeId: string, userId: string): Pr
   return rows.length > 0;
 }
 
+/** A grown-up names themself (cleanMemberName has tidied it): only their own
+ *  row, in this arcade. False when they are not one of its grown-ups. */
+export async function setMemberName(db: Db, arcadeId: string, userId: string, name: string): Promise<boolean> {
+  const rows = await db
+    .update(arcadeMembers)
+    .set({ name })
+    .where(and(eq(arcadeMembers.arcadeId, arcadeId), eq(arcadeMembers.userId, userId)))
+    .returning({ userId: arcadeMembers.userId });
+  return rows.length > 0;
+}
+
+/** The owner hands the arcade to another of its grown-ups, and stays as a
+ *  grown-up. One transaction: there is never no owner, nor two (the
+ *  arcade_members_one_owner index). False, changing nothing, when `from` is
+ *  not its owner or `to` is not one of its other grown-ups. */
+export async function handOverArcade(db: Db, arcadeId: string, from: string, to: string): Promise<boolean> {
+  if (from === to) return false;
+  return db.transaction(async (tx) => {
+    const [target] = await tx
+      .select({ role: arcadeMembers.role })
+      .from(arcadeMembers)
+      .where(and(eq(arcadeMembers.arcadeId, arcadeId), eq(arcadeMembers.userId, to)))
+      .for("update");
+    if (target?.role !== "grownup") return false;
+    const demoted = await tx
+      .update(arcadeMembers)
+      .set({ role: "grownup" })
+      .where(and(eq(arcadeMembers.arcadeId, arcadeId), eq(arcadeMembers.userId, from), eq(arcadeMembers.role, "owner")))
+      .returning({ userId: arcadeMembers.userId });
+    if (!demoted.length) return false;
+    await tx.update(arcadeMembers).set({ role: "owner" }).where(and(eq(arcadeMembers.arcadeId, arcadeId), eq(arcadeMembers.userId, to)));
+    return true;
+  });
+}
+
 export interface InviteRow {
   id: string;
   createdAt: Date;

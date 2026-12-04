@@ -12,6 +12,7 @@
 // ids and colour ids are the ones in web/shared/, which is why they must
 // never change once live.
 
+import { sql } from "drizzle-orm";
 import { bigint, bigserial, boolean, index, integer, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 const tz = (name: string) => timestamp(name, { withTimezone: true });
@@ -41,13 +42,19 @@ export const arcadeMembers = pgTable(
     userId: uuid("user_id").notNull(),
     role: text("role").notNull(),
     /** What the arcade's other grown-ups call them ("Dad"), typed by them on
-     *  joining. Null for whoever made the arcade. Never an email. */
+     *  joining, or later in Family. Null until whoever made the arcade gives
+     *  one. Never an email. */
     name: text("name"),
     /** When they ticked "I'm an adult." on joining. Null for the owner (arcades.consent_at). */
     consentAt: tz("consent_at"),
     createdAt: tz("created_at").notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.arcadeId, t.userId] }), index("arcade_members_user").on(t.userId)],
+  (t) => [
+    primaryKey({ columns: [t.arcadeId, t.userId] }),
+    index("arcade_members_user").on(t.userId),
+    // An arcade has one owner at most (handOverArcade swaps it in one transaction).
+    uniqueIndex("arcade_members_one_owner").on(t.arcadeId).where(sql`${t.role} = 'owner'`),
+  ],
 );
 
 /** An invitation for one more grown-up to join one arcade. Only the SHA-256

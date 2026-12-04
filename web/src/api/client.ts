@@ -93,6 +93,10 @@ export const getMembers = (pin: string) => api<MembersReply>("/api/members", und
 export const makeInvite = (pin: string) => api<MadeInvite>("/api/members/invites", {}, "POST", withPin(pin));
 export const cancelInvite = (pin: string, id: string) => api<{ ok: true }>(`/api/members/invites/${id}`, undefined, "DELETE", withPin(pin));
 export const removeMember = (pin: string, userId: string) => api<{ ok: true }>(`/api/members/${userId}`, undefined, "DELETE", withPin(pin));
+/** Name yourself, as this arcade's other grown-ups see you. */
+export const setMyName = (pin: string, name: string) => api<{ name: string }>("/api/members/me", { name }, "PATCH", withPin(pin));
+/** Hand the arcade to another of its grown-ups (its owner, behind the PIN). */
+export const handOver = (pin: string, userId: string) => api<{ ok: true }>("/api/members/owner", { userId }, "POST", withPin(pin));
 export const peekInvite = (token: string) => api<InvitePeek>("/api/me/invite", { token });
 export const joinArcade = (req: JoinRequest) => api<ArcadeSummary>("/api/me/join", req);
 /** Rename the arcade (its owner, behind the PIN). */

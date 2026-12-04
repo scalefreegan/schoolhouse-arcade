@@ -95,6 +95,7 @@ scripts/db/migrations/   the SQL that reaches a database (generated, committed)
 scripts/tests/testdb.mjs freshDb(): an in-process PGlite with the real migrations
 scripts/db/backup*.mjs   npm run db:backup: pg_dump into backups/, newest 14 kept
 scripts/db/check-migration.mjs  npm run db:check-migration: pending migrations rehearsed on a scratch copy of the newest backup
+scripts/db/import-home.mjs     npm run db:import-home: the Mac's Home copied once into the hosted database, checked, dry run unless --commit
 .github/workflows/ci.yml the checks on every PR; on main: migrate Supabase, then deploy to Vercel
 macos/                   the Dock app (build-app.sh, the launcher, the server helper, the icon) and the backup launchd template
 ```
@@ -301,6 +302,7 @@ npm run db:setup            # once per machine (Postgres 17 running); idempotent
 npm run db:backup           # pg_dump into backups/, newest 14 kept (docs/DATA.md: restore, daily job)
 npm run db:backup:status    # newest backup's age; exits 1 if none or over 2 days old
 npm run db:check-migration  # pending migrations on a scratch copy of the newest backup; every player compared, then dropped
+npm run db:import-home -- --owner <user id> [--commit]   # the family into the hosted database (docs/DATA.md); dry run unless --commit
 ./macos/build-app.sh        # build and install the Dock app (macos/README.md); --out <dir> builds without installing
 npm run dev                 # http://localhost:38900, and the Mac's address on the home network
 npm test                    # node --test: shared rules, routes, database (PGlite)

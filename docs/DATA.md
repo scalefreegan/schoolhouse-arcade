@@ -144,6 +144,48 @@ Migration `0002_prizes` also puts the three example prizes on the shelf.
 is chosen like the first: on the Mac with sign-in off, by the arcade's owner
 with it on.
 
+## Moving the family to the hosted arcade
+
+Once, when the family moves from the Mac to the hosted arcade
+(`npm run db:import-home`, `scripts/db/import-home.mjs`; bead arc-vhp.11).
+It copies the Mac's Home (players, prizes, plays, answers, stars, opened
+levels, the ticket ledger, badges, hand-overs and the PIN) into the hosted
+database's Home, every id and timestamp kept, and makes the grown-up named by
+`--owner` its owner. The round clocks' key and the limits tables stay behind.
+The Mac's database is only read.
+
+It is a dry run unless given `--commit`: everything happens inside one
+transaction on the hosted database, is checked (every player's tickets,
+plays, answers, stars, opened levels, badges and hand-overs, and the content
+of every copied row, against the Mac's) and is then rolled back. With
+`--commit` the same run is kept, and only if the check passes. It refuses,
+changing nothing, when the two are one database, their migrations differ,
+the hosted Home already has a family, the owner already has an arcade with
+players, or the owner has never signed in.
+
+Before: the hosted database is current (the last deploy of `main` migrated
+it), and the Mac's is too (`npm run db:setup`). Sign in on the site once with
+Google and stop at "Make your arcade"; then copy your user id from Supabase ->
+Authentication -> Users. Take a backup (`npm run db:backup`).
+
+```sh
+# The target: Supabase -> Connect -> Direct -> Session pooler, with the
+# database password and ?sslmode=require&uselibpqcompat=true. Typed, not
+# pasted into the command line, so it stays out of the shell's history.
+read -s TARGET_DATABASE_URL; export TARGET_DATABASE_URL
+
+npm run db:import-home -- --owner <your user id>            # dry run: the report, nothing kept
+npm run db:import-home -- --owner <your user id> --commit   # the same, kept
+
+unset TARGET_DATABASE_URL
+```
+
+The source is this checkout's database (`SOURCE_DATABASE_URL` overrides it).
+The report lists each player's numbers, so it stays on your screen: it is
+never written anywhere. From the moment it is committed, play on the hosted
+arcade only: rounds played on the Mac after it are not copied, and a second
+run is refused because the hosted Home is no longer empty.
+
 ## Speech clips
 
 Sound Machine's sounds and words are static files, made once and committed:

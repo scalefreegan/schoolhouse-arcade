@@ -10,6 +10,7 @@ import { findPlayer, listPlayers, lockPlayer, retirePlayer, updatePlayer } from 
 import { openLevel, opensOf, starsOf } from "../../scripts/db/plays.ts";
 import { PrizeRefused, createPrize, handOverPrize, listPrizes, recentHandOvers, retirePrize, updatePrize } from "../../scripts/db/prizes.ts";
 import { addTickets, balanceOf, balances, recentLedger } from "../../scripts/db/tickets.ts";
+import { deleteArcade, exportArcade } from "../../scripts/db/whole.ts";
 import { arcadeOf, roleOf } from "./arcade.ts";
 import { authOn } from "./auth.ts";
 import { toPrize, toWon } from "./counter.ts";
@@ -37,6 +38,8 @@ import { patchFrom, toPlayer } from "./players.ts";
 //   DELETE /api/grownup/players/<id>   retire a player
 //   PATCH  /api/grownup/players/<id>   rename a player, or change their character { name?, avatar?, colour? }
 //   PATCH  /api/grownup/arcade          rename the arcade { name } (its owner, with sign-in on)
+//   POST   /api/grownup/delete          delete the arcade and every row of it { name }: its owner, sign-in on, its name typed exactly
+//   GET    /api/grownup/export          everything the arcade holds, as one JSON file (any of its grown-ups)
 
 function prizeFrom(body: Partial<PrizeFields>): PrizeFields {
   const prize = cleanPrize(body);
@@ -155,6 +158,25 @@ export async function handleGrownup(req: IncomingMessage, res: ServerResponse): 
     const row = await renameArcade(db, arcade, name);
     if (!row) throw new HttpError(404, "no such arcade");
     return sendJson(res, 200, { name: row.name });
+  }
+  if (what === "delete" && id === undefined) {
+    // The whole arcade, for good. Only with accounts (the Mac's Home is the
+    // Mac's own, and has nobody to make another), only its owner, and only
+    // with its name typed out: the PIN alone is one slip of a finger.
+    if (req.method !== "POST") return methodNotAllowed(res, "POST");
+    if (!authOn()) throw new HttpError(409, "An arcade is only deleted where grown-ups sign in.", "no_accounts");
+    if ((await roleOf(req, db, arcade)) !== "owner") throw new HttpError(403, "Only the arcade's owner can delete it.", "owner_only");
+    const typed = (await readJsonBody<{ name?: unknown }>(req)).name;
+    const did = typeof typed === "string" ? await deleteArcade(db, arcade, typed) : "name";
+    if (did === "gone") throw new HttpError(404, "no such arcade");
+    if (did === "name") throw new HttpError(400, "Type the arcade's name exactly as it is written.", "wrong_name");
+    return sendJson(res, 200, { ok: true });
+  }
+  if (what === "export" && id === undefined) {
+    if (req.method !== "GET") return methodNotAllowed(res, "GET");
+    const all = await exportArcade(db, arcade);
+    if (!all) throw new HttpError(404, "no such arcade");
+    return sendJson(res, 200, all);
   }
   if (what === "prizes" && id === undefined) {
     if (req.method !== "POST") return methodNotAllowed(res, "POST");

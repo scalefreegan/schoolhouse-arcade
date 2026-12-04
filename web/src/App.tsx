@@ -2,11 +2,13 @@ import { useEffect } from "react";
 import { AuthGate } from "./AuthGate.tsx";
 import { Attract } from "./arcade/Attract.tsx";
 import { Grownups } from "./arcade/Grownups.tsx";
+import { Legal } from "./arcade/Legal.tsx";
 import { Lobby } from "./arcade/Lobby.tsx";
 import { GuestPick, Players } from "./arcade/Players.tsx";
 import { PrizeCounter } from "./arcade/PrizeCounter.tsx";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { gameById } from "../shared/games.ts";
+import { legalPath } from "../shared/legal.ts";
 import { GAME_SCREENS } from "./games/index.ts";
 import { endGuest, useGuest, type Guest } from "./guest.ts";
 import { go, useRoute } from "./router.ts";
@@ -72,9 +74,15 @@ function GuestScreens({ guest }: { guest: Guest }) {
 
 export function App() {
   const guest = useGuest();
+  const route = useRoute();
+  // The privacy page and the terms are for anyone: signed in, signed out or a
+  // guest (who stays a guest while reading them).
+  const legal = legalPath(route.arg ? "" : route.name);
   return (
     <div className="tube">
-      {guest ? (
+      {legal ? (
+        <Legal page={legal} />
+      ) : guest ? (
         // Playing as a guest: nothing is sent to the server, nothing kept.
         <GuestArcadeProvider player={guest.player}>
           <GuestScreens guest={guest} />

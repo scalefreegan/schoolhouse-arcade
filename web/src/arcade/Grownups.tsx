@@ -3,14 +3,15 @@ import { ARCADE_NAME_MAX, MEMBER_NAME_MAX, cleanArcadeName, cleanMemberName } fr
 import { BADGES, badgeById } from "../../shared/badges.ts";
 import { ADJUST_MAX, NOTE_MAX, PRIZE_COST_MAX, PRIZE_ICONS, PRIZE_NAME_MAX, cleanPrize, type PrizeFields } from "../../shared/prizes.ts";
 import type { GrownupPlayer, GrownupReply, LedgerLine, MadeInvite, MembersReply, PinState, Player, PlayerInput, Prize } from "../../shared/wire.ts";
-import { ApiError, addPrize, adjustTickets, cancelInvite, changePrize, renameArcade, choosePin, getGrownup, getMembers, getPinState, handOver, makeInvite, openLevelFor, removeMember, removePrize, changePlayerAsGrownup, retirePlayer, setMyName } from "../api/client.ts";
-import { authOn, signOut } from "../auth.ts";
+import { ApiError, addPrize, adjustTickets, cancelInvite, changePrize, deleteArcade, exportArcade, renameArcade, choosePin, getGrownup, getMembers, getPinState, handOver, makeInvite, openLevelFor, removeMember, removePrize, changePlayerAsGrownup, retirePlayer, setMyName } from "../api/client.ts";
+import { authOn, signOut, storeArcadeId } from "../auth.ts";
 import { go } from "../router.ts";
 import { useSigned, type Signed } from "../signed.ts";
 import { AvatarSprite, Picture, Sprite } from "../sprites/Sprite.tsx";
 import { useArcade } from "../state.tsx";
 import { PinPad } from "./PinPad.tsx";
 import { PlayerForm } from "./Players.tsx";
+import { LegalLinks } from "./Legal.tsx";
 import { SoundCheck } from "./SoundCheck.tsx";
 import { Stars } from "./Stars.tsx";
 
@@ -410,7 +411,121 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
           )}
         </>
       )}
+      <WholeArcade pin={pin} signed={signed} />
     </>
+  );
+}
+
+/** Save what the server sent as a file on this device. */
+function saveFile(name: string, data: unknown): void {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/** A file name from the arcade's name: letters and digits, the rest dashes. */
+const fileOf = (arcade: string): string =>
+  `schoolhouse-arcade-${
+    arcade
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "arcade"
+  }-${new Date().toISOString().slice(0, 10)}.json`;
+
+/** The whole arcade at once (Family's foot): any grown-up downloads a copy;
+ *  its owner deletes it for good, with its name typed out. */
+function WholeArcade({ pin, signed }: { pin: string; signed: Signed }) {
+  const owner = signed.arcade.role === "owner";
+  const name = signed.arcade.name;
+  const [deleting, setDeleting] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const download = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      saveFile(fileOf(name), await exportArcade(pin));
+      setNotice("The copy is in this device's downloads.");
+    } catch (e) {
+      setNotice(null);
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteArcade(pin, typed.trim());
+      // Gone: this device forgets it, and the door asks what is next (another
+      // of their arcades, or making a new one). They stay signed in.
+      storeArcadeId(null);
+      go("home");
+      signed.reload();
+    } catch (e) {
+      setError(message(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="panel mt-8">
+      <h3 className="font-display m-0 text-xs text-dim">Everything in {name}</h3>
+      <p className="mt-2 mb-0">A copy of all it holds, as one file: the players, what they played, tickets, badges and prizes.</p>
+      {error && (
+        <p role="alert" className="mt-2 mb-0 text-cyan">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="mt-2 mb-0 text-dim">
+          {notice}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void download()}>
+          Download a copy
+        </button>
+        {owner && !deleting && (
+          <button type="button" className="btn btn-bad" onClick={() => (setDeleting(true), setNotice(null))}>
+            Delete this arcade
+          </button>
+        )}
+      </div>
+      {owner && deleting && (
+        <form
+          className="panel panel-cyan mt-4"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            if (typed.trim() === name) void remove();
+          }}
+        >
+          <p className="font-display m-0 text-xs text-cyan">Delete {name}?</p>
+          <p className="mt-3 mb-0">Every player, play, ticket, badge and prize goes, and every grown-up's way in. It cannot be undone. Download a copy first if you may want one.</p>
+          <label className="mt-3 block">
+            Type its name to be sure: {name}
+            <input className="field field-plain" value={typed} onChange={(ev) => setTyped(ev.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} />
+          </label>
+          <div className="mt-3 flex flex-wrap justify-end gap-2">
+            <button type="button" className="btn btn-quiet" onClick={() => (setDeleting(false), setTyped(""), setError(null))}>
+              Keep it
+            </button>
+            <button type="submit" className="btn btn-bad" disabled={busy || typed.trim() !== name}>
+              Delete for good
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -826,6 +941,7 @@ export function Grownups() {
           </button>
         </div>
         {family && signed.arcade.role === "owner" && <HandOver pin={pin} signed={signed} />}
+        <LegalLinks className="mt-4 justify-start!" />
       </Section>
 
       {changing && (

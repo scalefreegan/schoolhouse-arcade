@@ -103,5 +103,9 @@ export const setMyName = (pin: string, name: string) => api<{ name: string }>("/
 export const handOver = (pin: string, userId: string) => api<{ ok: true }>("/api/members/owner", { userId }, "POST", withPin(pin));
 export const peekInvite = (token: string) => api<InvitePeek>("/api/me/invite", { token });
 export const joinArcade = (req: JoinRequest) => api<ArcadeSummary>("/api/me/join", req);
+/** Everything the arcade holds, as plain data to save as a file (scripts/db/whole.ts). */
+export const exportArcade = (pin: string) => api<Record<string, unknown>>("/api/grownup/export", undefined, "GET", withPin(pin));
+/** Delete the arcade and all it holds, for good: its owner, behind the PIN, with its name typed out. */
+export const deleteArcade = (pin: string, name: string) => api<{ ok: true }>("/api/grownup/delete", { name }, "POST", withPin(pin));
 /** Rename the arcade (its owner, behind the PIN). */
 export const renameArcade = (pin: string, name: string) => api<{ name: string }>("/api/grownup/arcade", { name }, "PATCH", withPin(pin));

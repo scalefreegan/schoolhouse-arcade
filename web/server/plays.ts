@@ -9,6 +9,7 @@ import { awardBadges, badgesOf } from "../../scripts/db/badges.ts";
 import { findPlayer, lockPlayer } from "../../scripts/db/players.ts";
 import { bestsOf, board, lastPlayOf, opensOf, playOfRound, rankOf, recentAnswers, recordPlay, starsOf, tallyOf, type BoardKey, type BoardRow, type StoredPlay } from "../../scripts/db/plays.ts";
 import { countInWindow } from "../../scripts/db/limits.ts";
+import { roundStartKey } from "../../scripts/db/whole.ts";
 import { addTickets, balanceOf, linesOf } from "../../scripts/db/tickets.ts";
 import { arcadeOf } from "./arcade.ts";
 import { readClock, startClock, type RoundOf } from "./clock.ts";
@@ -174,7 +175,7 @@ async function startRound(req: IncomingMessage, res: ServerResponse, now: number
   const playerId = await playerFor(db, arcade, body.playerId);
   if (!isUuid(body.roundId)) throw new HttpError(400, "This page is too old to start a round. Reload it.");
   // Counted in the database: every server instance sees the same count.
-  if ((await countInWindow(db, `round-start:${playerId}`, 60_000, now)) > ROUND_STARTS_PER_MINUTE) {
+  if ((await countInWindow(db, roundStartKey(playerId), 60_000, now)) > ROUND_STARTS_PER_MINUTE) {
     throw new HttpError(429, "Slow down! Wait a minute, then play again.", "slow_down");
   }
   const clock = await startClock(db, { playerId, gameId: body.gameId as string, roundId: body.roundId.toLowerCase() });

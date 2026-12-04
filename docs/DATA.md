@@ -298,6 +298,44 @@ npm run db:setup
 The real database holds tickets a child has earned. Treat it accordingly:
 never point a branch's migrations at it before the branch is merged.
 
+## A grown-up's copy, and deleting an arcade
+
+Both are in Grown-ups → Family, behind the PIN (`scripts/db/whole.ts`).
+
+- **Download a copy** (`GET /api/grownup/export`, any grown-up of the
+  arcade): one JSON file of all the arcade holds. The arcade's name; its
+  grown-ups by the name they typed and their role; the shelf; each player
+  with their plays and every answer, stars, levels opened by hand, badges,
+  the ticket ledger and prizes handed over. Never a user id, an email, a
+  row id or the PIN. It is a copy to keep or read, not something the
+  arcade can load back.
+- **Delete this arcade** (`POST /api/grownup/delete`, its owner, with
+  sign-in on, the arcade's name typed exactly): one transaction that
+  removes every row of it: the players and all that hangs off them (plays,
+  answers, stars, opened levels, tickets, badges, hand-overs), the shelf,
+  the grown-ups' links (`arcade_members`), invites, the PIN's lock and the
+  players' counted round starts. This is the one way a ticket row is ever
+  deleted. The grown-ups stay signed in, with no arcade (or their others).
+  The Mac's Home, with sign-in off, cannot be deleted this way.
+- **After a delete the next nightly backup fails**, on purpose: the ledger
+  shrank ("The ledger may not shrink", below). When the delete was meant
+  (the owner did it, or wrote to support asking), run the backup once by
+  hand with `gh workflow run backup.yml -f allow_shrink=true`; that run's
+  count becomes the new floor and the nights after pass. If nobody meant
+  it, do not: restore from the last good backup instead. If the deleted
+  arcade held the database's only players, the run also refuses to keep a
+  dump with no players: nothing is lost by that, the earlier backups stay.
+- A deleted arcade is still inside the backups made before it, each kept
+  14 days; after that it is nowhere. The privacy page says so
+  (`web/shared/legal.ts`).
+- **Not done by the app**: deleting a grown-up's sign-in itself, which is
+  Supabase's (`auth.users`). On request (support address), delete it in the
+  Supabase dashboard, Authentication → Users, after their arcade is
+  deleted or handed over; their `arcade_members` rows hold only that id.
+  One child's records without the whole arcade: by hand in SQL
+  (`delete from players where id = …` cascades), then the same
+  `allow_shrink` run.
+
 ## Backups of the hosted arcade
 
 Since the family moved (2026-12-04) the real tickets live in Supabase, on

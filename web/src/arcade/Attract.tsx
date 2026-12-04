@@ -4,6 +4,7 @@ import { useSigned, type Signed } from "../signed.ts";
 import { go } from "../router.ts";
 import { sfx } from "../sound.ts";
 import { AvatarSprite } from "../sprites/Sprite.tsx";
+import { LegalLinks } from "./Legal.tsx";
 import { useArcade } from "../state.tsx";
 
 /**
@@ -98,6 +99,10 @@ function Title({ to, children }: { to: string; children?: ReactNode }) {
       <p className="font-display glow blink mt-14 text-yellow text-[clamp(0.875rem,3vw,1.5rem)]">Press start</p>
       <p className="mt-6 text-dim">Tap the screen or press any key</p>
       {children}
+      {/* For a grown-up, quiet and last. A tap here reads the page; it does not start. */}
+      <div data-no-start className="mt-8" onPointerDown={(e) => e.stopPropagation()}>
+        <LegalLinks />
+      </div>
     </main>
   );
 }

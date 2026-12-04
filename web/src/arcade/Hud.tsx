@@ -22,6 +22,16 @@ export function SoundToggle() {
   );
 }
 
+/** The way into the Grown-ups area, beside the sound switch. It only opens the
+ *  PIN pad: everything past it is behind the PIN. */
+export function GrownupsButton() {
+  return (
+    <a href={href("grownups")} className="btn btn-quiet no-underline" aria-label="Grown-ups">
+      <Sprite id="gear" size={30} />
+    </a>
+  );
+}
+
 /**
  * The strip along the top of every screen past the title: who is playing
  * (press it to change player) on the left; on the right their tickets (press

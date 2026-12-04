@@ -52,7 +52,8 @@ web/server/http.ts       JSON bodies and replies, HttpError
 web/server/db.ts         the pg pool, the boot check, setDb() for tests
 web/server/arcade.ts     arcadeOf(): which arcade a request acts in (Home with sign-in off; else the grown-up's), roleOf()
 web/server/auth.ts       sign-in: the session's token checked against Supabase's keys (jose), on when VITE_ARCADE_SUPABASE_URL is set
-web/server/me.ts         /api/me: who is signed in and their arcades; make an arcade
+web/server/me.ts         /api/me: who is signed in and their arcades; make an arcade; see and use an invite
+web/server/members.ts    /api/members: the arcade's grown-ups and its invites (owner, with the PIN); invite tokens
 web/server/players.ts    /api/players
 web/server/plays.ts      /api/plays: start a round, post a round, a high score table, a player's progress
 web/server/counter.ts    /api/counter: the Prize Counter as a player sees it (read-only)
@@ -63,9 +64,11 @@ web/server/testhttp.ts   call a route handler without a socket (tests)
 web/src/App.tsx          the routes: title, players, the floor, a game
 web/src/state.tsx        ArcadeProvider: the players, who is playing, the sound switch
 web/src/auth.ts          the browser's sign-in (Supabase, kept on the device), which arcade, sign out
-web/src/AuthGate.tsx     the door when sign-in is on: signed out, no arcade, no PIN yet, in
+web/src/AuthGate.tsx     the door when sign-in is on: signed out, an invite to answer, no arcade, no PIN yet, in
+web/src/signed.ts        past the door: the grown-up's arcades, the one in use, switching (useSigned)
 web/src/arcade/          the shell: Attract (title), Players, Lobby (the floor), Hud,
-                         PrizeCounter, Grownups, PinPad, TicketsWon, SoundCheck
+                         PrizeCounter, Grownups (in sections: Family, Players, Prizes,
+                         Tickets, Settings), PinPad, TicketsWon, SoundCheck, SignIn, Join
 web/src/games/index.ts   each live cabinet's screen, by game id
 web/src/games/Cabinet.tsx  any cabinet's flow: set up, the server's clock, the round, saving, results
 web/src/games/           Setup, Results, Scores, format: the screens every cabinet shares

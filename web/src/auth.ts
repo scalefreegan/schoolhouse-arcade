@@ -62,9 +62,70 @@ export function storeArcadeId(id: string | null): void {
   }
 }
 
+/** Raised (client.ts) when the server says the arcade this device names is not
+ *  the grown-up's any more: the door (AuthGate) asks again which they have. */
+export const ARCADE_GONE_EVENT = "arcade:arcade-gone";
+
+/** Act in another of the grown-up's arcades: forget who was playing, since
+ *  players belong to one arcade. */
+export function switchArcade(id: string): void {
+  storeArcadeId(id);
+  try {
+    localStorage.removeItem("arcade.player");
+  } catch {
+    /* nothing kept */
+  }
+}
+
+// ---------- An invite, held through signing in ----------
+// The link is https://<site>/#/join/<token>: the hash never reaches a server
+// or a log. The token is taken out of the address at once and kept on the
+// device until it is used or turned down, so it survives signing in: Google's
+// popup, a code typed from the email, or the email's link, which opens the
+// site again (in a new tab, on this device: the sign-in itself only finishes
+// in this browser). It is kept no longer than an invite lasts.
+
+const INVITE_KEY = "arcade.invite";
+const INVITE_KEEP_MS = 7 * 24 * 3600 * 1000;
+
+/** Take an invite out of the address (#/join/<token>) into the device's keeping. */
+export function takeInviteFromAddress(): void {
+  const m = /^#\/join\/([A-Za-z0-9_-]+)\/?$/.exec(window.location.hash);
+  if (!m) return;
+  try {
+    localStorage.setItem(INVITE_KEY, JSON.stringify({ token: m[1], at: Date.now() }));
+  } catch {
+    /* private browsing: it cannot be kept, and the join screen says so */
+  }
+  window.history.replaceState(null, "", window.location.pathname + window.location.search + "#/");
+}
+
+/** The invite waiting on this device, or null. */
+export function pendingInvite(): string | null {
+  try {
+    const raw = localStorage.getItem(INVITE_KEY);
+    if (!raw) return null;
+    const { token, at } = JSON.parse(raw) as { token?: unknown; at?: unknown };
+    if (typeof token === "string" && typeof at === "number" && Date.now() - at < INVITE_KEEP_MS) return token;
+    localStorage.removeItem(INVITE_KEY);
+  } catch {
+    /* none */
+  }
+  return null;
+}
+
+export function forgetInvite(): void {
+  try {
+    localStorage.removeItem(INVITE_KEY);
+  } catch {
+    /* nothing kept */
+  }
+}
+
 /** Sign this device out: the session, which arcade, and who was playing. */
 export async function signOut(): Promise<void> {
   storeArcadeId(null);
+  forgetInvite();
   try {
     localStorage.removeItem("arcade.player");
   } catch {

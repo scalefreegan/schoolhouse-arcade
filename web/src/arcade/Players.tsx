@@ -6,7 +6,7 @@ import { go } from "../router.ts";
 import { sfx } from "../sound.ts";
 import { AvatarSprite } from "../sprites/Sprite.tsx";
 import { useArcade } from "../state.tsx";
-import { Hud } from "./Hud.tsx";
+import { GrownupsButton, Hud } from "./Hud.tsx";
 
 /**
  * The form for a new player, or for changing one: a character, its colour
@@ -153,7 +153,9 @@ export function Players() {
 
   return (
     <main className="screen">
-      <Hud />
+      <Hud>
+        <GrownupsButton />
+      </Hud>
       {showForm ? (
         <PlayerForm
           editing={showForm.editing}

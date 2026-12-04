@@ -1,10 +1,12 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { ARCADE_NAME_MAX, cleanArcadeName } from "../../shared/arcades.ts";
 import { BADGES, badgeById } from "../../shared/badges.ts";
 import { ADJUST_MAX, NOTE_MAX, PRIZE_COST_MAX, PRIZE_ICONS, PRIZE_NAME_MAX, cleanPrize, type PrizeFields } from "../../shared/prizes.ts";
-import type { GrownupPlayer, GrownupReply, LedgerLine, PinState, Prize } from "../../shared/wire.ts";
-import { ApiError, addPrize, adjustTickets, changePrize, choosePin, getGrownup, getPinState, openLevelFor, removePrize, retirePlayer } from "../api/client.ts";
+import type { GrownupPlayer, GrownupReply, LedgerLine, MadeInvite, MembersReply, PinState, Prize } from "../../shared/wire.ts";
+import { ApiError, addPrize, adjustTickets, cancelInvite, changePrize, renameArcade, choosePin, getGrownup, getMembers, getPinState, makeInvite, openLevelFor, removeMember, removePrize, retirePlayer } from "../api/client.ts";
 import { authOn, signOut } from "../auth.ts";
 import { go } from "../router.ts";
+import { useSigned, type Signed } from "../signed.ts";
 import { AvatarSprite, Picture, Sprite } from "../sprites/Sprite.tsx";
 import { useArcade } from "../state.tsx";
 import { PinPad } from "./PinPad.tsx";
@@ -28,22 +30,17 @@ function why(l: LedgerLine): string {
   return l.note ? `By hand: ${l.note}` : "By hand";
 }
 
-/** One player: their tickets and levels, and what a grown-up can do about them. */
-function PlayerRow({ p, busy, onAdjust, onOpen, onRetire }: { p: GrownupPlayer; busy: boolean; onAdjust: (delta: number, note: string) => Promise<boolean>; onOpen: (gameId: string, level: string) => void; onRetire: () => void }) {
-  const [form, setForm] = useState<null | "tickets" | "retire">(null);
+/** One player: their tickets by hand. */
+function TicketRow({ p, busy, onAdjust }: { p: GrownupPlayer; busy: boolean; onAdjust: (delta: number, note: string) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const n = /^[0-9]+$/.test(amount) ? Number(amount) : 0;
   const ok = n >= 1 && n <= ADJUST_MAX;
-  // Each game's levels on a line of their own, with its next locked level to open.
-  const games = [...new Set(p.levels.map((l) => l.gameId))].map((gameId) => {
-    const levels = p.levels.filter((l) => l.gameId === gameId);
-    return { gameId, game: levels[0].game, levels, next: levels.find((l) => !l.open) };
-  });
 
   const send = async (sign: 1 | -1) => {
     if (await onAdjust(sign * n, note)) {
-      setForm(null);
+      setOpen(false);
       setAmount("");
       setNote("");
     }
@@ -52,17 +49,56 @@ function PlayerRow({ p, busy, onAdjust, onOpen, onRetire }: { p: GrownupPlayer; 
   return (
     <li className="panel">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <AvatarSprite avatar={p.avatar} colour={p.colour} size={48} />
+        <AvatarSprite avatar={p.avatar} colour={p.colour} size={40} />
         <span className="font-display text-sm text-magenta">{p.name}</span>
         <span className="flex items-center gap-2 text-yellow">
           <Sprite id="ticket" size={28} />
           <span className="font-display text-sm">{p.tickets}</span>
         </span>
-        <span className="flex flex-1 flex-wrap justify-end gap-2">
-          <button type="button" className="btn btn-quiet" aria-expanded={form === "tickets"} onClick={() => setForm(form === "tickets" ? null : "tickets")}>
+        <span className="flex flex-1 justify-end">
+          <button type="button" className="btn btn-quiet" aria-expanded={open} onClick={() => setOpen(!open)}>
             Tickets
           </button>
-          <button type="button" className="btn btn-quiet" aria-expanded={form === "retire"} onClick={() => setForm(form === "retire" ? null : "retire")}>
+        </span>
+      </div>
+      {open && (
+        <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={(ev) => ev.preventDefault()}>
+          <label className="block w-28">
+            How many
+            <input className="field field-plain" inputMode="numeric" value={amount} onChange={(ev) => setAmount(ev.target.value.replace(/[^0-9]/g, "").slice(0, 5))} autoFocus />
+          </label>
+          <label className="block min-w-40 flex-1">
+            What for (optional)
+            <input className="field field-plain" value={note} maxLength={NOTE_MAX} onChange={(ev) => setNote(ev.target.value)} placeholder="Tidied the playroom" />
+          </label>
+          <button type="button" className="btn btn-yellow" disabled={!ok || busy} onClick={() => void send(1)}>
+            Add
+          </button>
+          <button type="button" className="btn btn-quiet" disabled={!ok || busy || n > p.tickets} onClick={() => void send(-1)}>
+            Take away
+          </button>
+        </form>
+      )}
+    </li>
+  );
+}
+
+/** One player: their levels, and retiring them. */
+function PlayerRow({ p, busy, onOpen, onRetire }: { p: GrownupPlayer; busy: boolean; onOpen: (gameId: string, level: string) => void; onRetire: () => void }) {
+  const [retiring, setRetiring] = useState(false);
+  // Each game's levels on a line of their own, with its next locked level to open.
+  const games = [...new Set(p.levels.map((l) => l.gameId))].map((gameId) => {
+    const levels = p.levels.filter((l) => l.gameId === gameId);
+    return { gameId, game: levels[0].game, levels, next: levels.find((l) => !l.open) };
+  });
+
+  return (
+    <li className="panel">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <AvatarSprite avatar={p.avatar} colour={p.colour} size={48} />
+        <span className="font-display text-sm text-magenta">{p.name}</span>
+        <span className="flex flex-1 flex-wrap justify-end gap-2">
+          <button type="button" className="btn btn-quiet" aria-expanded={retiring} onClick={() => setRetiring(!retiring)}>
             Retire
           </button>
         </span>
@@ -87,25 +123,7 @@ function PlayerRow({ p, busy, onAdjust, onOpen, onRetire }: { p: GrownupPlayer; 
         </div>
       ))}
 
-      {form === "tickets" && (
-        <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={(ev) => ev.preventDefault()}>
-          <label className="block w-28">
-            How many
-            <input className="field field-plain" inputMode="numeric" value={amount} onChange={(ev) => setAmount(ev.target.value.replace(/[^0-9]/g, "").slice(0, 5))} autoFocus />
-          </label>
-          <label className="block min-w-40 flex-1">
-            What for (optional)
-            <input className="field field-plain" value={note} maxLength={NOTE_MAX} onChange={(ev) => setNote(ev.target.value)} placeholder="Tidied the playroom" />
-          </label>
-          <button type="button" className="btn btn-yellow" disabled={!ok || busy} onClick={() => void send(1)}>
-            Add
-          </button>
-          <button type="button" className="btn btn-quiet" disabled={!ok || busy || n > p.tickets} onClick={() => void send(-1)}>
-            Take away
-          </button>
-        </form>
-      )}
-      {form === "retire" && (
+      {retiring && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <p className="m-0 flex-1">
             Take {p.name} off the "Who is playing?" screen? Their scores stay on the high score tables. This cannot be undone from here.
@@ -113,12 +131,237 @@ function PlayerRow({ p, busy, onAdjust, onOpen, onRetire }: { p: GrownupPlayer; 
           <button type="button" className="btn btn-quiet" disabled={busy} onClick={onRetire}>
             Retire {p.name}
           </button>
-          <button type="button" className="btn btn-quiet" onClick={() => setForm(null)}>
+          <button type="button" className="btn btn-quiet" onClick={() => setRetiring(false)}>
             Keep
           </button>
         </div>
       )}
     </li>
+  );
+}
+
+// ---------- Sections ----------
+// The area is five sections, each opened by its heading. Which are open is
+// kept for the visit (this tab), never on the server.
+
+const SECTIONS_KEY = "arcade.grownups.open";
+
+function openSections(first: string): string[] {
+  try {
+    const raw = sessionStorage.getItem(SECTIONS_KEY);
+    if (raw) return JSON.parse(raw) as string[];
+  } catch {
+    /* none kept */
+  }
+  return [first];
+}
+
+function Section({ id, title, open, onToggle, children }: { id: string; title: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <section className="mt-3">
+      <h2 className="m-0">
+        <button type="button" className="btn btn-quiet w-full justify-between!" aria-expanded={open} aria-controls={`grownups-${id}`} onClick={onToggle}>
+          <span>{title}</span>
+          {/* The marker turns in one step: open points down, shut points right. */}
+          <Sprite id="caret" size={20} className={open ? "rotate-90" : ""} />
+        </button>
+      </h2>
+      {open && (
+        <div id={`grownups-${id}`} className="mt-1 flex flex-col">
+          {children}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ---------- Family: the arcade's grown-ups ----------
+
+/** Who can sign in to this arcade, inviting another, and which arcade this is. */
+function Family({ pin, signed }: { pin: string; signed: Signed }) {
+  const owner = signed.arcade.role === "owner";
+  const [data, setData] = useState<MembersReply | null>(null);
+  const [made, setMade] = useState<MadeInvite | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  /** The name being typed, while renaming. */
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(() => getMembers(pin).then(setData, (e) => setError(message(e))), [pin]);
+  useEffect(() => {
+    if (owner) void load();
+  }, [owner, load]);
+
+  const act = async (what: () => Promise<unknown>, done: string | null): Promise<boolean> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await what();
+      setNotice(done);
+      if (owner) await load();
+      return true;
+    } catch (e) {
+      setNotice(null);
+      setError(message(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const link = made ? `${window.location.origin}/#/join/${made.token}` : "";
+  const share = async () => {
+    try {
+      await navigator.share({ title: "Schoolhouse Arcade", text: `Join ${signed.arcade.name} on Schoolhouse Arcade`, url: link });
+    } catch {
+      /* closed without sharing */
+    }
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setNotice("The link is copied.");
+    } catch {
+      setNotice("Select the link and copy it.");
+    }
+  };
+
+  return (
+    <>
+      {renaming !== null ? (
+        <form
+          className="panel panel-cyan m-0 flex flex-wrap items-end gap-3"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            const name = cleanArcadeName(renaming);
+            if (name) void act(() => renameArcade(pin, name), `It is called ${name} now.`).then((ok) => ok && (setRenaming(null), signed.reload()));
+          }}
+        >
+          <label className="block min-w-48 flex-1">
+            The family's or group's name
+            <input className="field field-plain" value={renaming} maxLength={ARCADE_NAME_MAX} onChange={(ev) => setRenaming(ev.target.value)} autoFocus />
+          </label>
+          <button type="button" className="btn btn-quiet" onClick={() => setRenaming(null)}>
+            Cancel
+          </button>
+          <button type="submit" className="btn btn-cyan" disabled={busy || !cleanArcadeName(renaming)}>
+            Save
+          </button>
+        </form>
+      ) : (
+        <div className="panel m-0 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="font-display glow m-0 flex-1 text-sm text-cyan">{signed.arcade.name}</p>
+          {owner && (
+            <button type="button" className="btn btn-quiet" onClick={() => setRenaming(signed.arcade.name)}>
+              Rename
+            </button>
+          )}
+          <p className="m-0 w-full">{owner ? "Invite another grown-up to sign in to it with their own account. Tell them the PIN yourself." : "The grown-up who made it invites others."}</p>
+        </div>
+      )}
+      {signed.arcades.length > 1 && (
+        <div className="panel mt-1 flex flex-wrap items-center gap-2">
+          <span className="flex-1">Your arcades</span>
+          {signed.arcades.map((a) => (
+            <button key={a.id} type="button" className="btn btn-quiet" aria-pressed={a.id === signed.arcade.id} disabled={a.id === signed.arcade.id} onClick={() => signed.switchTo(a.id)}>
+              {a.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="panel panel-cyan mt-1 text-cyan">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="panel panel-cyan mt-1">
+          {notice}
+        </p>
+      )}
+      {owner && data && (
+        <>
+          <ul className="m-0 mt-1 list-none p-0">
+            {data.members.map((m) => (
+              <li key={m.userId} className="panel flex flex-wrap items-center gap-x-4 gap-y-2">
+                <span className="min-w-32 flex-1">
+                  {m.name ?? "Made the arcade"}
+                  {m.you && <span className="text-dim"> (you)</span>}
+                  <span className="block text-dim">Since {day(m.since)}</span>
+                </span>
+                {m.role !== "owner" &&
+                  (removing === m.userId ? (
+                    <>
+                      <span>Take them out? They can join again only with a new invite.</span>
+                      <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void act(() => removeMember(pin, m.userId), `${m.name ?? "They"} can no longer sign in here.`).then(() => setRemoving(null))}>
+                        Take out
+                      </button>
+                      <button type="button" className="btn btn-quiet" onClick={() => setRemoving(null)}>
+                        Keep
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" className="btn btn-quiet" onClick={() => setRemoving(m.userId)}>
+                      Take out
+                    </button>
+                  ))}
+              </li>
+            ))}
+          </ul>
+          {data.invites.length > 0 && (
+            <ul className="m-0 mt-1 list-none p-0">
+              {data.invites.map((i) => (
+                <li key={i.id} className="panel flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <span className="flex-1 text-dim">
+                    Invite waiting, made {day(i.createdAt)}, runs out {day(i.expiresAt)}
+                  </span>
+                  <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void act(() => cancelInvite(pin, i.id), "The invite is cancelled.").then(() => setMade((x) => (x?.id === i.id ? null : x)))}>
+                    Cancel
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {made ? (
+            <div className="panel panel-cyan mt-1">
+              <p className="m-0">Send this link to the grown-up you are inviting. It works once, for {Math.round((Date.parse(made.expiresAt) - Date.parse(made.createdAt)) / 86_400_000)} days. It is shown only now.</p>
+              <input className="field field-plain mt-2" readOnly value={link} aria-label="The invite link" onFocus={(ev) => ev.target.select()} />
+              <div className="mt-2 flex flex-wrap justify-end gap-2">
+                {"share" in navigator && (
+                  <button type="button" className="btn btn-cyan" onClick={() => void share()}>
+                    Share
+                  </button>
+                )}
+                <button type="button" className="btn btn-quiet" onClick={() => void copy()}>
+                  Copy
+                </button>
+                <button type="button" className="btn btn-quiet" onClick={() => (setMade(null), setNotice(null))}>
+                  Done
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-cyan mt-2 self-start"
+              disabled={busy}
+              onClick={() =>
+                void act(async () => {
+                  setMade(await makeInvite(pin));
+                }, null)
+              }
+            >
+              Invite a grown-up
+            </button>
+          )}
+        </>
+      )}
+      <button type="button" className="btn btn-quiet mt-2 self-start" onClick={() => void signOut().then(() => go("home"))}>
+        Sign out of this device
+      </button>
+    </>
   );
 }
 
@@ -192,6 +435,19 @@ export function Grownups() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [prizeForm, setPrizeForm] = useState<{ editing: Prize | null } | null>(null);
+  const signed = useSigned();
+  // Family first when there are accounts; on the Mac at home there are none.
+  const family = authOn && signed !== null;
+  const [open, setOpen] = useState<string[]>(() => openSections(family ? "family" : "players"));
+  const toggle = (id: string) => {
+    const next = open.includes(id) ? open.filter((x) => x !== id) : [...open, id];
+    setOpen(next);
+    try {
+      sessionStorage.setItem(SECTIONS_KEY, JSON.stringify(next));
+    } catch {
+      /* this screen only */
+    }
+  };
 
   useEffect(() => {
     getPinState().then(setPinState, (e) => setError(message(e)));
@@ -316,23 +572,9 @@ export function Grownups() {
     <main className="screen">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display glow m-0 text-base text-cyan">Grown-ups</h1>
-        <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className="btn btn-quiet" onClick={() => setChecking(true)}>
-            Sound check
-          </button>
-          <button type="button" className="btn btn-quiet" onClick={() => setChanging(true)}>
-            Change PIN
-          </button>
-          {authOn && (
-            // Here, behind the PIN, so a child cannot sign the tablet out.
-            <button type="button" className="btn btn-quiet" onClick={() => void signOut().then(() => go("home"))}>
-              Sign out
-            </button>
-          )}
-          <button type="button" className="btn" onClick={leave}>
-            Done
-          </button>
-        </div>
+        <button type="button" className="btn" onClick={leave}>
+          Done
+        </button>
       </header>
       <p className="mt-3 mb-0 text-dim">Tickets are earned by playing: one for a right answer on Easy, two on Arcade, and bonuses for stars, badges and beating a best. A prize is handed over at the Prize Counter, with this PIN.</p>
 
@@ -347,94 +589,121 @@ export function Grownups() {
         </p>
       )}
 
-      <h2 className="font-display mt-6 mb-0 text-xs text-dim">Players</h2>
-      {data.players.length ? (
-        <ul className="m-0 mt-1 list-none p-0">
-          {data.players.map((p) => (
-            <PlayerRow
-              key={p.id}
-              p={p}
-              busy={busy}
-              onAdjust={(delta, note) => act((k) => adjustTickets(k, { playerId: p.id, delta, ...(note.trim() ? { note } : {}) }), `${p.name}: ${delta > 0 ? `${delta} tickets added` : `${-delta} tickets taken away`}.`)}
-              onOpen={(gameId, level) => void act((k) => openLevelFor(k, { playerId: p.id, gameId, level }), `Opened for ${p.name}.`)}
-              onRetire={() => void act((k) => retirePlayer(k, p.id), `${p.name} is retired.`)}
-            />
-          ))}
-        </ul>
-      ) : (
-        <p className="panel mt-1 text-dim">Nobody has joined the arcade yet.</p>
+      {family && signed && (
+        <Section id="family" title="Family" open={open.includes("family")} onToggle={() => toggle("family")}>
+          <Family pin={pin} signed={signed} />
+        </Section>
       )}
-
-      <h2 className="font-display mt-6 mb-0 text-xs text-dim">The prize shelf</h2>
-      <ul className="m-0 mt-1 list-none p-0">
-        {data.prizes.map((z) =>
-          prizeForm?.editing?.id === z.id ? (
-            <li key={z.id}>
-              <PrizeForm editing={z} busy={busy} onCancel={() => setPrizeForm(null)} onSave={(f) => void act((k) => changePrize(k, z.id, f), "Saved.").then((ok) => ok && setPrizeForm(null))} />
-            </li>
+      <Section id="players" title="Players" open={open.includes("players")} onToggle={() => toggle("players")}>
+          {data.players.length ? (
+            <ul className="m-0 mt-1 list-none p-0">
+              {data.players.map((p) => (
+                <PlayerRow
+                  key={p.id}
+                  p={p}
+                  busy={busy}
+                  onOpen={(gameId, level) => void act((k) => openLevelFor(k, { playerId: p.id, gameId, level }), `Opened for ${p.name}.`)}
+                  onRetire={() => void act((k) => retirePlayer(k, p.id), `${p.name} is retired.`)}
+                />
+              ))}
+            </ul>
           ) : (
-            <li key={z.id} className="panel flex flex-wrap items-center gap-x-4 gap-y-2">
-              <Picture id={z.icon} size={40} />
-              <span className="min-w-32 flex-1">
-                {z.name}
-                {z.badge && <span className="block text-dim">Also needs the {badgeById(z.badge)?.title ?? z.badge} badge</span>}
-              </span>
-              <span className="flex items-center gap-2 text-yellow">
-                <Sprite id="ticket" size={28} />
-                <span className="font-display text-sm">{z.cost}</span>
-              </span>
-              <button type="button" className="btn btn-quiet" onClick={() => setPrizeForm({ editing: z })}>
-                Change
-              </button>
-              <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void act((k) => removePrize(k, z.id), `${z.name} is off the shelf.`)}>
-                Remove
-              </button>
-            </li>
-          ),
+            <p className="panel mt-1 text-dim">Nobody has joined the arcade yet.</p>
+          )}
+      </Section>
+      <Section id="prizes" title="Prizes" open={open.includes("prizes")} onToggle={() => toggle("prizes")}>
+          <ul className="m-0 mt-1 list-none p-0">
+            {data.prizes.map((z) =>
+              prizeForm?.editing?.id === z.id ? (
+                <li key={z.id}>
+                  <PrizeForm editing={z} busy={busy} onCancel={() => setPrizeForm(null)} onSave={(f) => void act((k) => changePrize(k, z.id, f), "Saved.").then((ok) => ok && setPrizeForm(null))} />
+                </li>
+              ) : (
+                <li key={z.id} className="panel flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <Picture id={z.icon} size={40} />
+                  <span className="min-w-32 flex-1">
+                    {z.name}
+                    {z.badge && <span className="block text-dim">Also needs the {badgeById(z.badge)?.title ?? z.badge} badge</span>}
+                  </span>
+                  <span className="flex items-center gap-2 text-yellow">
+                    <Sprite id="ticket" size={28} />
+                    <span className="font-display text-sm">{z.cost}</span>
+                  </span>
+                  <button type="button" className="btn btn-quiet" onClick={() => setPrizeForm({ editing: z })}>
+                    Change
+                  </button>
+                  <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void act((k) => removePrize(k, z.id), `${z.name} is off the shelf.`)}>
+                    Remove
+                  </button>
+                </li>
+              ),
+            )}
+          </ul>
+          {prizeForm && !prizeForm.editing ? (
+            <PrizeForm editing={null} busy={busy} onCancel={() => setPrizeForm(null)} onSave={(f) => void act((k) => addPrize(k, f), `${f.name} is on the shelf.`).then((ok) => ok && setPrizeForm(null))} />
+          ) : (
+            <button type="button" className="btn btn-cyan mt-2 self-start" onClick={() => setPrizeForm({ editing: null })}>
+              Add a prize
+            </button>
+          )}
+          {data.handed.length > 0 && (
+            <>
+              <h3 className="font-display mt-4 mb-0 text-xs text-dim">Prizes handed over</h3>
+              <ul className="panel mt-1 list-none">
+                {data.handed.map((h) => (
+                  <li key={h.id} className="flex items-center gap-3 py-1">
+                    <Picture id={h.icon} size={28} />
+                    <span className="flex-1">
+                      {h.player}: {h.name}
+                    </span>
+                    <span className="text-dim">
+                      {h.cost} tickets, {day(h.at)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+      </Section>
+      <Section id="tickets" title="Tickets" open={open.includes("tickets")} onToggle={() => toggle("tickets")}>
+        {data.players.length > 0 && (
+          <ul className="m-0 list-none p-0">
+            {data.players.map((p) => (
+              <TicketRow
+                key={p.id}
+                p={p}
+                busy={busy}
+                onAdjust={(delta, note) => act((k) => adjustTickets(k, { playerId: p.id, delta, ...(note.trim() ? { note } : {}) }), `${p.name}: ${delta > 0 ? `${delta} tickets added` : `${-delta} tickets taken away`}.`)}
+              />
+            ))}
+          </ul>
         )}
-      </ul>
-      {prizeForm && !prizeForm.editing ? (
-        <PrizeForm editing={null} busy={busy} onCancel={() => setPrizeForm(null)} onSave={(f) => void act((k) => addPrize(k, f), `${f.name} is on the shelf.`).then((ok) => ok && setPrizeForm(null))} />
-      ) : (
-        <button type="button" className="btn btn-cyan mt-2 self-start" onClick={() => setPrizeForm({ editing: null })}>
-          Add a prize
-        </button>
-      )}
-
-      {data.handed.length > 0 && (
-        <>
-          <h2 className="font-display mt-6 mb-0 text-xs text-dim">Prizes handed over</h2>
-          <ul className="panel mt-1 list-none">
-            {data.handed.map((h) => (
-              <li key={h.id} className="flex items-center gap-3 py-1">
-                <Picture id={h.icon} size={28} />
-                <span className="flex-1">
-                  {h.player}: {h.name}
-                </span>
-                <span className="text-dim">
-                  {h.cost} tickets, {day(h.at)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-
-      {data.ledger.length > 0 && (
-        <>
-          <h2 className="font-display mt-6 mb-0 text-xs text-dim">Latest tickets</h2>
-          <ul className="panel mt-1 list-none">
-            {data.ledger.map((l) => (
-              <li key={l.id} className="flex gap-3 py-0.5">
-                <span className="w-20 shrink-0 truncate text-magenta sm:w-24">{l.name}</span>
-                <span className={`w-12 shrink-0 text-right sm:w-16 ${l.delta > 0 ? "text-yellow" : "text-fg"}`}>{l.delta > 0 ? `+${l.delta}` : l.delta}</span>
-                <span className="flex-1">{why(l)}</span>
-                <span className="text-dim max-sm:hidden">{day(l.at)}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+          {data.ledger.length > 0 && (
+            <>
+              <h3 className="font-display mt-4 mb-0 text-xs text-dim">Latest tickets</h3>
+              <ul className="panel mt-1 list-none">
+                {data.ledger.map((l) => (
+                  <li key={l.id} className="flex gap-3 py-0.5">
+                    <span className="w-20 shrink-0 truncate text-magenta sm:w-24">{l.name}</span>
+                    <span className={`w-12 shrink-0 text-right sm:w-16 ${l.delta > 0 ? "text-yellow" : "text-fg"}`}>{l.delta > 0 ? `+${l.delta}` : l.delta}</span>
+                    <span className="flex-1">{why(l)}</span>
+                    <span className="text-dim max-sm:hidden">{day(l.at)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+      </Section>
+      <Section id="settings" title="Settings" open={open.includes("settings")} onToggle={() => toggle("settings")}>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-quiet" onClick={() => setChanging(true)}>
+            Change PIN
+          </button>
+          <button type="button" className="btn btn-quiet" onClick={() => setChecking(true)}>
+            Sound check
+          </button>
+        </div>
+      </Section>
 
       {changing && (
         <PinPad

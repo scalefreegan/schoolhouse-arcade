@@ -1,9 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { ARCADE_NAME_MAX, cleanArcadeName } from "../shared/arcades.ts";
 import { gameById } from "../shared/games.ts";
 import { openLevels } from "../shared/play.ts";
 import { ADJUST_MAX, MAX_PRIZES, NOTE_MAX, cleanPrize, type PrizeFields } from "../shared/prizes.ts";
 import { RULES } from "../shared/rules.ts";
 import type { AdjustRequest, GrownupPlayer, GrownupReply, LevelState, OpenLevelRequest, PinState, RedeemReply, RedeemRequest } from "../shared/wire.ts";
+import { renameArcade } from "../../scripts/db/arcades.ts";
 import { findPlayer, listPlayers, lockPlayer, retirePlayer } from "../../scripts/db/players.ts";
 import { openLevel, opensOf, starsOf } from "../../scripts/db/plays.ts";
 import { PrizeRefused, createPrize, handOverPrize, listPrizes, recentHandOvers, retirePrize, updatePrize } from "../../scripts/db/prizes.ts";
@@ -33,6 +35,7 @@ import { toPlayer } from "./players.ts";
 //   POST   /api/grownup/tickets        add or take away tickets, with a note
 //   POST   /api/grownup/levels         open a level early
 //   DELETE /api/grownup/players/<id>   retire a player
+//   PATCH  /api/grownup/arcade          rename the arcade { name } (its owner, with sign-in on)
 
 function prizeFrom(body: Partial<PrizeFields>): PrizeFields {
   const prize = cleanPrize(body);
@@ -140,6 +143,17 @@ export async function handleGrownup(req: IncomingMessage, res: ServerResponse): 
   if (what === undefined) {
     if (req.method !== "GET") return methodNotAllowed(res, "GET");
     return sendJson(res, 200, await everything(db, arcade));
+  }
+  if (what === "arcade" && id === undefined) {
+    // The family's or group's name. With sign-in on, only its owner changes
+    // it; on the Mac at home there are no accounts, and the PIN is enough.
+    if (req.method !== "PATCH") return methodNotAllowed(res, "PATCH");
+    if (authOn() && (await roleOf(req, db, arcade)) !== "owner") throw new HttpError(403, "Only the grown-up who made the arcade can rename it.", "owner_only");
+    const name = cleanArcadeName((await readJsonBody<{ name?: unknown }>(req)).name);
+    if (!name) throw new HttpError(400, `Give the arcade a name of 1 to ${ARCADE_NAME_MAX} letters.`);
+    const row = await renameArcade(db, arcade, name);
+    if (!row) throw new HttpError(404, "no such arcade");
+    return sendJson(res, 200, { name: row.name });
   }
   if (what === "prizes" && id === undefined) {
     if (req.method !== "POST") return methodNotAllowed(res, "POST");

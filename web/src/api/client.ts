@@ -1,7 +1,7 @@
 import { ARCADE_HEADER } from "../../shared/arcades.ts";
 import type { PlayConfig } from "../../shared/play.ts";
-import type { ArcadeSummary, MakeArcadeRequest, MeReply } from "../../shared/wire.ts";
-import { SIGNED_OUT_EVENT, accessToken, authOn, storedArcadeId } from "../auth.ts";
+import type { ArcadeSummary, InvitePeek, JoinRequest, MadeInvite, MakeArcadeRequest, MembersReply, MeReply } from "../../shared/wire.ts";
+import { ARCADE_GONE_EVENT, SIGNED_OUT_EVENT, accessToken, authOn, storedArcadeId } from "../auth.ts";
 import type { PrizeFields } from "../../shared/prizes.ts";
 import type { AdjustRequest, BoardReply, CounterReply, ErrorReply, GrownupReply, LevelState, OpenLevelRequest, PinState, PlayReply, PlayRequest, Player, PlayerInput, PlayersReply, Prize, ProgressReply, RedeemReply, RedeemRequest, RoundStartReply, RoundStartRequest } from "../../shared/wire.ts";
 
@@ -43,6 +43,9 @@ export async function api<T>(path: string, body?: unknown, method?: string, head
   }
   const data = (await res.json().catch(() => null)) as (T & Partial<ErrorReply>) | null;
   if (res.status === 401 && data?.code === "signed_out") window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+  // The arcade this device acts in is no longer theirs (they were taken out):
+  // the door picks again from the arcades they still have.
+  if (res.status === 403 && data?.code === "not_member") window.dispatchEvent(new Event(ARCADE_GONE_EVENT));
   if (!res.ok || data === null) throw new ApiError(res.status, data?.error || `The server answered ${res.status}.`, data?.code);
   return data;
 }
@@ -82,3 +85,15 @@ export const removePrize = (pin: string, id: string) => api<{ ok: true }>(`/api/
 export const adjustTickets = (pin: string, req: AdjustRequest) => api<{ tickets: number }>("/api/grownup/tickets", req, "POST", withPin(pin));
 export const openLevelFor = (pin: string, req: OpenLevelRequest) => api<{ levels: LevelState[] }>("/api/grownup/levels", req, "POST", withPin(pin));
 export const retirePlayer = (pin: string, id: string) => api<{ ok: true }>(`/api/grownup/players/${id}`, undefined, "DELETE", withPin(pin));
+
+// More grown-ups. Inviting, listing and removing are the owner's, behind the
+// PIN (web/server/members.ts); seeing and using an invite is anyone signed in
+// (me.ts). A token travels in a body, never in an address.
+export const getMembers = (pin: string) => api<MembersReply>("/api/members", undefined, "GET", withPin(pin));
+export const makeInvite = (pin: string) => api<MadeInvite>("/api/members/invites", {}, "POST", withPin(pin));
+export const cancelInvite = (pin: string, id: string) => api<{ ok: true }>(`/api/members/invites/${id}`, undefined, "DELETE", withPin(pin));
+export const removeMember = (pin: string, userId: string) => api<{ ok: true }>(`/api/members/${userId}`, undefined, "DELETE", withPin(pin));
+export const peekInvite = (token: string) => api<InvitePeek>("/api/me/invite", { token });
+export const joinArcade = (req: JoinRequest) => api<ArcadeSummary>("/api/me/join", req);
+/** Rename the arcade (its owner, behind the PIN). */
+export const renameArcade = (pin: string, name: string) => api<{ name: string }>("/api/grownup/arcade", { name }, "PATCH", withPin(pin));

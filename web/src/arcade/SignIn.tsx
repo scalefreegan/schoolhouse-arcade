@@ -152,14 +152,15 @@ function EmailCode({ onError }: { onError: (why: string | null) => void }) {
   );
 }
 
-/** Signing in a grown-up on this device: Google's button, or a code by email. */
-export function SignIn() {
+/** Signing in a grown-up on this device: Google's button, or a code by email.
+ *  `joining`: an invite is waiting (AuthGate), answered once signed in. */
+export function SignIn({ joining = false }: { joining?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   return (
     <main className="screen items-center justify-center">
       <div className="panel panel-cyan w-full max-w-md text-center">
         <h1 className="font-display glow m-0 text-sm text-cyan">Grown-ups: sign in</h1>
-        <p className="mt-4">Sign in once on this device. Then the children pick their character and play.</p>
+        <p className="mt-4">{joining ? "You have an invite. Sign in with your own account to join." : "Sign in once on this device. Then the children pick their character and play."}</p>
         {GOOGLE_CLIENT_ID && (
           <>
             <GoogleButton onError={setError} />

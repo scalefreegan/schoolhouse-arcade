@@ -114,6 +114,36 @@ of the family's data (`npm run db:check-migration`, `docs/DATA.md`).
 Until all four are set, the `deploy` job stops at its first step with the
 names of the missing ones, and production stays as it is.
 
+## Backups
+
+`.github/workflows/backup.yml` dumps production every night, encrypts it,
+keeps it 14 days and restores it into a throwaway database to prove it
+reads (`docs/DATA.md`, "Backups of the hosted arcade"). It needs
+`PROD_DATABASE_URL` (above) and one more secret:
+
+| Secret | Where the value comes from |
+|---|---|
+| `BACKUP_PASSPHRASE` | Make one: `openssl rand -base64 32`. Put it in your password manager **as well**: it is the only key to the backups, and GitHub never shows a secret again |
+
+If the repository is public, the encrypted backups can be downloaded by
+anyone signed in to GitHub for their 14 days, so this passphrase is all
+that keeps the children's names private: long, random, never pasted
+anywhere else. Changing it does not protect copies already downloaded.
+
+Without it the run fails at its first step and names it. First run, once
+it is set and the workflow is on `main`: `gh workflow run backup.yml`,
+then `gh run watch`. Check now and then that it still runs:
+`npm run db:backup:status -- --hosted` (exits 1 when the newest good
+backup is over two days old).
+
+Both workflows give each secret only to the steps that use it, and pin
+every action to a commit (the tag in a comment): bump them by hand.
+
+A nightly connection to the database may also keep Supabase's Free plan
+from pausing the project for inactivity; that is not promised (Supabase
+decides what counts as activity), so the plan choice (arc-vhp.2.9) still
+stands.
+
 ## The wall
 
 A hosted copy answers only to its own names (`hostAdmitted()` in

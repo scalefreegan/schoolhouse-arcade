@@ -1,0 +1,264 @@
+# Nightly backup of the hosted arcade's database (Supabase), and a check
+# that it restores. docs/DATA.md, "Backups of the hosted arcade".
+#
+# Every night this dumps the tables the arcade owns (schemas `public` and
+# `drizzle`, the migration record), encrypts the dump with BACKUP_PASSPHRASE
+# and keeps it 14 days as an artifact of the run. If the repository is
+# public, its run logs and artifacts are readable by anyone signed in to
+# GitHub: the dump holds children's names, so the encryption is the only
+# protection, and nothing about the data is printed here (no counts, no
+# names, no connection details: only ok / failed and the dump's size).
+#
+# Then it checks the ledger did not shrink since the last good backup (ticket
+# rows are only ever added), restores the dump into a throwaway Postgres and
+# checks the restored rows are the rows it counted in production. Any
+# failure fails the run, and GitHub emails whoever last changed this file's
+# schedule. A run that never starts can't fail: `npm run db:backup:status --
+# --hosted` is the check for that.
+#
+# Secrets reach only the steps that use them (step `env:`), never $GITHUB_ENV.
+# Third-party actions are pinned to a commit; the tag is in the comment.
+# Sign-ins (Supabase's `auth` schema) are not in the dump.
+
+name: Backup
+
+on:
+  schedule:
+    - cron: "30 10 * * *" # 10:30 UTC, the small hours in the US
+  workflow_dispatch:
+    inputs:
+      allow_shrink:
+        description: "Production has fewer ticket rows than the last good backup ON PURPOSE (a family deleted): back it up anyway"
+        type: boolean
+        default: false
+
+concurrency:
+  group: prod-backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read # gh run list / download: the last good backup's ledger count
+
+env:
+  # Counted in production before the dump, and again in the restored copy.
+  COUNTS_SQL: >-
+    select concat_ws(' ',
+      (select count(*) from arcades), (select count(*) from arcade_members),
+      (select count(*) from players), (select count(*) from plays),
+      (select count(*) from answers), (select count(*) from ticket_events),
+      (select coalesce(sum(delta), 0) from ticket_events),
+      (select count(*) from badges_earned), (select count(*) from prizes),
+      (select count(*) from redemptions),
+      (select count(*) from drizzle.__drizzle_migrations))
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      major: ${{ steps.dump.outputs.major }}
+      artifact: ${{ steps.name.outputs.artifact }}
+      counts: ${{ steps.dump.outputs.counts }}
+    steps:
+      - name: Secrets are set
+        env:
+          PROD_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          missing=""
+          [ -n "$PROD_DATABASE_URL" ] || missing="$missing PROD_DATABASE_URL"
+          [ -n "$BACKUP_PASSPHRASE" ] || missing="$missing BACKUP_PASSPHRASE"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing (docs/HOSTING.md, \"Backups\"). No backup was made."
+            exit 1
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      # PostgreSQL's own apt repository: pg_dump must be the server's major
+      # version, installed in the next step once that is known.
+      - name: PostgreSQL apt repository
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client
+
+      - name: Name
+        id: name
+        run: echo "artifact=prod-backup-$(date -u +%Y%m%dT%H%M%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Dump
+        id: dump
+        env:
+          PROD_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p out
+          # The URL's uselibpqcompat is refused by libpq: PG* variables for
+          # this step's shell only. Mask the password before anything runs.
+          eval "$(node scripts/db/pg-env.mjs)"
+          echo "::add-mask::$PGPASSWORD"
+          major=$(psql -X -At -v ON_ERROR_STOP=1 -c "show server_version_num" | awk '{ print int($1 / 10000) }') \
+            || { echo "::error::Cannot reach the production database."; exit 1; }
+          sudo apt-get install -y -qq "postgresql-client-$major" > /dev/null
+          bin="/usr/lib/postgresql/$major/bin"
+          echo "major=$major" >> "$GITHUB_OUTPUT"
+
+          # Counts stay in files on this runner (never printed).
+          psql -X -At -v ON_ERROR_STOP=1 -c "$COUNTS_SQL" > out/counts
+          psql -X -At -v ON_ERROR_STOP=1 -c "select count(*) from ticket_events" > out/ledger
+          players=$(psql -X -At -v ON_ERROR_STOP=1 -c "select count(*) from players")
+          if [ "$players" -lt 1 ]; then
+            echo "::error::Production has no players: not backing that up over good backups. Look at Supabase now."
+            exit 1
+          fi
+          # Passed to the restore check keyed with the passphrase, so the job
+          # output says nothing about the data.
+          echo "counts=$(openssl dgst -sha256 -hmac "$BACKUP_PASSPHRASE" -r out/counts | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+          "$bin/pg_dump" -Fc --no-owner --no-privileges --schema=public --schema=drizzle -f out/arcade.dump
+          echo "dump: ok, $(stat -c %s out/arcade.dump) bytes (pg_dump $major)"
+          # It must hold the tables a ledger is restored from.
+          for t in players plays ticket_events prizes arcades arcade_members; do
+            "$bin/pg_restore" --list out/arcade.dump | grep -q "TABLE DATA public $t " \
+              || { echo "::error::The dump has no data for $t."; exit 1; }
+          done
+
+      # Ticket rows are only ever added. Fewer than at the last good backup
+      # means production lost some: fail, and keep the good backups as they
+      # are. The count is kept encrypted in a small artifact (90 days).
+      - name: The ledger did not shrink
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          ALLOW_SHRINK: ${{ inputs.allow_shrink || false }}
+        run: |
+          set -euo pipefail
+          umask 077
+          prev=$(gh run list --workflow backup.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -z "$prev" ]; then
+            echo "ledger: no earlier good backup to compare with (first run)"
+            exit 0
+          fi
+          mkdir -p prev
+          if ! gh run download "$prev" --pattern 'prod-ledger-*' --dir prev > /dev/null 2>&1; then
+            echo "::warning::The last good backup (run $prev) has no ledger count to compare with."
+            exit 0
+          fi
+          before=$(gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 -d prev/*/ledger.gpg 3<<<"$BACKUP_PASSPHRASE")
+          now=$(cat out/ledger)
+          rm -rf prev
+          if [ "$now" -lt "$before" ]; then
+            if [ "$ALLOW_SHRINK" = "true" ]; then
+              echo "::warning::Fewer ticket rows than the last good backup (run $prev): allowed by allow_shrink."
+            else
+              echo "::error::Production has fewer ticket rows than the last good backup (run $prev). Ticket rows are never deleted: look at Supabase now, and restore from that run's backup if rows were lost (docs/DATA.md). If a family was deleted on purpose, run again with allow_shrink."
+              exit 1
+            fi
+          else
+            echo "ledger: ok (not fewer than run $prev)"
+          fi
+
+      - name: Encrypt
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          ARTIFACT: ${{ steps.name.outputs.artifact }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ledger
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 -o "out/$ARTIFACT.dump.gpg" out/arcade.dump 3<<<"$BACKUP_PASSPHRASE"
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 -o ledger/ledger.gpg out/ledger 3<<<"$BACKUP_PASSPHRASE"
+          shred -u out/arcade.dump out/counts out/ledger
+          echo "encrypt: ok"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.name.outputs.artifact }}
+          path: out/${{ steps.name.outputs.artifact }}.dump.gpg
+          retention-days: 14
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: prod-ledger-${{ steps.name.outputs.artifact }}
+          path: ledger/ledger.gpg
+          retention-days: 90
+          if-no-files-found: error
+
+  restore-check:
+    needs: backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:${{ needs.backup.outputs.major }}
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres # the throwaway container's, not a secret
+    steps:
+      - name: pg_restore ${{ needs.backup.outputs.major }}
+        env:
+          MAJOR: ${{ needs.backup.outputs.major }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq "postgresql-client-$MAJOR"
+          echo "/usr/lib/postgresql/$MAJOR/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.backup.outputs.artifact }}
+          path: in
+
+      - name: Decrypt
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          ARTIFACT: ${{ needs.backup.outputs.artifact }}
+        run: |
+          umask 077
+          gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 3 \
+            -o in/arcade.dump -d "in/$ARTIFACT.dump.gpg" 3<<<"$BACKUP_PASSPHRASE"
+          echo "decrypt: ok"
+
+      - name: Restore into a throwaway database
+        run: |
+          set -euo pipefail
+          createdb restore_check
+          # The dump brings its own `public` (and `drizzle`): start from none.
+          psql -X -q -v ON_ERROR_STOP=1 -d restore_check -c "drop schema public cascade"
+          pg_restore --no-owner --no-privileges --exit-on-error -d restore_check in/arcade.dump
+          echo "restore: ok"
+
+      - name: The restored rows are the rows counted in production
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          EXPECTED: ${{ needs.backup.outputs.counts }}
+        run: |
+          set -euo pipefail
+          umask 077
+          psql -X -At -v ON_ERROR_STOP=1 -d restore_check -c "$COUNTS_SQL" > counts
+          got=$(openssl dgst -sha256 -hmac "$BACKUP_PASSPHRASE" -r counts | cut -d' ' -f1)
+          rm -f counts in/arcade.dump
+          if [ "$got" != "$EXPECTED" ]; then
+            echo "::error::The restored backup's row counts differ from production's. A round saved during the dump can do this once: run again. Twice running, look at the dump."
+            exit 1
+          fi
+          echo "counts: ok (match production)"

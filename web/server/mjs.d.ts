@@ -48,3 +48,13 @@ declare module "*/scripts/tests/testdb.mjs" {
     close: () => Promise<void>;
   }>;
 }
+
+declare module "*/scripts/vercel-build.mjs" {
+  /** One route of the Build Output API's config.json. */
+  type Route = { src: string; dest?: string; headers?: Record<string, string>; continue?: boolean } | { handle: "filesystem" };
+  export const RUNTIME: string;
+  export const ROUTES: Route[];
+  export const FUNCTION_CONFIG: { runtime: string; handler: string; launcherType: string; shouldAddHelpers: boolean; supportsResponseStreaming: boolean };
+  /** Writes .vercel/output; `app: false` reuses an existing web/dist. */
+  export function vercelBuild(opts?: { app?: boolean }): Promise<string>;
+}

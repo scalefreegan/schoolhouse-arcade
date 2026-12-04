@@ -128,7 +128,7 @@ function PlayerRow({ p, busy, onOpen, onRetire }: { p: GrownupPlayer; busy: bool
           <p className="m-0 flex-1">
             Take {p.name} off the "Who is playing?" screen? Their scores stay on the high score tables. This cannot be undone from here.
           </p>
-          <button type="button" className="btn btn-quiet" disabled={busy} onClick={onRetire}>
+          <button type="button" className="btn btn-bad" disabled={busy} onClick={onRetire}>
             Retire {p.name}
           </button>
           <button type="button" className="btn btn-quiet" onClick={() => setRetiring(false)}>
@@ -295,7 +295,7 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
                   (removing === m.userId ? (
                     <>
                       <span>Take them out? They can join again only with a new invite.</span>
-                      <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void act(() => removeMember(pin, m.userId), `${m.name ?? "They"} can no longer sign in here.`).then(() => setRemoving(null))}>
+                      <button type="button" className="btn btn-bad" disabled={busy} onClick={() => void act(() => removeMember(pin, m.userId), `${m.name ?? "They"} can no longer sign in here.`).then(() => setRemoving(null))}>
                         Take out
                       </button>
                       <button type="button" className="btn btn-quiet" onClick={() => setRemoving(null)}>
@@ -358,7 +358,7 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
           )}
         </>
       )}
-      <button type="button" className="btn btn-quiet mt-2 self-start" onClick={() => void signOut().then(() => go("home"))}>
+      <button type="button" className="btn btn-bad mt-2 self-start" onClick={() => void signOut().then(() => go("home"))}>
         Sign out of this device
       </button>
     </>

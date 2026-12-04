@@ -254,11 +254,44 @@ const behindThePin = (playerId: string, prizeId: string): [string, string, unkno
   ["POST", "/tickets", { playerId, delta: 9999 }],
   ["POST", "/levels", { playerId, gameId: "comet-cards", level: "big-20" }],
   ["DELETE", `/players/${playerId}`],
+  ["PATCH", `/players/${playerId}`, { name: "Hacked" }],
   ["PATCH", "/arcade", { name: "Renamed" }],
   ["POST", "/pin", { pin: "0000" }],
   ["GET", "/no-such-thing"],
 ];
-const COUNTS = "select (select count(*) from ticket_events) as t, (select count(*) from redemptions) as r, (select count(*) from prizes where retired_at is null) as p, (select count(*) from players where retired_at is null) as pl, (select count(*) from level_opens) as o, (select string_agg(value, ',') from settings) as s";
+const COUNTS = "select (select count(*) from ticket_events) as t, (select count(*) from redemptions) as r, (select count(*) from prizes where retired_at is null) as p, (select count(*) from players where retired_at is null) as pl, (select count(*) from level_opens) as o, (select string_agg(value, ',') from settings) as s, (select string_agg(name || avatar || coalesce(colour, ''), ',' order by name) from players) as n";
+
+test("a grown-up renames a player with the PIN; the player keeps their tickets, and a name that is not a legal name is refused", async (t) => {
+  const { join, give, at, query } = await arcade(t);
+  const em = await join("Em");
+  await give(em, 40);
+  const renamed = await request<Reply<Player>>(grownup, "PATCH", `/players/${em}`, { name: "  Emma " }, withPin());
+  assert.deepEqual([renamed.status, renamed.body.id, renamed.body.name], [200, em, "Emma"]);
+  assert.deepEqual((await request<PlayersReply>(players, "GET", "/", undefined, APP)).body.players.map((p) => p.name), ["Emma"]);
+  assert.equal((await at(em)).tickets, 40, "the tickets stay with the player");
+  for (const name of ["", "   ", "Waytoolongname", 7, null]) {
+    const sent = await request<ErrorReply>(grownup, "PATCH", `/players/${em}`, { name }, withPin());
+    assert.equal(sent.status, 400, JSON.stringify(name));
+  }
+  assert.equal((await request<ErrorReply>(grownup, "PATCH", `/players/${randomUUID()}`, { name: "Zed" }, withPin())).status, 404);
+  assert.equal((await request<ErrorReply>(grownup, "PATCH", "/players/not-an-id", { name: "Zed" }, withPin())).status, 404);
+  assert.deepEqual(await query("select name from players"), [{ name: "Emma" }]);
+});
+
+test("a grown-up changes a player's character and colour; an unknown character, an old one, or a colour it lacks is refused", async (t) => {
+  const { join, give, at, query } = await arcade(t);
+  const em = await join("Em");
+  await give(em, 15);
+  const change = (body: unknown) => request<Reply<Player>>(grownup, "PATCH", `/players/${em}`, body, withPin());
+  const sent = await change({ avatar: "bolt", colour: "gold" });
+  assert.deepEqual([sent.status, sent.body.name, sent.body.avatar, sent.body.colour], [200, "Em", "bolt", "gold"]);
+  assert.deepEqual([(await change({ name: "Emma", avatar: "fuzz" })).body.avatar, (await change({ avatar: "fuzz" })).body.colour], ["fuzz", null], "no colour is the character's own look");
+  for (const body of [{ avatar: "dragon" }, { avatar: "nova" }, { avatar: "rex", colour: "silver" }, { colour: "pink" }, {}]) {
+    assert.equal((await change(body)).status, 400, JSON.stringify(body));
+  }
+  assert.deepEqual(await query("select name, avatar, colour from players"), [{ name: "Emma", avatar: "fuzz", colour: null }]);
+  assert.equal((await at(em)).tickets, 15, "the tickets stay with the player");
+});
 
 test("nothing behind the PIN happens without it: no PIN, a wrong PIN and a malformed one are all refused, at the Mac and on the tablet, and nothing is written", async (t) => {
   const { join, give, prize, query } = await arcade(t);

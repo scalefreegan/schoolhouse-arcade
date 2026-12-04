@@ -2,14 +2,15 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { ARCADE_NAME_MAX, MEMBER_NAME_MAX, cleanArcadeName, cleanMemberName } from "../../shared/arcades.ts";
 import { BADGES, badgeById } from "../../shared/badges.ts";
 import { ADJUST_MAX, NOTE_MAX, PRIZE_COST_MAX, PRIZE_ICONS, PRIZE_NAME_MAX, cleanPrize, type PrizeFields } from "../../shared/prizes.ts";
-import type { GrownupPlayer, GrownupReply, LedgerLine, MadeInvite, MembersReply, PinState, Prize } from "../../shared/wire.ts";
-import { ApiError, addPrize, adjustTickets, cancelInvite, changePrize, renameArcade, choosePin, getGrownup, getMembers, getPinState, handOver, makeInvite, openLevelFor, removeMember, removePrize, retirePlayer, setMyName } from "../api/client.ts";
+import type { GrownupPlayer, GrownupReply, LedgerLine, MadeInvite, MembersReply, PinState, Player, PlayerInput, Prize } from "../../shared/wire.ts";
+import { ApiError, addPrize, adjustTickets, cancelInvite, changePrize, renameArcade, choosePin, getGrownup, getMembers, getPinState, handOver, makeInvite, openLevelFor, removeMember, removePrize, changePlayerAsGrownup, retirePlayer, setMyName } from "../api/client.ts";
 import { authOn, signOut } from "../auth.ts";
 import { go } from "../router.ts";
 import { useSigned, type Signed } from "../signed.ts";
 import { AvatarSprite, Picture, Sprite } from "../sprites/Sprite.tsx";
 import { useArcade } from "../state.tsx";
 import { PinPad } from "./PinPad.tsx";
+import { PlayerForm } from "./Players.tsx";
 import { SoundCheck } from "./SoundCheck.tsx";
 import { Stars } from "./Stars.tsx";
 
@@ -84,8 +85,9 @@ function TicketRow({ p, busy, onAdjust }: { p: GrownupPlayer; busy: boolean; onA
 }
 
 /** One player: their levels, and retiring them. */
-function PlayerRow({ p, busy, onOpen, onRetire }: { p: GrownupPlayer; busy: boolean; onOpen: (gameId: string, level: string) => void; onRetire: () => void }) {
+function PlayerRow({ p, busy, onOpen, onChange, onChanged, onRetire }: { p: GrownupPlayer; busy: boolean; onOpen: (gameId: string, level: string) => void; onChange: (id: string, input: PlayerInput) => Promise<Player>; onChanged: (p: Player) => void; onRetire: () => void }) {
   const [retiring, setRetiring] = useState(false);
+  const [changing, setChanging] = useState(false);
   // Each game's levels on a line of their own, with its next locked level to open.
   const games = [...new Set(p.levels.map((l) => l.gameId))].map((gameId) => {
     const levels = p.levels.filter((l) => l.gameId === gameId);
@@ -98,11 +100,27 @@ function PlayerRow({ p, busy, onOpen, onRetire }: { p: GrownupPlayer; busy: bool
         <AvatarSprite avatar={p.avatar} colour={p.colour} size={48} />
         <span className="font-display text-sm text-magenta">{p.name}</span>
         <span className="flex flex-1 flex-wrap justify-end gap-2">
+          <button type="button" className="btn btn-quiet" aria-expanded={changing} disabled={busy} onClick={() => setChanging(!changing)}>
+            Change
+          </button>
           <button type="button" className="btn btn-quiet" aria-expanded={retiring} onClick={() => setRetiring(!retiring)}>
             Retire
           </button>
         </span>
       </div>
+
+      {changing && (
+        // The same form a player makes themselves with: name, character, colour.
+        <PlayerForm
+          editing={p}
+          send={onChange}
+          onDone={(changed) => {
+            setChanging(false);
+            onChanged(changed);
+          }}
+          onCancel={() => setChanging(false)}
+        />
+      )}
 
       {games.map((g) => (
         <div key={g.gameId} className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1">
@@ -705,6 +723,8 @@ export function Grownups() {
                   p={p}
                   busy={busy}
                   onOpen={(gameId, level) => void act((k) => openLevelFor(k, { playerId: p.id, gameId, level }), `Opened for ${p.name}.`)}
+                  onChange={(id, input) => changePlayerAsGrownup(pin, id, input)}
+                  onChanged={(changed) => void act(async () => {}, `Saved: ${changed.name}.`)}
                   onRetire={() => void act((k) => retirePlayer(k, p.id), `${p.name} is retired.`)}
                 />
               ))}

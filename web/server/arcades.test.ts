@@ -77,6 +77,8 @@ test("an arcade sees only its own players, and another arcade's player is one th
   missing(await request(grownup, "POST", "/tickets", { playerId: em, delta: 50, note: "x" }, g(school)), "adjust tickets");
   missing(await request(grownup, "POST", "/levels", { playerId: em, gameId: "comet-cards", level: "add-10" }, g(school)), "open a level");
   missing(await request(grownup, "DELETE", `/players/${em}`, undefined, g(school)), "retire");
+  missing(await request(grownup, "PATCH", `/players/${em}`, { name: "Emma" }, g(school)), "a grown-up renames");
+  missing(await request(grownup, "PATCH", `/players/${em}`, { avatar: "bolt", colour: "gold" }, g(school)), "a grown-up changes the character");
   const homeCandy = (await request<CounterReply>(counter, "GET", `/?player=${em}`, undefined, as(home))).body.prizes.find((p) => p.name === "A candy")!;
   missing(await request(grownup, "POST", "/redeem", { playerId: em, prizeId: homeCandy.id }, g(school)), "hand a prize over");
 

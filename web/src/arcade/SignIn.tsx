@@ -18,6 +18,8 @@ const message = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e
 interface GoogleId {
   initialize: (o: Record<string, unknown>) => void;
   renderButton: (el: HTMLElement, o: Record<string, unknown>) => void;
+  prompt: () => void;
+  cancel: () => void;
 }
 declare global {
   interface Window {
@@ -64,6 +66,8 @@ function GoogleButton({ onError }: { onError: (why: string) => void }) {
           nonce: n.hashed,
           ux_mode: "popup",
           use_fedcm_for_prompt: true,
+          // A grown-up who has signed in here before is signed in again without a tap.
+          auto_select: true,
           itp_support: true,
           callback: async (r: { credential?: string }) => {
             if (!r.credential) return onError("Google did not sign you in.");
@@ -72,12 +76,14 @@ function GoogleButton({ onError }: { onError: (why: string) => void }) {
           },
         });
         id.renderButton(box.current, { type: "standard", theme: "filled_black", size: "large", shape: "rectangular", text: "signin_with", width: Math.min(320, box.current.clientWidth || 320) });
+        id.prompt();
       } catch (e) {
         if (live) onError(message(e));
       }
     })();
     return () => {
       live = false;
+      window.google?.accounts.id.cancel();
     };
   }, [onError]);
   // Google draws its own button inside; the box keeps it a full tap tall.

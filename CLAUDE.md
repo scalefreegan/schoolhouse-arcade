@@ -289,7 +289,8 @@ follows these, and replaces the Mac-only rules as it lands:
   (type stripping): explicit `.ts` import extensions, erasable syntax only.
 - **Colours mean one thing each**: cyan is the game talking, magenta is the
   player, yellow is reward, green and red are right and wrong and appear
-  nowhere else. Colours come from the tokens in `web/src/index.css`;
+  nowhere else on a child's screen; behind the PIN, red (`.btn-bad`) also marks
+  what cannot be undone (sign out, take a grown-up out, retire a player). Colours come from the tokens in `web/src/index.css`;
   components never write a raw hex (sprite palettes in `art.ts` are the one
   exception).
 - **Edges and motion are stepped.** No `border-radius`, no eased

@@ -128,7 +128,7 @@ function PlayerRow({ p, busy, onOpen, onRetire }: { p: GrownupPlayer; busy: bool
           <p className="m-0 flex-1">
             Take {p.name} off the "Who is playing?" screen? Their scores stay on the high score tables. This cannot be undone from here.
           </p>
-          <button type="button" className="btn btn-quiet" disabled={busy} onClick={onRetire}>
+          <button type="button" className="btn btn-bad" disabled={busy} onClick={onRetire}>
             Retire {p.name}
           </button>
           <button type="button" className="btn btn-quiet" onClick={() => setRetiring(false)}>
@@ -262,7 +262,7 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
         </div>
       )}
       {signed.arcades.length > 1 && (
-        <div className="panel mt-1 flex flex-wrap items-center gap-2">
+        <div className="panel mt-4 flex flex-wrap items-center gap-2">
           <span className="flex-1">Your arcades</span>
           {signed.arcades.map((a) => (
             <button key={a.id} type="button" className="btn btn-quiet" aria-pressed={a.id === signed.arcade.id} disabled={a.id === signed.arcade.id} onClick={() => signed.switchTo(a.id)}>
@@ -272,18 +272,18 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
         </div>
       )}
       {error && (
-        <p role="alert" className="panel panel-cyan mt-1 text-cyan">
+        <p role="alert" className="panel panel-cyan mt-4 text-cyan">
           {error}
         </p>
       )}
       {notice && (
-        <p role="status" className="panel panel-cyan mt-1">
+        <p role="status" className="panel panel-cyan mt-4">
           {notice}
         </p>
       )}
       {owner && data && (
         <>
-          <ul className="m-0 mt-1 list-none p-0">
+          <ul className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
             {data.members.map((m) => (
               <li key={m.userId} className="panel flex flex-wrap items-center gap-x-4 gap-y-2">
                 <span className="min-w-32 flex-1">
@@ -295,7 +295,7 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
                   (removing === m.userId ? (
                     <>
                       <span>Take them out? They can join again only with a new invite.</span>
-                      <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void act(() => removeMember(pin, m.userId), `${m.name ?? "They"} can no longer sign in here.`).then(() => setRemoving(null))}>
+                      <button type="button" className="btn btn-bad" disabled={busy} onClick={() => void act(() => removeMember(pin, m.userId), `${m.name ?? "They"} can no longer sign in here.`).then(() => setRemoving(null))}>
                         Take out
                       </button>
                       <button type="button" className="btn btn-quiet" onClick={() => setRemoving(null)}>
@@ -311,7 +311,7 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
             ))}
           </ul>
           {data.invites.length > 0 && (
-            <ul className="m-0 mt-1 list-none p-0">
+            <ul className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
               {data.invites.map((i) => (
                 <li key={i.id} className="panel flex flex-wrap items-center gap-x-4 gap-y-2">
                   <span className="flex-1 text-dim">
@@ -325,7 +325,7 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
             </ul>
           )}
           {made ? (
-            <div className="panel panel-cyan mt-1">
+            <div className="panel panel-cyan mt-4">
               <p className="m-0">Send this link to the grown-up you are inviting. It works once, for {Math.round((Date.parse(made.expiresAt) - Date.parse(made.createdAt)) / 86_400_000)} days. It is shown only now.</p>
               <input className="field field-plain mt-2" readOnly value={link} aria-label="The invite link" onFocus={(ev) => ev.target.select()} />
               <div className="mt-2 flex flex-wrap justify-end gap-2">
@@ -345,7 +345,7 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
           ) : (
             <button
               type="button"
-              className="btn btn-cyan mt-2 self-start"
+              className="btn btn-cyan mt-5 self-start"
               disabled={busy}
               onClick={() =>
                 void act(async () => {
@@ -358,9 +358,6 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
           )}
         </>
       )}
-      <button type="button" className="btn btn-quiet mt-2 self-start" onClick={() => void signOut().then(() => go("home"))}>
-        Sign out of this device
-      </button>
     </>
   );
 }
@@ -572,9 +569,16 @@ export function Grownups() {
     <main className="screen">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display glow m-0 text-base text-cyan">Grown-ups</h1>
-        <button type="button" className="btn" onClick={leave}>
-          Done
-        </button>
+        <div className="flex flex-wrap gap-3">
+          {authOn && (
+            <button type="button" className="btn btn-bad" onClick={() => void signOut().then(() => go("home"))}>
+              Sign out
+            </button>
+          )}
+          <button type="button" className="btn" onClick={leave}>
+            Done
+          </button>
+        </div>
       </header>
       <p className="mt-3 mb-0 text-dim">Tickets are earned by playing: one for a right answer on Easy, two on Arcade, and bonuses for stars, badges and beating a best. A prize is handed over at the Prize Counter, with this PIN.</p>
 

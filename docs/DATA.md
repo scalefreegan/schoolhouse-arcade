@@ -297,6 +297,55 @@ npm run db:setup
 The real database holds tickets a child has earned. Treat it accordingly:
 never point a branch's migrations at it before the branch is merged.
 
+## Backups of the hosted arcade
+
+Since the family moved (2026-12-04) the real tickets live in Supabase, on
+a plan with few backups of its own (Free keeps little; Pro adds daily
+backups, `docs/HOSTING.md`). So `.github/workflows/backup.yml` keeps its own:
+
+- **Every night** (10:30 UTC, and on demand: `gh workflow run backup.yml`)
+  it dumps the arcade's own schemas from production (`pg_dump -Fc` of
+  `public` and `drizzle`, the migration record) through
+  `PROD_DATABASE_URL`, with a `pg_dump` of the server's major version. It
+  refuses to keep a dump of a database with no players.
+- The dump is **encrypted** (`gpg --symmetric`, AES-256) with the
+  `BACKUP_PASSPHRASE` secret before it is stored: it holds children's
+  names. The readable dump is shredded on the runner.
+- It is kept as an artifact of that run, `prod-backup-<UTC stamp>`, for
+  **14 days**. The repository is private; the artifact is encrypted anyway.
+- **Every run restores itself**: a second job decrypts the backup into a
+  throwaway Postgres of the same major version (`pg_restore
+  --exit-on-error`) and prints how many arcades, players, plays, answers,
+  ticket rows and hand-overs came back (counts, never names).
+- **The alarm is the failure email.** Any step failing fails the run, and
+  GitHub emails whoever last changed the workflow's schedule. Now and then
+  look at Actions → Backup: a green run in the last two days is the
+  hosted equivalent of `npm run db:backup:status`.
+- Not in it: Supabase's `auth` schema (sign-ins). It is Supabase's own; after
+  a restore, a grown-up signs in again and `arcade_members` links them by
+  their user id, as long as the Supabase project is the same one.
+
+To look at a backup on the Mac (needs `gpg`: `brew install gnupg`):
+
+```sh
+gh run list --workflow backup.yml --limit 5          # pick a green run
+gh run download <run id> --dir ~/arcade-backup       # the .dump.gpg
+gpg -d -o ~/arcade-backup/arcade.dump ~/arcade-backup/prod-backup-*/prod-backup-*.dump.gpg   # asks for BACKUP_PASSPHRASE
+createdb arcade_from_backup
+psql -d arcade_from_backup -c "drop schema public cascade"
+pg_restore --no-owner --no-privileges --exit-on-error -d arcade_from_backup ~/arcade-backup/arcade.dump
+psql -d arcade_from_backup -c "select name from players"
+```
+
+Delete the readable `arcade.dump` when done. Restoring into production
+itself is a decision for a grown-up with Supabase open, never a script:
+put the copy somewhere you can look first, as above.
+
+Rehearsed 2026-12-04 on a copy of the family's data: the dump restored
+with `--exit-on-error` into an empty database and every count (1 arcade,
+3 players, 25 plays, 382 answers, 70 ticket rows, the ticket total, 9
+migrations) matched the source.
+
 ## Backup and restore
 
 The database is the one thing that cannot be made again: it holds the

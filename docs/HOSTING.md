@@ -114,6 +114,25 @@ of the family's data (`npm run db:check-migration`, `docs/DATA.md`).
 Until all four are set, the `deploy` job stops at its first step with the
 names of the missing ones, and production stays as it is.
 
+## Backups
+
+`.github/workflows/backup.yml` dumps production every night, encrypts it,
+keeps it 14 days and restores it into a throwaway database to prove it
+reads (`docs/DATA.md`, "Backups of the hosted arcade"). It needs
+`PROD_DATABASE_URL` (above) and one more secret:
+
+| Secret | Where the value comes from |
+|---|---|
+| `BACKUP_PASSPHRASE` | Make one: `openssl rand -base64 32`. Put it in your password manager **as well**: it is the only key to the backups, and GitHub never shows a secret again |
+
+Without it the run fails at its first step and names it. First run, once
+it is set: `gh workflow run backup.yml`, then `gh run watch`.
+
+A nightly connection to the database may also keep Supabase's Free plan
+from pausing the project for inactivity; that is not promised (Supabase
+decides what counts as activity), so the plan choice (arc-vhp.2.9) still
+stands.
+
 ## The wall
 
 A hosted copy answers only to its own names (`hostAdmitted()` in

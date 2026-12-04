@@ -97,6 +97,8 @@ scripts/db/backup*.mjs   npm run db:backup: pg_dump into backups/, newest 14 kep
 scripts/db/check-migration.mjs  npm run db:check-migration: pending migrations rehearsed on a scratch copy of the newest backup
 scripts/db/import-home.mjs     npm run db:import-home: the Mac's Home copied once into the hosted database, checked, dry run unless --commit
 .github/workflows/ci.yml the checks on every PR; on main: migrate Supabase, then deploy to Vercel
+.github/workflows/backup.yml nightly: production dumped, encrypted (BACKUP_PASSPHRASE), kept 14 days, restored to check
+scripts/db/pg-env.mjs    PROD_DATABASE_URL as PG* variables for pg_dump (password masked)
 macos/                   the Dock app (build-app.sh, the launcher, the server helper, the icon) and the backup launchd template
 ```
 

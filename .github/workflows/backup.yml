@@ -1,0 +1,191 @@
+# Nightly backup of the hosted arcade's database (Supabase), and a check
+# that it restores. docs/DATA.md, "Backups of the hosted arcade".
+#
+# The family's tickets, plays and prizes live only in Supabase now, on a
+# plan with few backups of its own. Every night this dumps the tables the
+# arcade owns (schemas `public` and `drizzle`, the migration record), encrypts
+# the dump with BACKUP_PASSPHRASE (it holds children's names: it is never
+# stored readable, not even as a private artifact), keeps it 14 days as an
+# artifact of this run, then restores it into a throwaway Postgres and counts
+# what came back. Any failure fails the run, and GitHub emails whoever last
+# changed this file's schedule: that email is the alarm. Sign-ins (Supabase's
+# `auth` schema) are Supabase's own and are not in the dump: after a
+# restore, a grown-up signs in again and is linked to their arcade by user id.
+
+name: Backup
+
+on:
+  schedule:
+    - cron: "30 10 * * *" # 10:30 UTC, the small hours in the US
+  workflow_dispatch:
+
+concurrency:
+  group: prod-backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      major: ${{ steps.server.outputs.major }}
+      artifact: ${{ steps.name.outputs.artifact }}
+    env:
+      PROD_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Secrets are set
+        run: |
+          missing=""
+          for v in PROD_DATABASE_URL BACKUP_PASSPHRASE; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing (docs/HOSTING.md). No backup was made."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+
+      # PROD_DATABASE_URL carries node-postgres's `uselibpqcompat`, which
+      # libpq's tools reject: split it into PG* variables (libpq reads them),
+      # with the password masked in the log first. The URL is never printed.
+      - name: Connection for pg_dump
+        run: node scripts/db/pg-env.mjs
+
+      - name: Server's Postgres version
+        id: server
+        run: |
+          major=$(node -e '
+            const pg = require("pg");
+            const c = new pg.Client({ connectionString: process.env.PROD_DATABASE_URL });
+            c.connect().then(() => c.query("show server_version_num")).then((r) => {
+              console.log(Math.floor(Number(r.rows[0].server_version_num) / 10000));
+              return c.end();
+            }).catch((e) => { console.error("cannot reach the database:", e.message); process.exit(1); });
+          ')
+          echo "server major: $major"
+          echo "major=$major" >> "$GITHUB_OUTPUT"
+
+      # pg_dump must be the server's major version or newer: PostgreSQL's own
+      # apt repository has every one.
+      - name: Install pg_dump ${{ steps.server.outputs.major }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common gnupg
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq "postgresql-client-${{ steps.server.outputs.major }}"
+          echo "/usr/lib/postgresql/${{ steps.server.outputs.major }}/bin" >> "$GITHUB_PATH"
+
+      - name: Name
+        id: name
+        run: echo "artifact=prod-backup-$(date -u +%Y%m%dT%H%M%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Dump
+        run: |
+          umask 077
+          mkdir -p out
+          pg_dump --version
+          # The family is in there: a database with no players is not one
+          # worth a backup, and means something is badly wrong.
+          players=$(psql -v ON_ERROR_STOP=1 -At -c "select count(*) from players")
+          echo "players in production: $players"
+          if [ "$players" -lt 1 ]; then
+            echo "::error::Production has no players: not backing that up over good backups. Look at Supabase now."
+            exit 1
+          fi
+          pg_dump -Fc --no-owner --no-privileges --schema=public --schema=drizzle -f out/arcade.dump
+          echo "dump: $(stat -c %s out/arcade.dump) bytes"
+          # It must hold the tables a ledger is restored from.
+          for t in players plays ticket_events prizes arcades arcade_members; do
+            pg_restore --list out/arcade.dump | grep -q "TABLE DATA public $t " \
+              || { echo "::error::The dump has no data for $t."; exit 1; }
+          done
+
+      - name: Encrypt
+        run: |
+          umask 077
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 \
+            -o "out/${{ steps.name.outputs.artifact }}.dump.gpg" out/arcade.dump \
+            3<<<"$BACKUP_PASSPHRASE"
+          shred -u out/arcade.dump
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.name.outputs.artifact }}
+          path: out/${{ steps.name.outputs.artifact }}.dump.gpg
+          retention-days: 14
+          if-no-files-found: error
+
+  restore-check:
+    needs: backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:${{ needs.backup.outputs.major }}
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - name: Install pg_restore ${{ needs.backup.outputs.major }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common gnupg
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq "postgresql-client-${{ needs.backup.outputs.major }}"
+          echo "/usr/lib/postgresql/${{ needs.backup.outputs.major }}/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.backup.outputs.artifact }}
+          path: in
+
+      - name: Decrypt
+        run: |
+          umask 077
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            -o in/arcade.dump -d "in/${{ needs.backup.outputs.artifact }}.dump.gpg" \
+            3<<<"$BACKUP_PASSPHRASE"
+
+      - name: Restore into a throwaway database
+        run: |
+          createdb restore_check
+          # The dump brings its own `public` (and `drizzle`): start from none.
+          psql -q -v ON_ERROR_STOP=1 -d restore_check -c "drop schema public cascade"
+          pg_restore --no-owner --no-privileges --exit-on-error -d restore_check in/arcade.dump
+
+      - name: Count what came back (counts only)
+        run: |
+          psql -v ON_ERROR_STOP=1 -d restore_check -At -F ' ' -c "
+            select 'arcades', count(*) from arcades
+            union all select 'players', count(*) from players
+            union all select 'plays', count(*) from plays
+            union all select 'answers', count(*) from answers
+            union all select 'ticket_events', count(*) from ticket_events
+            union all select 'redemptions', count(*) from redemptions
+            union all select 'migrations', count(*) from drizzle.__drizzle_migrations"
+          players=$(psql -d restore_check -At -c "select count(*) from players")
+          if [ "$players" -lt 1 ]; then
+            echo "::error::The restored backup has no players."
+            exit 1
+          fi

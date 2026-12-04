@@ -20,39 +20,47 @@ uses, which is why an id never changes once live. Mirrors Lean Into It's `docs/D
 
 | Table | One row is | Written by |
 |---|---|---|
-| `players` | someone on the "Who is playing?" screen: a name, a character (`avatar`) and its `colour` (null: its own look) | `scripts/db/players.ts` |
+| `arcades` | one account: a household or a classroom (`kind`), its `name`, and its grown-up PIN's hash (`pin_hash`, null until chosen) | `scripts/db/arcades.ts` |
+| `arcade_members` | a grown-up who may sign a device in to an arcade: Supabase Auth's user id for them, and `role` (`owner` or `grownup`) | `scripts/db/arcades.ts` |
+| `players` | someone on an arcade's "Who is playing?" screen: its `arcade_id`, a name, a character (`avatar`) and its `colour` (null: its own look) | `scripts/db/players.ts` |
 | `plays` | one finished round, scored by the server; `round_id` is the round's own id | `scripts/db/plays.ts` |
 | `answers` | one card or word of a play: the fact, what was answered (`given`, a number, or `given_text`), how long it took | `scripts/db/plays.ts` |
 | `level_stars` | the most stars a player has on one level | `scripts/db/plays.ts` |
 | `level_opens` | a level a grown-up opened early for a player | `scripts/db/plays.ts` |
 | `ticket_events` | one change to a player's tickets: earned, spent, or adjusted by hand | `scripts/db/tickets.ts` |
 | `badges_earned` | a badge a player holds | `scripts/db/badges.ts` |
-| `prizes` | a prize on the shelf (a removed one is retired, not deleted) | `scripts/db/prizes.ts` |
+| `prizes` | a prize on an arcade's shelf (`arcade_id`; a removed one is retired, not deleted) | `scripts/db/prizes.ts` |
 | `redemptions` | a prize handed over, with its name and price on the day | `scripts/db/prizes.ts` |
-| `settings` | one of the arcade's own settings: the PIN's hash, and the key round clocks are signed with | `scripts/db/settings.ts` |
+| `settings` | one of the server's own settings, shared by every arcade: today the key round clocks are signed with when `ARCADE_CLOCK_SECRET` is not set | `scripts/db/settings.ts` |
 
 The high score tables are queries over `plays`. Which card comes next is
 worked out from a player's latest `answers`.
 
-### Hosted (v2, being built: beads epic `arc-vhp`)
+### Arcades
 
-The hosted arcade keeps the tables above and adds arcades, so that many
-households and classrooms share one database and never see each other
-(`docs/PRD.md`, "v2: the hosted arcade").
+Many households and classrooms share one database and never see each other
+(`docs/PRD.md`, "v2: the hosted arcade"; the rest of it is being built,
+beads epic `arc-vhp`).
 
-| Table | One row is | Written by |
-|---|---|---|
-| `arcades` | one account: a household or a classroom (`kind`), its name | `scripts/db/arcades.ts` |
-| `arcade_members` | a grown-up who may sign a device in to an arcade: Supabase's user id for them, and `role` (`owner` or `grownup`) | `scripts/db/arcades.ts` |
-
-- `players` and `prizes` get `arcade_id`; every other table hangs off a
-  player and so belongs to that player's arcade. The PIN's hash (and its
-  wrong-try lock) is per arcade. The round clocks' key becomes one secret
-  in the server's environment.
-- The migration that adds them puts every existing row into one household
-  arcade, "Home", so the family's history comes across whole.
-- Every function in `scripts/db/` that reads or writes a player's rows
-  takes the arcade id and checks the player is in it.
+- `players` and `prizes` carry `arcade_id`; every other table hangs off a
+  player and so belongs to that player's arcade. Each arcade has its own
+  PIN (`arcades.pin_hash`) and its own high score tables (`plays` joined to
+  the arcade's players).
+- Migration `0006_arcades` made one household, **Home**, and put every row
+  already there into it: the players, the shelf (with the three examples of
+  `0002_prizes` on a new database) and the PIN, moved from `settings`
+  (`grownup_pin`) onto Home. No other row was touched. Home has no members
+  until the family moves to the hosted arcade.
+- A request acts in one arcade, decided in one place, `arcadeOf(req)`
+  (`web/server/arcade.ts`); for now that is Home, and grown-up sign-in will
+  make it the signed-in grown-up's. Every function in `scripts/db/` that
+  finds or lists players or prizes, or reads across players (high score
+  tables, balances, the ledger, hand-overs), takes the arcade id; another
+  arcade's player or prize is one that does not exist. A player's own rows
+  (plays, tickets, badges, stars) are reached only through a player found
+  in the arcade, so their functions take the player id alone.
+- A new arcade (`createArcade()`, `scripts/db/arcades.ts`) starts with the
+  three example prizes on its shelf.
 - Sign-in lives in Supabase's own `auth` schema, never in our tables: our
   rows hold a grown-up's user id, never an email or a password. About a
   child we keep a first name or nickname, a character, and what they played
@@ -65,8 +73,8 @@ households and classrooms share one database and never see each other
   before keeps working while the next rolls out.
 - Supabase's Data API does not reach our tables and row level security is
   on: only our server reads the database.
-- Deleting an arcade deletes every row of it, its ticket ledger included:
-  the one time ledger rows go.
+- Deleting an arcade deletes every row of it (the foreign keys cascade), its
+  ticket ledger included: the one time ledger rows go.
 
 **An answer is a number or text.** Comet Cards answers in numbers
 (`answers.given`); Sound Machine answers in text (`answers.given_text`,
@@ -109,7 +117,9 @@ or paid again. A play must carry one; plays from before migration
 **A round has the server's clock.** Before the countdown the browser asks
 `POST /api/plays/start`, and the server answers with a clock: the time on
 the Mac, and the player's latest play id, signed with a key kept in
-`settings` (`round_clock_key`, made once; `web/server/clock.ts`). Nothing
+`ARCADE_CLOCK_SECRET` from the environment (hex; hosted, where every
+function instance must sign alike), or else a key kept in `settings`
+(`round_clock_key`, made once; `web/server/clock.ts`). Nothing
 else is stored, so a server restarted mid-round still knows its clocks. A
 new play is saved only with its round's clock, when no other play of that
 player was stored since the clock was given, and when its answers claim no
@@ -120,8 +130,9 @@ rounds being played at that moment.
 
 Migration `0002_prizes` also puts the three example prizes on the shelf.
 
-`npm run pin:reset` forgets the grown-up PIN (and nothing else). The next
-one is chosen on the Mac, like the first.
+`npm run pin:reset` forgets Home's grown-up PIN (and nothing else);
+`npm run pin:reset -- <arcade id>` forgets another arcade's. The next one
+is chosen on the Mac, like the first.
 
 ## Speech clips
 

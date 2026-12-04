@@ -16,27 +16,28 @@ export interface PrizeRow extends PrizeFields {
 }
 
 const columns = { id: prizes.id, name: prizes.name, icon: prizes.icon, cost: prizes.cost, badge: prizes.badge };
-const onShelf = isNull(prizes.retiredAt);
+const onShelf = (arcadeId: string) => and(eq(prizes.arcadeId, arcadeId), isNull(prizes.retiredAt));
+const shelved = (arcadeId: string, id: string) => and(eq(prizes.id, id), onShelf(arcadeId));
 
-/** The shelf, cheapest first. */
-export async function listPrizes(db: Db): Promise<PrizeRow[]> {
-  return db.select(columns).from(prizes).where(onShelf).orderBy(asc(prizes.cost), asc(prizes.createdAt), asc(prizes.id));
+/** An arcade's shelf, cheapest first. */
+export async function listPrizes(db: Db, arcadeId: string): Promise<PrizeRow[]> {
+  return db.select(columns).from(prizes).where(onShelf(arcadeId)).orderBy(asc(prizes.cost), asc(prizes.createdAt), asc(prizes.id));
 }
 
-export async function createPrize(db: Db, input: PrizeFields): Promise<PrizeRow> {
-  const [row] = await db.insert(prizes).values(input).returning(columns);
+export async function createPrize(db: Db, arcadeId: string, input: PrizeFields): Promise<PrizeRow> {
+  const [row] = await db.insert(prizes).values({ ...input, arcadeId }).returning(columns);
   return row;
 }
 
-/** Change a prize on the shelf. Null when there is none with that id. */
-export async function updatePrize(db: Db, id: string, input: PrizeFields): Promise<PrizeRow | null> {
-  const [row] = await db.update(prizes).set(input).where(and(eq(prizes.id, id), onShelf)).returning(columns);
+/** Change a prize on the arcade's shelf. Null when there is none with that id there. */
+export async function updatePrize(db: Db, arcadeId: string, id: string, input: PrizeFields): Promise<PrizeRow | null> {
+  const [row] = await db.update(prizes).set(input).where(shelved(arcadeId, id)).returning(columns);
   return row ?? null;
 }
 
-/** Take a prize off the shelf. Its hand-overs stay. False when there was none. */
-export async function retirePrize(db: Db, id: string): Promise<boolean> {
-  const rows = await db.update(prizes).set({ retiredAt: sql`now()` }).where(and(eq(prizes.id, id), onShelf)).returning({ id: prizes.id });
+/** Take a prize off the arcade's shelf. Its hand-overs stay. False when there was none. */
+export async function retirePrize(db: Db, arcadeId: string, id: string): Promise<boolean> {
+  const rows = await db.update(prizes).set({ retiredAt: sql`now()` }).where(shelved(arcadeId, id)).returning({ id: prizes.id });
   return rows.length > 0;
 }
 
@@ -58,9 +59,9 @@ export async function wonBy(db: Db, playerId: string, limit = 30): Promise<HandO
   return db.select(handOver).from(redemptions).innerJoin(players, eq(players.id, redemptions.playerId)).where(eq(redemptions.playerId, playerId)).orderBy(desc(redemptions.id)).limit(limit);
 }
 
-/** The latest hand-overs to anyone, newest first. */
-export async function recentHandOvers(db: Db, limit = 30): Promise<HandOver[]> {
-  return db.select(handOver).from(redemptions).innerJoin(players, eq(players.id, redemptions.playerId)).orderBy(desc(redemptions.id)).limit(limit);
+/** The latest hand-overs to anyone in an arcade, newest first. */
+export async function recentHandOvers(db: Db, arcadeId: string, limit = 30): Promise<HandOver[]> {
+  return db.select(handOver).from(redemptions).innerJoin(players, eq(players.id, redemptions.playerId)).where(eq(players.arcadeId, arcadeId)).orderBy(desc(redemptions.id)).limit(limit);
 }
 
 /** Why a prize cannot be handed over. `message` is for the screen. */
@@ -77,10 +78,10 @@ export class PrizeRefused extends Error {
  * take the tickets, all or nothing. The player's row is locked first, so two
  * hand-overs at once cannot both spend the same tickets.
  */
-export async function handOverPrize(db: Db, playerId: string, prizeId: string): Promise<{ won: HandOver; tickets: number }> {
+export async function handOverPrize(db: Db, arcadeId: string, playerId: string, prizeId: string): Promise<{ won: HandOver; tickets: number }> {
   return db.transaction(async (tx) => {
-    const player = await lockPlayer(tx, playerId);
-    const [prize] = await tx.select(columns).from(prizes).where(and(eq(prizes.id, prizeId), onShelf));
+    const player = await lockPlayer(tx, arcadeId, playerId);
+    const [prize] = await tx.select(columns).from(prizes).where(shelved(arcadeId, prizeId));
     if (!player || !prize) throw new PrizeRefused("gone", "That prize is not on the shelf any more.");
     const have = await balanceOf(tx, playerId);
     if (have < prize.cost) throw new PrizeRefused("short", `${prize.name} costs ${prize.cost} tickets. ${player.name} has ${have}.`);

@@ -34,7 +34,7 @@ test("0003 applies over existing rows, keeps every one, and from then on a round
   const withRound = play.replace("finished)", "finished, round_id)").replace("true)", "true, $2)");
   await query(withRound, [em, round]);
   await assert.rejects(query(withRound, [em, round]), /plays_round/);
-  const [{ id: al }] = await query("insert into players (name, avatar) values ('Al', 'rex') returning id");
+  const [{ id: al }] = await query("insert into players (name, avatar, arcade_id) select 'Al', 'rex', id from arcades where name = 'Home' returning id");
   await query(withRound, [al, round]);
 
   // A ledger row names a hand-over that happened.

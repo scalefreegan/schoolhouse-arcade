@@ -76,7 +76,7 @@ test("a character comes in a colour: stored, listed, and checked against that ch
 
 test("a player with an id from before colours keeps it through a rename, and can become any character", async (t) => {
   const { query } = await withDb(t);
-  const [{ id }] = await query("insert into players (name, avatar) values ('Old', 'gizmo') returning id");
+  const [{ id }] = await query("insert into players (name, avatar, arcade_id) select 'Old', 'gizmo', id from arcades where name = 'Home' returning id");
   assert.deepEqual((await request<PlayersReply>(players, "GET", "/", undefined, APP)).body.players.map((p) => [p.avatar, p.colour]), [["gizmo", null]]);
   assert.equal((await request<Player>(players, "PATCH", `/${id}`, { name: "Older" }, APP)).body.avatar, "gizmo");
   // A tablet still showing the page from before colours sends the old id on every save, and may join with one.

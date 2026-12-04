@@ -102,30 +102,31 @@ export async function lastPlayOf(db: Db, playerId: string): Promise<number> {
   return Number(last);
 }
 
-const onBoard = (key: BoardKey) => and(eq(plays.gameId, key.gameId), eq(plays.level, key.level), eq(plays.mode, key.mode), eq(plays.skill, key.skill), eq(plays.finished, true));
+/** A finished play with this set-up by one of the arcade's players. Callers join players. */
+const onBoard = (arcadeId: string, key: BoardKey) => and(eq(players.arcadeId, arcadeId), eq(plays.gameId, key.gameId), eq(plays.level, key.level), eq(plays.mode, key.mode), eq(plays.skill, key.skill), eq(plays.finished, true));
 
 /** Best first. Ties go to whoever got there first. */
 const boardOrder = (kind: BoardKind) => (kind === "score" ? [desc(plays.score), asc(plays.id)] : [asc(plays.timeMs), asc(plays.id)]);
 
-/** The top of a high score table. A player can hold several places, as on a
- *  real cabinet; a retired player keeps theirs. */
-export async function board(db: Db, key: BoardKey, kind: BoardKind, limit = 10): Promise<BoardRow[]> {
+/** The top of an arcade's high score table. A player can hold several
+ *  places, as on a real cabinet; a retired player keeps theirs. */
+export async function board(db: Db, arcadeId: string, key: BoardKey, kind: BoardKind, limit = 10): Promise<BoardRow[]> {
   return db
     .select({ playId: plays.id, playerId: plays.playerId, name: players.name, avatar: players.avatar, colour: players.colour, score: plays.score, timeMs: plays.timeMs, right: plays.rightCount, at: plays.createdAt })
     .from(plays)
     .innerJoin(players, eq(players.id, plays.playerId))
-    .where(onBoard(key))
+    .where(onBoard(arcadeId, key))
     .orderBy(...boardOrder(kind))
     .limit(limit);
 }
 
-/** Where a finished play stands on its table (1 is the top). */
-export async function rankOf(db: Db, key: BoardKey, kind: BoardKind, play: { playId: number; score: number; timeMs: number }): Promise<number> {
+/** Where a finished play stands on its arcade's table (1 is the top). */
+export async function rankOf(db: Db, arcadeId: string, key: BoardKey, kind: BoardKind, play: { playId: number; score: number; timeMs: number }): Promise<number> {
   const better =
     kind === "score"
       ? or(gt(plays.score, play.score), and(eq(plays.score, play.score), lt(plays.id, play.playId)))
       : or(lt(plays.timeMs, play.timeMs), and(eq(plays.timeMs, play.timeMs), lt(plays.id, play.playId)));
-  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(plays).where(and(onBoard(key), better));
+  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(plays).innerJoin(players, eq(players.id, plays.playerId)).where(and(onBoard(arcadeId, key), better));
   return n + 1;
 }
 

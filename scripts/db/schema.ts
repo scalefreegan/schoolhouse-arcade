@@ -6,8 +6,9 @@
 // Erasable TypeScript only (no enums, namespaces or parameter properties):
 // Node runs it by stripping types, so `node --test` imports it directly.
 //
-// There are no logins. A player is a row picked on the "Who is playing?"
-// screen, and every personal row hangs off it. Game ids, level ids, avatar
+// A player is a row picked on the "Who is playing?" screen, and every
+// personal row hangs off it. Each player and each prize belongs to one
+// arcade (a household or a classroom); arcades never see each other. Game ids, level ids, avatar
 // ids and colour ids are the ones in web/shared/, which is why they must
 // never change once live.
 
@@ -15,19 +16,53 @@ import { bigint, bigserial, boolean, index, integer, pgTable, primaryKey, smalli
 
 const tz = (name: string) => timestamp(name, { withTimezone: true });
 
+/** One account: a household or a classroom (`kind`), with its own players,
+ *  prizes, PIN and high score tables. `pin_hash` is the grown-up PIN's salted
+ *  hash (web/server/pin.ts), null until the first is chosen. */
+export const arcades = pgTable("arcades", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  kind: text("kind").notNull(),
+  name: text("name").notNull(),
+  pinHash: text("pin_hash"),
+  createdAt: tz("created_at").notNull().defaultNow(),
+});
+
+/** A grown-up who may sign a device in to an arcade. `user_id` is Supabase
+ *  Auth's id for them (its own schema, so no foreign key); our tables never
+ *  hold their email. `role` is `owner` or `grownup`. */
+export const arcadeMembers = pgTable(
+  "arcade_members",
+  {
+    arcadeId: uuid("arcade_id")
+      .notNull()
+      .references(() => arcades.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull(),
+    role: text("role").notNull(),
+    createdAt: tz("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.arcadeId, t.userId] }), index("arcade_members_user").on(t.userId)],
+);
+
 /** Who plays. `avatar` is a character id from web/shared/avatars.ts and
  *  `colour` one of its colours (null: the character's own look; always null
  *  for the ids from before colours, which have their own). A retired
  *  player keeps their rows (and their place on the high score tables) but
  *  leaves the picker. */
-export const players = pgTable("players", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
-  avatar: text("avatar").notNull(),
-  colour: text("colour"),
-  createdAt: tz("created_at").notNull().defaultNow(),
-  retiredAt: tz("retired_at"),
-});
+export const players = pgTable(
+  "players",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    arcadeId: uuid("arcade_id")
+      .notNull()
+      .references(() => arcades.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    avatar: text("avatar").notNull(),
+    colour: text("colour"),
+    createdAt: tz("created_at").notNull().defaultNow(),
+    retiredAt: tz("retired_at"),
+  },
+  (t) => [index("players_arcade").on(t.arcadeId)],
+);
 
 /**
  * One finished round of a game. Every number here was worked out by the
@@ -160,15 +195,22 @@ export const badgesEarned = pgTable(
  * as the tickets. A removed prize is retired, not deleted: the hand-overs
  * that point at it stay readable.
  */
-export const prizes = pgTable("prizes", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
-  icon: text("icon").notNull(),
-  cost: integer("cost").notNull(),
-  badge: text("badge"),
-  createdAt: tz("created_at").notNull().defaultNow(),
-  retiredAt: tz("retired_at"),
-});
+export const prizes = pgTable(
+  "prizes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    arcadeId: uuid("arcade_id")
+      .notNull()
+      .references(() => arcades.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    icon: text("icon").notNull(),
+    cost: integer("cost").notNull(),
+    badge: text("badge"),
+    createdAt: tz("created_at").notNull().defaultNow(),
+    retiredAt: tz("retired_at"),
+  },
+  (t) => [index("prizes_arcade").on(t.arcadeId)],
+);
 
 /** A prize handed over: who, what, and what it cost on the day (the prize
  *  may be repriced or renamed later). */
@@ -204,7 +246,9 @@ export const levelOpens = pgTable(
   (t) => [primaryKey({ columns: [t.playerId, t.gameId, t.level] })],
 );
 
-/** The arcade's own few settings. Today one: the grown-up PIN's hash (`grownup_pin`). */
+/** The server's own few settings, shared by every arcade: today the key round
+ *  clocks are signed with when ARCADE_CLOCK_SECRET is not set (web/server/clock.ts).
+ *  The PIN's hash lives on its arcade. */
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),

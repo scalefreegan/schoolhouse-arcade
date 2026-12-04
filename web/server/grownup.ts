@@ -8,6 +8,7 @@ import { findPlayer, listPlayers, lockPlayer, retirePlayer } from "../../scripts
 import { openLevel, opensOf, starsOf } from "../../scripts/db/plays.ts";
 import { PrizeRefused, createPrize, handOverPrize, listPrizes, recentHandOvers, retirePrize, updatePrize } from "../../scripts/db/prizes.ts";
 import { addTickets, balanceOf, balances, recentLedger } from "../../scripts/db/tickets.ts";
+import { arcadeOf } from "./arcade.ts";
 import { toPrize, toWon } from "./counter.ts";
 import { rawDb, type Db } from "./db.ts";
 import { HttpError, isUuid, methodNotAllowed, pathSegments, readJsonBody, sendJson } from "./http.ts";
@@ -15,7 +16,8 @@ import { atThisMac } from "./origin.ts";
 import { changePin, pinIsSet, requirePin, setFirstPin } from "./pin.ts";
 import { toPlayer } from "./players.ts";
 
-// /api/grownup: everything that costs real money or overrides the game.
+// /api/grownup: everything that costs real money or overrides the game, in
+// the request's arcade (arcade.ts), behind that arcade's PIN.
 // Every route here needs the grown-up PIN on the request (web/server/pin.ts),
 // with two exceptions that could not: asking whether a PIN exists, and
 // choosing the first one, which is taken only at this Mac.
@@ -36,8 +38,8 @@ function prizeFrom(body: Partial<PrizeFields>): PrizeFields {
   return prize;
 }
 
-async function playerIn(db: Db, id: unknown): Promise<string> {
-  if (!isUuid(id) || !(await findPlayer(db, id))) throw new HttpError(404, "no such player");
+async function playerIn(db: Db, arcadeId: string, id: unknown): Promise<string> {
+  if (!isUuid(id) || !(await findPlayer(db, arcadeId, id))) throw new HttpError(404, "no such player");
   return id;
 }
 
@@ -51,23 +53,23 @@ async function levelsOf(db: Db, playerId: string): Promise<LevelState[]> {
   return out;
 }
 
-async function everything(db: Db): Promise<GrownupReply> {
-  const tickets = await balances(db);
+async function everything(db: Db, arcadeId: string): Promise<GrownupReply> {
+  const tickets = await balances(db, arcadeId);
   const players: GrownupPlayer[] = [];
-  for (const p of await listPlayers(db)) players.push({ ...toPlayer(p), tickets: tickets[p.id] ?? 0, levels: await levelsOf(db, p.id) });
+  for (const p of await listPlayers(db, arcadeId)) players.push({ ...toPlayer(p), tickets: tickets[p.id] ?? 0, levels: await levelsOf(db, p.id) });
   return {
     players,
-    prizes: (await listPrizes(db)).map(toPrize),
-    handed: (await recentHandOvers(db)).map((h) => ({ ...toWon(h), playerId: h.playerId, player: h.player })),
-    ledger: (await recentLedger(db)).map((l) => ({ id: l.id, playerId: l.playerId, name: l.name, delta: l.delta, reason: l.reason, note: l.note, at: l.at.toISOString() })),
+    prizes: (await listPrizes(db, arcadeId)).map(toPrize),
+    handed: (await recentHandOvers(db, arcadeId)).map((h) => ({ ...toWon(h), playerId: h.playerId, player: h.player })),
+    ledger: (await recentLedger(db, arcadeId)).map((l) => ({ id: l.id, playerId: l.playerId, name: l.name, delta: l.delta, reason: l.reason, note: l.note, at: l.at.toISOString() })),
   };
 }
 
-async function redeem(db: Db, body: Partial<RedeemRequest>): Promise<RedeemReply> {
-  const playerId = await playerIn(db, body.playerId);
+async function redeem(db: Db, arcadeId: string, body: Partial<RedeemRequest>): Promise<RedeemReply> {
+  const playerId = await playerIn(db, arcadeId, body.playerId);
   if (!isUuid(body.prizeId)) throw new HttpError(404, "no such prize");
   try {
-    const { won, tickets } = await handOverPrize(db, playerId, body.prizeId);
+    const { won, tickets } = await handOverPrize(db, arcadeId, playerId, body.prizeId);
     return { tickets, won: toWon(won) };
   } catch (e) {
     if (e instanceof PrizeRefused) throw new HttpError(e.why === "gone" ? 404 : 409, e.message);
@@ -76,14 +78,14 @@ async function redeem(db: Db, body: Partial<RedeemRequest>): Promise<RedeemReply
 }
 
 /** Add or take away tickets by hand. A balance never goes below nothing. */
-async function adjust(db: Db, body: Partial<AdjustRequest>): Promise<{ tickets: number }> {
-  const playerId = await playerIn(db, body.playerId);
+async function adjust(db: Db, arcadeId: string, body: Partial<AdjustRequest>): Promise<{ tickets: number }> {
+  const playerId = await playerIn(db, arcadeId, body.playerId);
   const delta = body.delta;
   if (typeof delta !== "number" || !Number.isInteger(delta) || delta === 0 || Math.abs(delta) > ADJUST_MAX) throw new HttpError(400, `Add or take away 1 to ${ADJUST_MAX} tickets.`);
   const note = typeof body.note === "string" ? body.note.replace(/\s+/g, " ").trim() : "";
   if ([...note].length > NOTE_MAX) throw new HttpError(400, `Keep the note to ${NOTE_MAX} letters.`);
   return db.transaction(async (tx) => {
-    const player = await lockPlayer(tx, playerId);
+    const player = await lockPlayer(tx, arcadeId, playerId);
     if (!player) throw new HttpError(404, "no such player");
     const have = await balanceOf(tx, playerId);
     if (have + delta < 0) throw new HttpError(409, `${player.name} only has ${have} tickets.`);
@@ -92,8 +94,8 @@ async function adjust(db: Db, body: Partial<AdjustRequest>): Promise<{ tickets: 
   });
 }
 
-async function open(db: Db, body: Partial<OpenLevelRequest>): Promise<{ levels: LevelState[] }> {
-  const playerId = await playerIn(db, body.playerId);
+async function open(db: Db, arcadeId: string, body: Partial<OpenLevelRequest>): Promise<{ levels: LevelState[] }> {
+  const playerId = await playerIn(db, arcadeId, body.playerId);
   const gameId = typeof body.gameId === "string" ? body.gameId : "";
   const rules = Object.hasOwn(RULES, gameId) ? RULES[gameId] : undefined;
   if (!rules || !rules.levels.some((l) => l.id === body.level)) throw new HttpError(404, "no such level");
@@ -103,59 +105,60 @@ async function open(db: Db, body: Partial<OpenLevelRequest>): Promise<{ levels: 
 
 export async function handleGrownup(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const db = rawDb();
+  const arcade = await arcadeOf(req, db);
   const [what, id, ...rest] = pathSegments(req);
   if (rest.length) throw new HttpError(404, "no such route");
 
   if (what === "pin" && id === undefined) {
     const atMac = atThisMac(req.headers.host, req.socket.remoteAddress);
     if (req.method === "GET") {
-      const set = await pinIsSet(db);
+      const set = await pinIsSet(db, arcade);
       return sendJson(res, 200, { set, mayChoose: !set && atMac } satisfies PinState);
     }
     if (req.method !== "POST") return methodNotAllowed(res, "GET, POST");
     // Changing the PIN needs the PIN. Choosing the first one cannot, so it is
     // only done at the Mac. From the tablet it would belong to whoever got
     // there first.
-    const isSet = await pinIsSet(db);
-    if (isSet) await requirePin(db, req);
+    const isSet = await pinIsSet(db, arcade);
+    if (isSet) await requirePin(db, arcade, req);
     const { pin } = await readJsonBody<{ pin?: unknown }>(req);
-    await (isSet ? changePin(db, pin) : setFirstPin(db, atMac, pin));
+    await (isSet ? changePin(db, arcade, pin) : setFirstPin(db, arcade, atMac, pin));
     return sendJson(res, 200, { set: true, mayChoose: false } satisfies PinState);
   }
 
   // Past here, nothing happens without the PIN.
-  await requirePin(db, req);
+  await requirePin(db, arcade, req);
 
   if (what === undefined) {
     if (req.method !== "GET") return methodNotAllowed(res, "GET");
-    return sendJson(res, 200, await everything(db));
+    return sendJson(res, 200, await everything(db, arcade));
   }
   if (what === "prizes" && id === undefined) {
     if (req.method !== "POST") return methodNotAllowed(res, "POST");
     const prize = prizeFrom(await readJsonBody(req));
-    if ((await listPrizes(db)).length >= MAX_PRIZES) throw new HttpError(409, `The shelf holds ${MAX_PRIZES} prizes. Take one off to make room.`);
-    return sendJson(res, 201, toPrize(await createPrize(db, prize)));
+    if ((await listPrizes(db, arcade)).length >= MAX_PRIZES) throw new HttpError(409, `The shelf holds ${MAX_PRIZES} prizes. Take one off to make room.`);
+    return sendJson(res, 201, toPrize(await createPrize(db, arcade, prize)));
   }
   if (what === "prizes") {
     if (!isUuid(id)) throw new HttpError(404, "no such prize");
     if (req.method === "DELETE") {
-      if (!(await retirePrize(db, id))) throw new HttpError(404, "no such prize");
+      if (!(await retirePrize(db, arcade, id))) throw new HttpError(404, "no such prize");
       return sendJson(res, 200, { ok: true });
     }
     if (req.method !== "PATCH") return methodNotAllowed(res, "PATCH, DELETE");
-    const row = await updatePrize(db, id, prizeFrom(await readJsonBody(req)));
+    const row = await updatePrize(db, arcade, id, prizeFrom(await readJsonBody(req)));
     if (!row) throw new HttpError(404, "no such prize");
     return sendJson(res, 200, toPrize(row));
   }
   if (what === "players" && id !== undefined) {
     if (req.method !== "DELETE") return methodNotAllowed(res, "DELETE");
-    if (!isUuid(id) || !(await retirePlayer(db, id))) throw new HttpError(404, "no such player");
+    if (!isUuid(id) || !(await retirePlayer(db, arcade, id))) throw new HttpError(404, "no such player");
     return sendJson(res, 200, { ok: true });
   }
   if (id !== undefined || (what !== "redeem" && what !== "tickets" && what !== "levels")) throw new HttpError(404, "no such route");
   if (req.method !== "POST") return methodNotAllowed(res, "POST");
   const body = await readJsonBody<Record<string, unknown>>(req);
-  if (what === "redeem") return sendJson(res, 201, await redeem(db, body));
-  if (what === "tickets") return sendJson(res, 201, await adjust(db, body));
-  return sendJson(res, 201, await open(db, body));
+  if (what === "redeem") return sendJson(res, 201, await redeem(db, arcade, body));
+  if (what === "tickets") return sendJson(res, 201, await adjust(db, arcade, body));
+  return sendJson(res, 201, await open(db, arcade, body));
 }

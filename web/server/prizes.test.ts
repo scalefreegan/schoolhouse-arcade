@@ -5,7 +5,7 @@ import { answerOf, parseFact } from "../shared/comet/facts.ts";
 import type { AnswerInput } from "../shared/play.ts";
 import type { CounterReply, ErrorReply, GrownupReply, PinState, PlayReply, Player, PlayersReply, Prize, ProgressReply, RedeemReply } from "../shared/wire.ts";
 import { recordPlay } from "../../scripts/db/plays.ts";
-import { addSetting, getSetting } from "../../scripts/db/settings.ts";
+import { addPinHash, homeArcade, pinHashOf } from "../../scripts/db/arcades.ts";
 import { freshDb } from "../../scripts/tests/testdb.mjs";
 import { wrap } from "./api.ts";
 import { handleCounter } from "./counter.ts";
@@ -322,10 +322,11 @@ test("a first PIN never replaces one that exists: a second is a 409, and of two 
   assert.equal((await request(grownup, "GET", "/", undefined, withPin(winner))).status, 200);
   assert.equal((await request(grownup, "GET", "/", undefined, withPin(loser))).status, 401);
   // The same one step down, where there is no "is there a PIN?" in front of it.
-  const stored = await getSetting(db, "grownup_pin");
-  await assert.rejects(setFirstPin(db, true, "3333"), { status: 409, code: "pin_taken" });
-  assert.equal(await addSetting(db, "grownup_pin", "not a hash"), false);
-  assert.equal(await getSetting(db, "grownup_pin"), stored);
+  const home = (await homeArcade(db))!;
+  const stored = await pinHashOf(db, home);
+  await assert.rejects(setFirstPin(db, home, true, "3333"), { status: 409, code: "pin_taken" });
+  assert.equal(await addPinHash(db, home, "not a hash"), false);
+  assert.equal(await pinHashOf(db, home), stored);
 });
 
 test("the first PIN is chosen at the Mac without one; after that changing it needs the old one; the hash is stored, never the PIN", async (t) => {
@@ -337,7 +338,7 @@ test("the first PIN is chosen at the Mac without one; after that changing it nee
   assert.deepEqual((await request<PinState>(grownup, "GET", "/pin", undefined, APP)).body, { set: false, mayChoose: true });
   assert.equal((await request(grownup, "POST", "/pin", { pin: PIN }, APP)).status, 200);
   assert.deepEqual((await request<PinState>(grownup, "GET", "/pin", undefined, APP)).body, { set: true, mayChoose: false });
-  const [{ value }] = (await query("select value from settings where key = 'grownup_pin'")) as { value: string }[];
+  const [{ value }] = (await query("select pin_hash as value from arcades where name = 'Home'")) as { value: string }[];
   assert.match(value, /^scrypt\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
   assert.ok(!value.includes(PIN));
   // A second "first PIN" is a takeover attempt.
@@ -351,8 +352,9 @@ test("the first PIN is chosen at the Mac without one; after that changing it nee
 test("five wrong PINs in a row lock the door for a minute, even to the right PIN; a request with no PIN is not a guess", async (t) => {
   await arcade(t);
   const db = rawDb();
+  const home = (await homeArcade(db))!;
   const req = (pin?: string) => ({ headers: pin === undefined ? {} : { "x-grownup-pin": pin } }) as unknown as IncomingMessage;
-  const tryPin = (pin: string | undefined, now: number) => requirePin(db, req(pin), now).then(() => "in", (e: { code?: string }) => e.code);
+  const tryPin = (pin: string | undefined, now: number) => requirePin(db, home, req(pin), now).then(() => "in", (e: { code?: string }) => e.code);
   for (let i = 0; i < 20; i++) assert.equal(await tryPin(undefined, 1000), "pin_wrong");
   for (let i = 0; i < MAX_TRIES - 1; i++) assert.equal(await tryPin("0000", 1000), "pin_wrong");
   assert.equal(await tryPin(PIN, 1000), "in", "a right PIN in time clears the count");

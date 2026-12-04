@@ -49,6 +49,7 @@ web/server/origin.ts     who may call the API: this Mac or the home network, fro
 web/server/tailnet.ts    ARCADE_TAILNET_HOST: the Mac's Tailscale name, the one name beyond those
 web/server/http.ts       JSON bodies and replies, HttpError
 web/server/db.ts         the pg pool, the boot check, setDb() for tests
+web/server/arcade.ts     arcadeOf(): which arcade a request acts in (Home, until sign-in)
 web/server/players.ts    /api/players
 web/server/plays.ts      /api/plays: start a round, post a round, a high score table, a player's progress
 web/server/counter.ts    /api/counter: the Prize Counter as a player sees it (read-only)
@@ -77,12 +78,13 @@ web/public/speech/       sound-machine/, rhyme-time/, sight-word-sprint/ and wor
 scripts/speech/          npm run speech:build: makes the clips (Azure text-to-speech; needs a key in the environment)
 web/src/index.css        the tokens and the pixel-box classes (.panel, .btn, .pick, .field)
 scripts/db/schema.ts     the whole schema (Drizzle)
+scripts/db/arcades.ts    arcades and their grown-ups (members), each arcade's PIN hash, createArcade()
 scripts/db/players.ts    the only code that touches the players table
 scripts/db/plays.ts      plays, answers and stars: record a play, a board, a rank, bests
 scripts/db/tickets.ts    the ticket ledger: a balance, add rows (never change one)
 scripts/db/badges.ts     badges earned
 scripts/db/prizes.ts     the shelf and hand-overs; handOverPrize() spends tickets
-scripts/db/settings.ts   the arcade's own settings (the PIN's hash)
+scripts/db/settings.ts   the server's own settings (the round-clock key when ARCADE_CLOCK_SECRET is not set)
 scripts/db/migrations/   the SQL that reaches a database (generated, committed)
 scripts/tests/testdb.mjs freshDb(): an in-process PGlite with the real migrations
 scripts/db/backup*.mjs   npm run db:backup: pg_dump into backups/, newest 14 kept
@@ -97,8 +99,11 @@ follows these, and replaces the Mac-only rules as it lands:
 - **An account is an arcade** (household or classroom). Every route acts
   only in the session's arcade, from one function, `arcadeOf(req)`; a
   player, prize or play id from a request that is not in that arcade is
-  refused as missing. A test plays two arcades against each other. Every
-  `scripts/db/` function on a player's rows takes the arcade id.
+  refused as missing. A test plays two arcades against each other
+  (`web/server/arcades.test.ts`). Every `scripts/db/` function that finds
+  or lists players or prizes, or reads across players, takes the arcade id;
+  a player's own rows are reached only through a player found in it.
+  (Built: `arcadeOf()` returns Home until sign-in lands.)
 - **Only grown-ups sign in** (Supabase Auth: Google, Microsoft, email
   link); the server checks the session on every route. Our tables hold a
   grown-up's user id, never an email or password. A child is a first name

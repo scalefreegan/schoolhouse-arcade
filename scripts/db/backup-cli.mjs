@@ -9,6 +9,9 @@
 //                     print the newest backup's name, size and age; exit 1 when
 //                     there is none or it is over 2 days old. No connection to
 //                     the database, only its name from DATABASE_URL.
+// npm run db:backup:status -- --hosted
+//                     the same for production: the newest successful run of
+//                     .github/workflows/backup.yml, from gh (backup-hosted.mjs).
 //
 // The dump goes to a private .partial file and is linked into place only when
 // pg_dump exits 0 (runBackup in backup.mjs), so a failed dump never looks like
@@ -37,6 +40,7 @@ import {
   serverMajor,
   stableNodePath,
 } from "./backup.mjs";
+import { hostedStatus } from "./backup-hosted.mjs";
 
 function fail(msg) {
   console.error(`db:backup: ${msg}`);
@@ -80,6 +84,11 @@ function status() {
 }
 
 async function main() {
+  if (process.argv[2] === "--status" && process.argv[3] === "--hosted") {
+    const v = hostedStatus();
+    if (!v.ok) fail(v.message);
+    return console.log(v.message);
+  }
   if (process.argv[2] === "--status") return status();
   if (process.argv[2] === "--plist") return writePlist(process.argv[3]);
   const url = databaseUrl();

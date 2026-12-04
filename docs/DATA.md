@@ -312,25 +312,42 @@ backups, `docs/HOSTING.md`). So `.github/workflows/backup.yml` keeps its own:
   `BACKUP_PASSPHRASE` secret before it is stored: it holds children's
   names. The readable dump is shredded on the runner.
 - It is kept as an artifact of that run, `prod-backup-<UTC stamp>`, for
-  **14 days**. The repository is private; the artifact is encrypted anyway.
+  **14 days**. **If the repository is public**, its run logs and artifacts
+  can be read by anyone signed in to GitHub, so the encryption is the only
+  thing keeping the dump private: keep `BACKUP_PASSPHRASE` long and
+  secret. Changing it later does not protect copies already downloaded.
+  For the same reason the run prints nothing about the data: no counts,
+  no names, no connection details, only ok / failed and the dump's size.
+- **The ledger may not shrink.** Ticket rows are only ever added, so the
+  run fails if production has fewer than at the last good backup (its
+  count is kept encrypted in a small `prod-ledger-…` artifact for 90
+  days). The good backups are left as they were: restore from one. If a
+  family's data was deleted on purpose, run it once by hand with
+  `gh workflow run backup.yml -f allow_shrink=true`.
 - **Every run restores itself**: a second job decrypts the backup into a
   throwaway Postgres of the same major version (`pg_restore
-  --exit-on-error`) and prints how many arcades, players, plays, answers,
-  ticket rows and hand-overs came back (counts, never names).
+  --exit-on-error`) and checks that the restored rows are the rows counted
+  in production just before the dump (compared as a keyed hash, never
+  printed). A round saved during the dump can make this fail once; rerun.
 - **The alarm is the failure email.** Any step failing fails the run, and
-  GitHub emails whoever last changed the workflow's schedule. Now and then
-  look at Actions → Backup: a green run in the last two days is the
-  hosted equivalent of `npm run db:backup:status`.
+  GitHub emails whoever last changed the workflow's schedule. A run that
+  never starts can't fail, though (GitHub turns off a public repository's
+  schedules after 60 days without activity), so now and then run
+  `npm run db:backup:status -- --hosted`: it asks `gh` for the newest
+  successful run and exits 1 when there is none or it is over two days old.
 - Not in it: Supabase's `auth` schema (sign-ins). It is Supabase's own; after
-  a restore, a grown-up signs in again and `arcade_members` links them by
-  their user id, as long as the Supabase project is the same one.
+  a restore into the same Supabase project, a grown-up signs in again and
+  `arcade_members` links them by their user id.
 
-To look at a backup on the Mac (needs `gpg`: `brew install gnupg`):
+To look at a backup on the Mac. It needs `gpg` (`brew install gnupg`) and a
+`pg_restore` at least as new as the server's major version (the run's log
+says which `pg_dump` it used; `brew install postgresql@17`):
 
 ```sh
-gh run list --workflow backup.yml --limit 5          # pick a green run
-gh run download <run id> --dir ~/arcade-backup       # the .dump.gpg
-gpg -d -o ~/arcade-backup/arcade.dump ~/arcade-backup/prod-backup-*/prod-backup-*.dump.gpg   # asks for BACKUP_PASSPHRASE
+gh run list --workflow backup.yml --status success --limit 5        # pick a run
+gh run view <run id>                                                 # its artifact name: prod-backup-<stamp>
+gh run download <run id> -n prod-backup-<stamp> --dir ~/arcade-backup
+gpg -d -o ~/arcade-backup/arcade.dump ~/arcade-backup/prod-backup-<stamp>.dump.gpg   # asks for BACKUP_PASSPHRASE
 createdb arcade_from_backup
 psql -d arcade_from_backup -c "drop schema public cascade"
 pg_restore --no-owner --no-privileges --exit-on-error -d arcade_from_backup ~/arcade-backup/arcade.dump
@@ -341,10 +358,18 @@ Delete the readable `arcade.dump` when done. Restoring into production
 itself is a decision for a grown-up with Supabase open, never a script:
 put the copy somewhere you can look first, as above.
 
+If the Supabase project itself is lost, restore into a new one and sign in
+there: each grown-up gets a new user id. Link them to their arcade again,
+one line per grown-up (their id is in Authentication → Users):
+
+```sql
+update arcade_members set user_id = '<new user id>' where arcade_id = '<arcade id>' and user_id = '<old user id>';
+```
+
 Rehearsed 2026-12-04 on a copy of the family's data: the dump restored
-with `--exit-on-error` into an empty database and every count (1 arcade,
-3 players, 25 plays, 382 answers, 70 ticket rows, the ticket total, 9
-migrations) matched the source.
+with `--exit-on-error` into an empty database and every count (arcades,
+players, plays, answers, ticket rows, the ticket total, migrations)
+matched the source.
 
 ## Backup and restore
 

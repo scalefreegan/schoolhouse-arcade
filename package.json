@@ -13,6 +13,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/db/setup.mjs --migrate-only",
     "db:check-migration": "node scripts/db/check-migration.mjs",
+    "db:import-home": "node scripts/db/import-home.mjs",
     "db:setup": "node scripts/db/setup.mjs",
     "db:backup": "node scripts/db/backup-cli.mjs",
     "db:backup:plist": "node scripts/db/backup-cli.mjs --plist",

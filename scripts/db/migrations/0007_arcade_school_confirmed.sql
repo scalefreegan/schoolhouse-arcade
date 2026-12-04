@@ -1,0 +1,1 @@
+ALTER TABLE "arcades" ADD COLUMN "school_confirmed_at" timestamp with time zone;

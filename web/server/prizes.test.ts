@@ -324,7 +324,7 @@ test("a first PIN never replaces one that exists: a second is a 409, and of two 
   // The same one step down, where there is no "is there a PIN?" in front of it.
   const home = (await homeArcade(db))!;
   const stored = await pinHashOf(db, home);
-  await assert.rejects(setFirstPin(db, home, true, "3333"), { status: 409, code: "pin_taken" });
+  await assert.rejects(setFirstPin(db, home, { signIn: false, atMac: true }, "3333"), { status: 409, code: "pin_taken" });
   assert.equal(await addPinHash(db, home, "not a hash"), false);
   assert.equal(await pinHashOf(db, home), stored);
 });

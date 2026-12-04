@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
+    "jose": "^6.2.19",
     "pg": "^8.23.1"
   },
   "devDependencies": {

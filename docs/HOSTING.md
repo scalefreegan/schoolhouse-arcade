@@ -47,8 +47,26 @@ nothing):
 | `DATABASE_URL` | Supabase → Connect → Transaction pooler (port 6543), with the password. One connection per function instance; nothing leans on a session. Without it every database route answers 503 ("this copy of the arcade has no database") |
 | `VERCEL` | set by Vercel; selects the hosted pool (`poolConfig()` in `web/server/db.ts`) |
 
-Sign-in (arc-vhp.5) and the round clock's secret add more; their beads say
-which.
+Grown-up sign-in (arc-vhp.5) needs three more, set for **Production and
+Build**: the build bakes them into the page (Vite), and the function reads
+the URL to verify sessions. All three are public; none is a secret.
+
+| Variable | What |
+|---|---|
+| `VITE_ARCADE_SUPABASE_URL` | `https://ebplefhspcjqiistvqax.supabase.co`. The function verifies each request's `Authorization: Bearer` token against `<url>/auth/v1/.well-known/jwks.json` (issuer `<url>/auth/v1`, audience `authenticated`). Hosted without it, every route answers 503: a deploy never falls back to the Mac's one arcade |
+| `VITE_ARCADE_SUPABASE_KEY` | Supabase → Project Settings → API Keys → the publishable key (`sb_publishable_…`) |
+| `VITE_ARCADE_GOOGLE_CLIENT_ID` | the Google Web client id (`1083058938329-0tn9h8pj8322gfkgo0govi76dosajm1g.apps.googleusercontent.com`). Its Authorized JavaScript origins must list the site's origin; unset, the page offers only the emailed code |
+
+Named for this arcade on purpose: a `SUPABASE_URL` another project left in a
+shell never turns sign-in on. Locally they go in the checkout's `.env.local`
+(see `.env.example`); unset, the Mac at home is one arcade with no accounts.
+
+In Supabase → Authentication: Google enabled with the same client id;
+Site URL and Redirect URLs list the site's origin (the emailed link comes
+back to `/?code=…`); the email template shows `{{ .Token }}` as well as the
+link, so a tablet whose Mail opens another browser can type the code.
+
+The round clock's secret adds one more; its bead says which.
 
 No boot check runs in the function: migrations reach production from CI
 before the code that needs them (arc-vhp.10).

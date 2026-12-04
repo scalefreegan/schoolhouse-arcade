@@ -24,6 +24,8 @@ export const arcades = pgTable("arcades", {
   kind: text("kind").notNull(),
   name: text("name").notNull(),
   pinHash: text("pin_hash"),
+  /** A classroom's teacher confirmed, when making it, that their school allows it. Null for a household. */
+  schoolConfirmedAt: tz("school_confirmed_at"),
   createdAt: tz("created_at").notNull().defaultNow(),
 });
 

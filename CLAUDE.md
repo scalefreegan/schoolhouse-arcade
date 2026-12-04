@@ -14,6 +14,7 @@ game, the schema or the artwork.
 web/shared/games.ts      the cabinets on the floor (id, title, status)
 web/shared/avatars.ts    the characters a player can be, their colours, the old ids, and what a legal name is
 web/shared/wire.ts       request and reply types shared by server and client
+web/shared/arcades.ts    what an arcade may be (kinds, a legal name, how many a grown-up owns), the X-Arcade-Id header
 web/shared/play.ts       what every game shares: a play, an answer (a number or text), GameRules, Settled, openLevels()
 web/shared/deal.ts       what every game's dealing shares: a seeded Rng, FactStat, a draw weighted by misses
 web/shared/roundid.ts    newRoundId(): the id a round keeps through every try at saving it
@@ -49,7 +50,9 @@ web/server/origin.ts     who may call the API: this Mac or the home network, fro
 web/server/tailnet.ts    ARCADE_TAILNET_HOST: the Mac's Tailscale name, the one name beyond those
 web/server/http.ts       JSON bodies and replies, HttpError
 web/server/db.ts         the pg pool, the boot check, setDb() for tests
-web/server/arcade.ts     arcadeOf(): which arcade a request acts in (Home, until sign-in)
+web/server/arcade.ts     arcadeOf(): which arcade a request acts in (Home with sign-in off; else the grown-up's), roleOf()
+web/server/auth.ts       sign-in: the session's token checked against Supabase's keys (jose), on when VITE_ARCADE_SUPABASE_URL is set
+web/server/me.ts         /api/me: who is signed in and their arcades; make an arcade
 web/server/players.ts    /api/players
 web/server/plays.ts      /api/plays: start a round, post a round, a high score table, a player's progress
 web/server/counter.ts    /api/counter: the Prize Counter as a player sees it (read-only)
@@ -59,6 +62,8 @@ web/server/clock.ts      a round's clock: the signed start the server checks a p
 web/server/testhttp.ts   call a route handler without a socket (tests)
 web/src/App.tsx          the routes: title, players, the floor, a game
 web/src/state.tsx        ArcadeProvider: the players, who is playing, the sound switch
+web/src/auth.ts          the browser's sign-in (Supabase, kept on the device), which arcade, sign out
+web/src/AuthGate.tsx     the door when sign-in is on: signed out, no arcade, no PIN yet, in
 web/src/arcade/          the shell: Attract (title), Players, Lobby (the floor), Hud,
                          PrizeCounter, Grownups, PinPad, TicketsWon, SoundCheck
 web/src/games/index.ts   each live cabinet's screen, by game id
@@ -103,11 +108,14 @@ follows these, and replaces the Mac-only rules as it lands:
   (`web/server/arcades.test.ts`). Every `scripts/db/` function that finds
   or lists players or prizes, or reads across players, takes the arcade id;
   a player's own rows are reached only through a player found in it.
-  (Built: `arcadeOf()` returns Home until sign-in lands.)
+  (Built: `arcadeOf()` returns Home with sign-in off, the signed-in
+  grown-up's arcade with it on.)
 - **Only grown-ups sign in** (Supabase Auth: Google, Microsoft, email
   link); the server checks the session on every route. Our tables hold a
   grown-up's user id, never an email or password. A child is a first name
-  or nickname and a character, never an account.
+  or nickname and a character, never an account. (Built: Google's button
+  and an emailed code or link; sign-out is in Grown-ups, behind the PIN.
+  Hosted, sign-in must be on: without it every route answers 503.)
 - **The wall on a public host**: `wrap()` admits an exact list of hosts
   (the site, this deploy's Vercel name, localhost), never a pattern, keeps
   the Origin and from-the-app checks, and requires a session except to sign
@@ -156,7 +164,8 @@ follows these, and replaces the Mac-only rules as it lands:
   anything but the two PIN routes; a test calls every route without the
   PIN. The browser never stores the PIN. The first PIN is taken only at this
   Mac (`atThisMac()` in `web/server/origin.ts`: Host and socket address both
-  loopback) and never replaces one that exists.
+  loopback) with sign-in off, only from the arcade's owner with it on
+  (`mayChooseFirst()` in `pin.ts`), and never replaces one that exists.
 - **Tickets are a ledger** (`ticket_events`): rows are added, never updated
   or deleted. Whatever reads a balance and then pays or spends against it
   does so in one transaction that takes `lockPlayer()` first.

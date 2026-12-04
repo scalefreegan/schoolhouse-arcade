@@ -1,4 +1,7 @@
+import { ARCADE_HEADER } from "../../shared/arcades.ts";
 import type { PlayConfig } from "../../shared/play.ts";
+import type { ArcadeSummary, MakeArcadeRequest, MeReply } from "../../shared/wire.ts";
+import { SIGNED_OUT_EVENT, accessToken, authOn, storedArcadeId } from "../auth.ts";
 import type { PrizeFields } from "../../shared/prizes.ts";
 import type { AdjustRequest, BoardReply, CounterReply, ErrorReply, GrownupReply, LevelState, OpenLevelRequest, PinState, PlayReply, PlayRequest, Player, PlayerInput, PlayersReply, Prize, ProgressReply, RedeemReply, RedeemRequest, RoundStartReply, RoundStartRequest } from "../../shared/wire.ts";
 
@@ -15,24 +18,38 @@ export class ApiError extends Error {
   }
 }
 
+/** Who is asking: the grown-up's session (web/server/auth.ts) and which of their arcades. */
+async function signedIn(): Promise<Record<string, string>> {
+  if (!authOn) return {};
+  const token = await accessToken();
+  const arcade = storedArcadeId();
+  return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(arcade ? { [ARCADE_HEADER]: arcade } : {}) };
+}
+
 export async function api<T>(path: string, body?: unknown, method?: string, headers?: Record<string, string>): Promise<T> {
   let res: Response;
+  const who = await signedIn();
   try {
     res = await fetch(path, {
       method: method ?? (body === undefined ? "GET" : "POST"),
       // The marker every API route asks for (web/server/origin.ts fromApp). A
       // current browser also says same-origin, which passes on its own; this
       // is for one that does not.
-      headers: { "X-Schoolhouse-Arcade": "1", ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...headers },
+      headers: { "X-Schoolhouse-Arcade": "1", ...who, ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...headers },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   } catch {
     throw new ApiError(0, "The arcade's computer is not answering. Ask a grown-up to check that it is switched on.");
   }
   const data = (await res.json().catch(() => null)) as (T & Partial<ErrorReply>) | null;
+  if (res.status === 401 && data?.code === "signed_out") window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
   if (!res.ok || data === null) throw new ApiError(res.status, data?.error || `The server answered ${res.status}.`, data?.code);
   return data;
 }
+
+/** The grown-up signed in on this device, and their arcades (web/server/me.ts). */
+export const getMe = () => api<MeReply>("/api/me");
+export const makeArcade = (req: MakeArcadeRequest) => api<ArcadeSummary>("/api/me/arcades", req);
 
 export const getPlayers = () => api<PlayersReply>("/api/players");
 export const addPlayer = (input: PlayerInput) => api<Player>("/api/players", input);

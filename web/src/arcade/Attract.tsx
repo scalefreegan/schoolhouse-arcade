@@ -8,16 +8,24 @@ import { useArcade } from "../state.tsx";
 /**
  * The title screen, as a cabinet shows it between games: the marquee, the
  * cast hopping along the floor line, and one thing to do. Any key or a tap
- * anywhere starts.
+ * anywhere starts. `signedOut`: sign-in is on and no grown-up has signed this
+ * device in yet (AuthGate), so start leads to signing in.
  */
-export function Attract() {
-  const { player } = useArcade();
+export function Attract({ signedOut = false }: { signedOut?: boolean }) {
+  return signedOut ? <Title to="signin" signedOut /> : <PlayerTitle />;
+}
 
+function PlayerTitle() {
+  const { player } = useArcade();
+  // A tablet that already knows its player goes straight to the floor.
+  return <Title to={player ? "lobby" : "players"} />;
+}
+
+function Title({ to, signedOut = false }: { to: string; signedOut?: boolean }) {
   useEffect(() => {
     const start = () => {
       sfx.coin();
-      // A tablet that already knows its player goes straight to the floor.
-      go(player ? "lobby" : "players");
+      go(to);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.key === "Tab") return;
@@ -29,7 +37,7 @@ export function Attract() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", start);
     };
-  }, [player]);
+  }, [to]);
 
   return (
     <main className="screen items-center justify-center text-center">
@@ -54,7 +62,7 @@ export function Attract() {
       </div>
 
       <p className="font-display glow blink mt-14 text-yellow text-[clamp(0.875rem,3vw,1.5rem)]">Press start</p>
-      <p className="mt-6 text-dim">Tap the screen or press any key</p>
+      <p className="mt-6 text-dim">{signedOut ? "A grown-up signs in first" : "Tap the screen or press any key"}</p>
     </main>
   );
 }

@@ -8,21 +8,23 @@ import { findPlayer, listPlayers, lockPlayer, retirePlayer } from "../../scripts
 import { openLevel, opensOf, starsOf } from "../../scripts/db/plays.ts";
 import { PrizeRefused, createPrize, handOverPrize, listPrizes, recentHandOvers, retirePrize, updatePrize } from "../../scripts/db/prizes.ts";
 import { addTickets, balanceOf, balances, recentLedger } from "../../scripts/db/tickets.ts";
-import { arcadeOf } from "./arcade.ts";
+import { arcadeOf, roleOf } from "./arcade.ts";
+import { authOn } from "./auth.ts";
 import { toPrize, toWon } from "./counter.ts";
 import { rawDb, type Db } from "./db.ts";
 import { HttpError, isUuid, methodNotAllowed, pathSegments, readJsonBody, sendJson } from "./http.ts";
 import { atThisMac } from "./origin.ts";
-import { changePin, pinIsSet, requirePin, setFirstPin } from "./pin.ts";
+import { changePin, mayChooseFirst, pinIsSet, requirePin, setFirstPin, type FirstPinBy } from "./pin.ts";
 import { toPlayer } from "./players.ts";
 
 // /api/grownup: everything that costs real money or overrides the game, in
 // the request's arcade (arcade.ts), behind that arcade's PIN.
 // Every route here needs the grown-up PIN on the request (web/server/pin.ts),
 // with two exceptions that could not: asking whether a PIN exists, and
-// choosing the first one, which is taken only at this Mac.
+// choosing the first one: with sign-in on, only by the arcade's owner
+// (arcade_members); with it off, only at this Mac (pin.ts mayChooseFirst).
 //   GET    /api/grownup/pin            is a PIN set?            (no PIN)
-//   POST   /api/grownup/pin            choose it; change it     (no PIN the first time, at the Mac)
+//   POST   /api/grownup/pin            choose it; change it     (no PIN the first time: the owner, or at the Mac)
 //   GET    /api/grownup                players, prizes, hand-overs, the ledger
 //   POST   /api/grownup/redeem         hand a prize over and take the tickets
 //   POST   /api/grownup/prizes         a new prize
@@ -110,19 +112,22 @@ export async function handleGrownup(req: IncomingMessage, res: ServerResponse): 
   if (rest.length) throw new HttpError(404, "no such route");
 
   if (what === "pin" && id === undefined) {
-    const atMac = atThisMac(req.headers.host, req.socket.remoteAddress);
+    // Who may choose the first PIN: with sign-in on, the arcade's signed-in
+    // owner; on the Mac at home, whoever is at the Mac itself.
+    const role = await roleOf(req, db, arcade);
+    const by: FirstPinBy = authOn() ? { signIn: true, owner: role === "owner" } : { signIn: false, atMac: atThisMac(req.headers.host, req.socket.remoteAddress) };
     if (req.method === "GET") {
       const set = await pinIsSet(db, arcade);
-      return sendJson(res, 200, { set, mayChoose: !set && atMac } satisfies PinState);
+      return sendJson(res, 200, { set, mayChoose: !set && mayChooseFirst(by) } satisfies PinState);
     }
     if (req.method !== "POST") return methodNotAllowed(res, "GET, POST");
     // Changing the PIN needs the PIN. Choosing the first one cannot, so it is
-    // only done at the Mac. From the tablet it would belong to whoever got
-    // there first.
+    // only done by the owner, or at the Mac. From a tablet it would belong to
+    // whoever got there first.
     const isSet = await pinIsSet(db, arcade);
     if (isSet) await requirePin(db, arcade, req);
     const { pin } = await readJsonBody<{ pin?: unknown }>(req);
-    await (isSet ? changePin(db, arcade, pin) : setFirstPin(db, arcade, atMac, pin));
+    await (isSet ? changePin(db, arcade, pin) : setFirstPin(db, arcade, by, pin));
     return sendJson(res, 200, { set: true, mayChoose: false } satisfies PinState);
   }
 

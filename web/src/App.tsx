@@ -3,12 +3,13 @@ import { AuthGate } from "./AuthGate.tsx";
 import { Attract } from "./arcade/Attract.tsx";
 import { Grownups } from "./arcade/Grownups.tsx";
 import { Lobby } from "./arcade/Lobby.tsx";
-import { Players } from "./arcade/Players.tsx";
+import { GuestPick, Players } from "./arcade/Players.tsx";
 import { PrizeCounter } from "./arcade/PrizeCounter.tsx";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { GAME_SCREENS } from "./games/index.ts";
+import { endGuest, useGuest, type Guest } from "./guest.ts";
 import { go, useRoute } from "./router.ts";
-import { ArcadeProvider, useArcade } from "./state.tsx";
+import { ArcadeProvider, GuestArcadeProvider, useArcade } from "./state.tsx";
 
 /** Send the browser somewhere else once this has rendered. */
 function Redirect({ to }: { to: string }) {
@@ -43,17 +44,50 @@ function Screens() {
   return <Redirect to="lobby" />;
 }
 
+/** A guest's arcade: pick a character, the floor, the cabinets. No Prize
+ *  Counter, no Grown-ups. The title screen ends guest play. */
+function GuestScreens({ guest }: { guest: Guest }) {
+  const route = useRoute();
+  const leaving = route.name === "home";
+  useEffect(() => {
+    if (leaving) endGuest();
+  }, [leaving]);
+
+  if (leaving) return null;
+  if (route.name === "players") return <GuestPick />;
+  if (!guest.player) return <Redirect to="players" />;
+  if (route.name === "lobby") return <Lobby />;
+  if (route.name === "play" && route.arg) {
+    const Game = GAME_SCREENS[route.arg];
+    if (Game)
+      return (
+        <ErrorBoundary label={route.arg}>
+          <Game player={guest.player} onExit={() => go("lobby")} />
+        </ErrorBoundary>
+      );
+  }
+  return <Redirect to="lobby" />;
+}
+
 export function App() {
+  const guest = useGuest();
   return (
     <div className="tube">
-      {/* With sign-in on, a grown-up's arcade; each arcade its own players and tickets. */}
-      <AuthGate>
-        {(arcadeId) => (
-          <ArcadeProvider key={arcadeId ?? "home"}>
-            <Screens />
-          </ArcadeProvider>
-        )}
-      </AuthGate>
+      {guest ? (
+        // Playing as a guest: nothing is sent to the server, nothing kept.
+        <GuestArcadeProvider player={guest.player}>
+          <GuestScreens guest={guest} />
+        </GuestArcadeProvider>
+      ) : (
+        // With sign-in on, a grown-up's arcade; each arcade its own players and tickets.
+        <AuthGate>
+          {(arcadeId) => (
+            <ArcadeProvider key={arcadeId ?? "home"}>
+              <Screens />
+            </ArcadeProvider>
+          )}
+        </AuthGate>
+      )}
     </div>
   );
 }

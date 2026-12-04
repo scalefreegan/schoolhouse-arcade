@@ -18,6 +18,7 @@ web/shared/arcades.ts    what an arcade may be (kinds, a legal name, how many a 
 web/shared/play.ts       what every game shares: a play, an answer (a number or text), GameRules, Settled, openLevels()
 web/shared/deal.ts       what every game's dealing shares: a seeded Rng, FactStat, a draw weighted by misses
 web/shared/roundid.ts    newRoundId(): the id a round keeps through every try at saving it
+web/shared/guest.ts      guest play: the wall (refuseIfGuest(), before every request) and a round scored in the browser (guestReply())
 web/shared/within.ts     within(): a limit on a wait (getting a round ready, starting it, saving it)
 web/shared/rules.ts      each live game's rules, by game id (the server scores with these)
 web/shared/tickets.ts    what a play pays: the arcade's bonuses, the reasons on a ledger row
@@ -62,7 +63,8 @@ web/server/pin.ts        the PIN: its hash, the check, the lock after wrong trie
 web/server/clock.ts      a round's clock: the signed start the server checks a play against
 web/server/testhttp.ts   call a route handler without a socket (tests)
 web/src/App.tsx          the routes: title, players, the floor, a game
-web/src/state.tsx        ArcadeProvider: the players, who is playing, the sound switch
+web/src/state.tsx        ArcadeProvider: the players, who is playing, the sound switch; GuestArcadeProvider
+web/src/guest.ts         the guest of this visit (in page memory only): their character and stars
 web/src/auth.ts          the browser's sign-in (Supabase, kept on the device), which arcade, sign out
 web/src/AuthGate.tsx     the door when sign-in is on: signed out, an invite to answer, no arcade, no PIN yet, in
 web/src/signed.ts        past the door: the grown-up's arcades, the one in use, switching (useSigned)

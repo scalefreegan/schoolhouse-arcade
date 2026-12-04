@@ -1,5 +1,6 @@
 import { GAMES, type GameInfo } from "../../shared/games.ts";
 import { GAME_SCREENS } from "../games/index.ts";
+import { useGuest } from "../guest.ts";
 import { go, href } from "../router.ts";
 import { sfx } from "../sound.ts";
 import { Picture, Sprite } from "../sprites/Sprite.tsx";
@@ -59,25 +60,46 @@ function CounterDoor() {
 
 /** The arcade floor: every cabinet, then the Prize Counter. */
 export function Lobby() {
+  // A guest has no tickets to trade and no way behind the PIN.
+  const guest = useGuest() !== null;
   return (
     <main className="screen">
-      <Hud />
+      <Hud>{guest && <LeaveGuest />}</Hud>
       <h1 className="font-display glow mt-10 mb-0 text-center text-cyan text-[clamp(1rem,3.4vw,1.75rem)]">Pick a game</h1>
+      {guest && <p className="mt-2 mb-0 text-center text-dim">Guest play: not saved</p>}
       <div className="mt-8 flex flex-wrap justify-center gap-4">
         {GAMES.map((g) => (
           <Cabinet key={g.id} game={g} />
         ))}
-        <CounterDoor />
+        {!guest && <CounterDoor />}
         <div className="panel flex w-full max-w-sm flex-col items-center justify-center gap-4 py-6 text-center text-dim">
           <span className="font-display text-base">? ? ?</span>
           <span>More cabinets are on the delivery truck.</span>
         </div>
       </div>
-      <p className="mt-10 mb-0 text-center">
-        <a href={href("grownups")} className="text-dim">
-          Grown-ups
-        </a>
-      </p>
+      {!guest && (
+        <p className="mt-10 mb-0 text-center">
+          <a href={href("grownups")} className="text-dim">
+            Grown-ups
+          </a>
+        </p>
+      )}
     </main>
+  );
+}
+
+/** A guest's way out: back to the title screen, and the guest is forgotten. */
+export function LeaveGuest() {
+  return (
+    <button
+      type="button"
+      className="btn btn-quiet"
+      onClick={() => {
+        sfx.tap();
+        go("home");
+      }}
+    >
+      Leave
+    </button>
   );
 }

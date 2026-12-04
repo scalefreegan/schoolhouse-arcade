@@ -6,14 +6,17 @@ import { go } from "../router.ts";
 import { sfx } from "../sound.ts";
 import { AvatarSprite } from "../sprites/Sprite.tsx";
 import { useArcade } from "../state.tsx";
+import { GUEST_ID, GUEST_NAME } from "../../shared/guest.ts";
+import { setGuestPlayer, useGuest } from "../guest.ts";
 import { GrownupsButton, Hud } from "./Hud.tsx";
+import { LeaveGuest } from "./Lobby.tsx";
 
 /**
  * The form for a new player, or for changing one: a character, its colour
  * and a name. The colours are the chosen character itself, once in each.
  * On a tablet the characters sit beside the rest, so nothing scrolls.
  */
-function PlayerForm({ editing, onDone, onCancel }: { editing: Player | null; onDone: (p: Player) => void; onCancel: () => void }) {
+function PlayerForm({ editing, onDone, onCancel, guest = false }: { editing: Player | null; onDone: (p: Player) => void; onCancel: () => void; guest?: boolean }) {
   // An old id opens as its character with its colour chosen.
   const [first] = useState(() => (editing ? lookOf(editing.avatar, editing.colour) : { character: CHARACTERS[0], colour: CHARACTERS[0].colours[0] }));
   const [character, setCharacter] = useState(first.character);
@@ -25,6 +28,8 @@ function PlayerForm({ editing, onDone, onCancel }: { editing: Player | null; onD
 
   async function save(e: FormEvent) {
     e.preventDefault();
+    // A guest is kept in this page only, and a name is up to them.
+    if (guest) return onDone({ id: GUEST_ID, name: clean ?? GUEST_NAME, avatar: character.id, colour });
     if (!clean || busy) return;
     setBusy(true);
     setError(null);
@@ -92,8 +97,8 @@ function PlayerForm({ editing, onDone, onCancel }: { editing: Player | null; onD
               autoComplete="off"
               autoCapitalize="characters"
               spellCheck={false}
-              autoFocus
-              placeholder="AAA"
+              autoFocus={!guest}
+              placeholder={guest ? GUEST_NAME : "AAA"}
             />
           </label>
           {error && (
@@ -106,13 +111,38 @@ function PlayerForm({ editing, onDone, onCancel }: { editing: Player | null; onD
             <button type="button" className="btn btn-quiet" onClick={onCancel}>
               Back
             </button>
-            <button type="submit" className="btn btn-lg" disabled={!clean || busy}>
-              {editing ? "Save changes" : "Join the arcade"}
+            <button type="submit" className="btn btn-lg" disabled={guest ? name.trim() !== "" && !clean : !clean || busy}>
+              {guest ? "Play" : editing ? "Save changes" : "Join the arcade"}
             </button>
           </div>
         </div>
       </div>
     </form>
+  );
+}
+
+/**
+ * A guest picks a character, and a name if they like: kept in this page only
+ * (web/src/guest.ts), never sent. Back leaves guest play for the title screen.
+ */
+export function GuestPick() {
+  const guest = useGuest();
+  return (
+    <main className="screen">
+      <Hud>
+        <LeaveGuest />
+      </Hud>
+      <PlayerForm
+        guest
+        editing={guest?.player ?? null}
+        onCancel={() => go(guest?.player ? "lobby" : "home")}
+        onDone={(p) => {
+          sfx.coin();
+          setGuestPlayer(p);
+          go("lobby");
+        }}
+      />
+    </main>
   );
 }
 

@@ -1,4 +1,5 @@
 import { ARCADE_HEADER } from "../../shared/arcades.ts";
+import { refuseIfGuest } from "../../shared/guest.ts";
 import type { PlayConfig } from "../../shared/play.ts";
 import type { ArcadeSummary, InvitePeek, JoinRequest, MadeInvite, MakeArcadeRequest, MembersReply, MeReply } from "../../shared/wire.ts";
 import { ARCADE_GONE_EVENT, SIGNED_OUT_EVENT, accessToken, authOn, storedArcadeId } from "../auth.ts";
@@ -27,6 +28,8 @@ async function signedIn(): Promise<Record<string, string>> {
 }
 
 export async function api<T>(path: string, body?: unknown, method?: string, headers?: Record<string, string>): Promise<T> {
+  // A guest's play sends nothing (shared/guest.ts): not even a question.
+  refuseIfGuest(path);
   let res: Response;
   const who = await signedIn();
   try {

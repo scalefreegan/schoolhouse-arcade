@@ -4,6 +4,7 @@ import type { PlayReply } from "../../shared/wire.ts";
 import { Hud } from "../arcade/Hud.tsx";
 import { Stars } from "../arcade/Stars.tsx";
 import { TicketsWon } from "../arcade/TicketsWon.tsx";
+import { useGuest } from "../guest.ts";
 import { sfx } from "../sound.ts";
 import { useArcade } from "../state.tsx";
 import type { CabinetGame } from "./Cabinet.tsx";
@@ -23,6 +24,7 @@ export function Results({ game, config, reply, onAgain, onSetup, onExit, childre
   const opened = reply.opened ? game.rules.levels.find((l) => l.id === reply.opened) : null;
   const cheer = newStar || reply.personalBest || reply.rank === 1 || reply.badges.length > 0;
   const { setTickets } = useArcade();
+  const guest = useGuest() !== null;
 
   useEffect(() => {
     if (cheer) sfx.fanfare();
@@ -91,7 +93,7 @@ export function Results({ game, config, reply, onAgain, onSetup, onExit, childre
             )}
           </div>
 
-          <TicketsWon tickets={reply.tickets} badges={reply.badges} />
+          {guest ? <p className="font-display mt-5 mb-0 text-xs text-dim">Guest play: not saved</p> : <TicketsWon tickets={reply.tickets} badges={reply.badges} />}
 
           {children}
 

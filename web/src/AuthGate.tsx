@@ -129,7 +129,8 @@ export function AuthGate({ children }: { children: (arcadeId: string | null) => 
       </main>
     );
   // Signed out with an invite waiting: straight to signing in, to join.
-  if (door.at === "out") return route.name === "home" && !pendingInvite() ? <Attract signedOut /> : <SignIn joining={pendingInvite() !== null} />;
+  // Anywhere else (a guest's page reloaded: the guest is forgotten) is the title.
+  if (door.at === "out") return route.name === "signin" || pendingInvite() ? <SignIn joining={pendingInvite() !== null} /> : <Attract signedOut />;
   if (door.at === "error")
     return (
       <main className="screen items-center justify-center text-center">

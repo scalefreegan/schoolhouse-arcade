@@ -4,9 +4,9 @@ import { gameById } from "../shared/games.ts";
 import { openLevels } from "../shared/play.ts";
 import { ADJUST_MAX, MAX_PRIZES, NOTE_MAX, cleanPrize, type PrizeFields } from "../shared/prizes.ts";
 import { RULES } from "../shared/rules.ts";
-import type { AdjustRequest, GrownupPlayer, GrownupReply, LevelState, OpenLevelRequest, PinState, RedeemReply, RedeemRequest } from "../shared/wire.ts";
+import type { AdjustRequest, GrownupPlayer, GrownupReply, LevelState, OpenLevelRequest, PinState, PlayerInput, RedeemReply, RedeemRequest } from "../shared/wire.ts";
 import { renameArcade } from "../../scripts/db/arcades.ts";
-import { findPlayer, listPlayers, lockPlayer, retirePlayer } from "../../scripts/db/players.ts";
+import { findPlayer, listPlayers, lockPlayer, retirePlayer, updatePlayer } from "../../scripts/db/players.ts";
 import { openLevel, opensOf, starsOf } from "../../scripts/db/plays.ts";
 import { PrizeRefused, createPrize, handOverPrize, listPrizes, recentHandOvers, retirePrize, updatePrize } from "../../scripts/db/prizes.ts";
 import { addTickets, balanceOf, balances, recentLedger } from "../../scripts/db/tickets.ts";
@@ -17,7 +17,7 @@ import { hosted, rawDb, type Db } from "./db.ts";
 import { HttpError, isUuid, methodNotAllowed, pathSegments, readJsonBody, sendJson } from "./http.ts";
 import { atThisMac } from "./origin.ts";
 import { changePin, mayChooseFirst, pinIsSet, requirePin, setFirstPin, type FirstPinBy } from "./pin.ts";
-import { toPlayer } from "./players.ts";
+import { patchFrom, toPlayer } from "./players.ts";
 
 // /api/grownup: everything that costs real money or overrides the game, in
 // the request's arcade (arcade.ts), behind that arcade's PIN.
@@ -35,6 +35,7 @@ import { toPlayer } from "./players.ts";
 //   POST   /api/grownup/tickets        add or take away tickets, with a note
 //   POST   /api/grownup/levels         open a level early
 //   DELETE /api/grownup/players/<id>   retire a player
+//   PATCH  /api/grownup/players/<id>   rename a player, or change their character { name?, avatar?, colour? }
 //   PATCH  /api/grownup/arcade          rename the arcade { name } (its owner, with sign-in on)
 
 function prizeFrom(body: Partial<PrizeFields>): PrizeFields {
@@ -173,7 +174,13 @@ export async function handleGrownup(req: IncomingMessage, res: ServerResponse): 
     return sendJson(res, 200, toPrize(row));
   }
   if (what === "players" && id !== undefined) {
-    if (req.method !== "DELETE") return methodNotAllowed(res, "DELETE");
+    if (req.method === "PATCH") {
+      const patch = patchFrom(await readJsonBody<PlayerInput>(req), true);
+      const row = isUuid(id) ? await updatePlayer(db, arcade, id, patch) : null;
+      if (!row) throw new HttpError(404, "no such player");
+      return sendJson(res, 200, toPlayer(row));
+    }
+    if (req.method !== "DELETE") return methodNotAllowed(res, "PATCH, DELETE");
     if (!isUuid(id) || !(await retirePlayer(db, arcade, id))) throw new HttpError(404, "no such player");
     return sendJson(res, 200, { ok: true });
   }

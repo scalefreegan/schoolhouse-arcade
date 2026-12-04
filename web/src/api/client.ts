@@ -87,6 +87,7 @@ export const changePrize = (pin: string, id: string, prize: PrizeFields) => api<
 export const removePrize = (pin: string, id: string) => api<{ ok: true }>(`/api/grownup/prizes/${id}`, undefined, "DELETE", withPin(pin));
 export const adjustTickets = (pin: string, req: AdjustRequest) => api<{ tickets: number }>("/api/grownup/tickets", req, "POST", withPin(pin));
 export const openLevelFor = (pin: string, req: OpenLevelRequest) => api<{ levels: LevelState[] }>("/api/grownup/levels", req, "POST", withPin(pin));
+export const changePlayerAsGrownup = (pin: string, id: string, input: PlayerInput) => api<Player>(`/api/grownup/players/${id}`, input, "PATCH", withPin(pin));
 export const retirePlayer = (pin: string, id: string) => api<{ ok: true }>(`/api/grownup/players/${id}`, undefined, "DELETE", withPin(pin));
 
 // More grown-ups. Inviting, listing and removing are the owner's, behind the

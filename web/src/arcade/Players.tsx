@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { CHARACTERS, COLOUR_NAMES, PLAYER_NAME_MAX, cleanPlayerName, lookOf } from "../../shared/avatars.ts";
-import type { Player } from "../../shared/wire.ts";
+import type { Player, PlayerInput } from "../../shared/wire.ts";
 import { ApiError, addPlayer, changePlayer } from "../api/client.ts";
 import { go } from "../router.ts";
 import { sfx } from "../sound.ts";
@@ -15,8 +15,9 @@ import { LeaveGuest } from "./Lobby.tsx";
  * The form for a new player, or for changing one: a character, its colour
  * and a name. The colours are the chosen character itself, once in each.
  * On a tablet the characters sit beside the rest, so nothing scrolls.
+ * `send` replaces the player's own change (Grown-ups sends it with the PIN).
  */
-function PlayerForm({ editing, onDone, onCancel, guest = false }: { editing: Player | null; onDone: (p: Player) => void; onCancel: () => void; guest?: boolean }) {
+export function PlayerForm({ editing, onDone, onCancel, guest = false, send }: { editing: Player | null; onDone: (p: Player) => void; onCancel: () => void; guest?: boolean; send?: (id: string, input: PlayerInput) => Promise<Player> }) {
   // An old id opens as its character with its colour chosen.
   const [first] = useState(() => (editing ? lookOf(editing.avatar, editing.colour) : { character: CHARACTERS[0], colour: CHARACTERS[0].colours[0] }));
   const [character, setCharacter] = useState(first.character);
@@ -37,7 +38,7 @@ function PlayerForm({ editing, onDone, onCancel, guest = false }: { editing: Pla
     const look = { avatar: character.id, colour };
     const changedLook = !editing || character.id !== first.character.id || colour !== first.colour;
     try {
-      onDone(editing ? await changePlayer(editing.id, { name: clean, ...(changedLook ? look : {}) }) : await addPlayer({ name: clean, ...look }));
+      onDone(editing ? await (send ?? changePlayer)(editing.id, { name: clean, ...(changedLook ? look : {}) }) : await addPlayer({ name: clean, ...look }));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : String(err));
       setBusy(false);
@@ -88,7 +89,7 @@ function PlayerForm({ editing, onDone, onCancel, guest = false }: { editing: Pla
           </div>
 
           <label className="mt-6 block">
-            <span className="font-display text-sm text-cyan">Your name</span>
+            <span className="font-display text-sm text-cyan">{send ? "Name" : "Your name"}</span>
             <input
               className="field mt-3"
               value={name}

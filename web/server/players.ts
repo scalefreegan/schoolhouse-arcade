@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { AVATAR_IDS, PLAYER_NAME_MAX, cleanPlayerName, colourFor } from "../shared/avatars.ts";
+import { AVATAR_IDS, CHARACTERS, PLAYER_NAME_MAX, cleanPlayerName, colourFor } from "../shared/avatars.ts";
 import type { Player, PlayerInput, PlayersReply } from "../shared/wire.ts";
 import { createPlayer, listPlayers, updatePlayer, type PlayerRow } from "../../scripts/db/players.ts";
 import { arcadeOf } from "./arcade.ts";
@@ -24,12 +24,23 @@ function nameFrom(body: PlayerInput): string {
   return name;
 }
 
-/** A character and its colour, as sent together. No colour is its own look. */
-function lookFrom(body: PlayerInput): { avatar: string; colour: string | null } {
-  if (typeof body.avatar !== "string" || !AVATAR_IDS.includes(body.avatar)) throw new HttpError(400, "Pick one of the characters.");
+/**
+ * A character and its colour, as sent together. No colour is its own look.
+ * `current`: only today's characters, never an old id (what a grown-up may set).
+ */
+function lookFrom(body: PlayerInput, current = false): { avatar: string; colour: string | null } {
+  const known = current ? CHARACTERS.some((c) => c.id === body.avatar) : typeof body.avatar === "string" && AVATAR_IDS.includes(body.avatar);
+  if (typeof body.avatar !== "string" || !known) throw new HttpError(400, "Pick one of the characters.");
   const colour = colourFor(body.avatar, body.colour);
   if (colour === undefined) throw new HttpError(400, "Pick one of that character's colours.");
   return { avatar: body.avatar, colour };
+}
+
+/** A change to a player as sent: a new name, a new look (character and colour together), or both. */
+export function patchFrom(body: PlayerInput, current = false): { name?: string; look?: { avatar: string; colour: string | null } } {
+  if (body.avatar === undefined && body.colour !== undefined) throw new HttpError(400, "A colour comes with its character.");
+  if (body.name === undefined && body.avatar === undefined) throw new HttpError(400, "Send a new name or a character.");
+  return { ...(body.name === undefined ? {} : { name: nameFrom(body) }), ...(body.avatar === undefined ? {} : { look: lookFrom(body, current) }) };
 }
 
 export async function handlePlayers(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -52,7 +63,8 @@ export async function handlePlayers(req: IncomingMessage, res: ServerResponse): 
   if (req.method !== "PATCH") return methodNotAllowed(res, "PATCH");
   const body = await readJsonBody<PlayerInput>(req);
   if (body.avatar === undefined && body.colour !== undefined) throw new HttpError(400, "A colour comes with its character.");
-  const patch = { ...(body.name === undefined ? {} : { name: nameFrom(body) }), ...(body.avatar === undefined ? {} : { look: lookFrom(body) }) };
+  // A player's own change may send nothing new; it answers with the player as they are.
+  const patch = body.name === undefined && body.avatar === undefined ? {} : patchFrom(body);
   const row = await updatePlayer(db, arcade, id, patch);
   if (!row) throw new HttpError(404, "no such player");
   sendJson(res, 200, toPlayer(row));

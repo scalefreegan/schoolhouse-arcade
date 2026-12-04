@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { CHARACTERS } from "../../shared/avatars.ts";
 import { useSigned, type Signed } from "../signed.ts";
+import { startGuest } from "../guest.ts";
 import { go } from "../router.ts";
 import { sfx } from "../sound.ts";
 import { AvatarSprite } from "../sprites/Sprite.tsx";
@@ -13,7 +14,34 @@ import { useArcade } from "../state.tsx";
  * device in yet (AuthGate), so start leads to signing in.
  */
 export function Attract({ signedOut = false }: { signedOut?: boolean }) {
-  return signedOut ? <Title to="signin" signedOut /> : <PlayerTitle />;
+  return signedOut ? (
+    <Title to="signin" signedOut>
+      <GuestDoor />
+    </Title>
+  ) : (
+    <PlayerTitle />
+  );
+}
+
+/** Signed out: play without signing in, with nothing saved (web/src/guest.ts).
+ *  Taps and keys here do not start (which leads to signing in). */
+function GuestDoor() {
+  return (
+    <div data-no-start className="mt-8 flex flex-col items-center gap-2" onPointerDown={(e) => e.stopPropagation()}>
+      <button
+        type="button"
+        className="btn btn-cyan"
+        onClick={() => {
+          sfx.coin();
+          startGuest();
+          go("players");
+        }}
+      >
+        Play as guest
+      </button>
+      <p className="m-0 text-dim">Nothing is saved</p>
+    </div>
+  );
 }
 
 function PlayerTitle() {

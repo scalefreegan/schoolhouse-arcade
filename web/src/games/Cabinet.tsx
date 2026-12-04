@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { FactStat } from "../../shared/deal.ts";
+import { guestOpen, guestReply } from "../../shared/guest.ts";
+import { RULES } from "../../shared/rules.ts";
+import { guestNow, setGuestStars } from "../guest.ts";
 import { playable, type AnswerInput, type GameRules, type PlayConfig } from "../../shared/play.ts";
 import { newRoundId } from "../../shared/roundid.ts";
 import { within } from "../../shared/within.ts";
@@ -122,13 +125,21 @@ export function Cabinet({
   const [stage, setStage] = useState<Stage>({ at: "setup" });
 
   const load = useCallback(async () => {
+    // A guest's progress is this visit's, in this page (web/src/guest.ts).
+    const guest = guestNow();
+    if (guest) {
+      const stars = guest.stars[game.id] ?? {};
+      setProgress({ stars, open: guestOpen(game.rules, stars), bests: [], facts: {} });
+      setLoadError(null);
+      return;
+    }
     try {
       setProgress(await getProgress(player.id, game.id));
       setLoadError(null);
     } catch (e) {
       setLoadError(e instanceof ApiError ? e.message : String(e));
     }
-  }, [player.id, game.id]);
+  }, [player.id, game.id, game.rules]);
 
   useEffect(() => {
     // The first load. load() only sets state after the server answers.
@@ -156,7 +167,8 @@ export function Cabinet({
       try {
         // Neither may hang: a stalled fetch ends here with something to press.
         if (prepare) await within(prepare(played), PREPARE_MS, "The game is taking too long to get ready. Try again.");
-        const { clock } = await within(startRound({ playerId: player.id, gameId: game.id, roundId }), START_MS, "The arcade's computer is taking too long to answer. Try again.");
+        // A guest's round has no server clock: nothing of it is sent.
+        const { clock } = guestNow() ? { clock: "" } : await within(startRound({ playerId: player.id, gameId: game.id, roundId }), START_MS, "The arcade's computer is taking too long to answer. Try again.");
         next = { at: "round", round: Date.now(), config: played, roundId, clock };
       } catch (e) {
         next = { at: "starting", config: played, roundId, error: e instanceof Error ? e.message : String(e) };
@@ -178,6 +190,23 @@ export function Cabinet({
     async (begun: Begun, answers: AnswerInput[]) => {
       setStage({ at: "saving", ...begun, answers, error: null });
       let next: Stage;
+      // A guest's round is scored here, by the game's own rules, and kept only
+      // for this visit: its stars open the next level until the page reloads.
+      const guest = guestNow();
+      if (guest) {
+        try {
+          const rules = RULES[game.id];
+          if (!rules) throw new Error("This game cannot be played as a guest.");
+          const { reply, stars } = guestReply(rules, begun.config, answers, guest.stars[game.id] ?? {});
+          setGuestStars(game.id, stars);
+          next = { at: "results", config: begun.config, answers, reply };
+          void load();
+        } catch (e) {
+          next = { at: "saving", ...begun, answers, error: e instanceof Error ? e.message : String(e) };
+        }
+        setStage((s) => (s.at === "saving" && s.roundId === begun.roundId ? next : s));
+        return;
+      }
       try {
         const sent = postPlay({ playerId: player.id, gameId: game.id, roundId: begun.roundId, clock: begun.clock, ...begun.config, answers });
         // Whenever the round is saved, the player's progress is read again:

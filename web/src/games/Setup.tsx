@@ -3,6 +3,7 @@ import type { Choice, PlayConfig } from "../../shared/play.ts";
 import type { BoardReply, ProgressReply } from "../../shared/wire.ts";
 import { getBoard } from "../api/client.ts";
 import { Hud } from "../arcade/Hud.tsx";
+import { useGuest } from "../guest.ts";
 import { Stars } from "../arcade/Stars.tsx";
 import { sfx } from "../sound.ts";
 import { Sprite } from "../sprites/Sprite.tsx";
@@ -32,8 +33,11 @@ export function Setup({ game, progress, config, onChange, onStart, onExit, level
   const { levels, modes, skills } = game.rules;
   const mode = modes.find((m) => m.id === config.mode)!;
   const best = progress.bests.find((b) => b.level === config.level && b.mode === config.mode && b.skill === config.skill);
+  // A guest has no high scores: nothing of theirs is kept, and nothing is asked.
+  const guest = useGuest() !== null;
 
   useEffect(() => {
+    if (guest) return;
     let live = true;
     getBoard(game.id, config).then(
       (b) => live && setBoard(b),
@@ -42,7 +46,7 @@ export function Setup({ game, progress, config, onChange, onStart, onExit, level
     return () => {
       live = false;
     };
-  }, [game.id, config]);
+  }, [game.id, config, guest]);
 
   const pick = (patch: Partial<PlayConfig>) => {
     sfx.tap();
@@ -132,10 +136,19 @@ export function Setup({ game, progress, config, onChange, onStart, onExit, level
           </div>
         </div>
 
-        <div className="flex flex-col">
-          <h2 className="font-display m-0 text-xs text-dim">{mode.board ? "High scores" : mode.title}</h2>
-          <div className="panel mt-1 flex-1">{mode.board ? board ? <ScoreTable board={board} /> : <p className="m-0 text-center text-dim">…</p> : <p className="m-0 text-center text-dim">{unranked ?? "No scores here."}</p>}</div>
-        </div>
+        {guest ? (
+          <div className="flex flex-col">
+            <h2 className="font-display m-0 text-xs text-dim">Guest</h2>
+            <div className="panel mt-1 flex flex-1 items-center justify-center">
+              <p className="m-0 text-center text-dim">Guest play: not saved</p>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col">
+            <h2 className="font-display m-0 text-xs text-dim">{mode.board ? "High scores" : mode.title}</h2>
+            <div className="panel mt-1 flex-1">{mode.board ? board ? <ScoreTable board={board} /> : <p className="m-0 text-center text-dim">…</p> : <p className="m-0 text-center text-dim">{unranked ?? "No scores here."}</p>}</div>
+          </div>
+        )}
       </div>
     </main>
   );

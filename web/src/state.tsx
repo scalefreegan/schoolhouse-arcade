@@ -98,6 +98,23 @@ export function ArcadeProvider({ children }: { children: ReactNode }) {
   return <ArcadeContext.Provider value={value}>{children}</ArcadeContext.Provider>;
 }
 
+/**
+ * The arcade for a guest (web/src/guest.ts): one player, this visit's, with
+ * no tickets; nothing is loaded from or sent to the server.
+ */
+export function GuestArcadeProvider({ player, children }: { player: Player | null; children: ReactNode }) {
+  const [muted, setMutedState] = useState(isMuted);
+  const setMuted = useCallback((next: boolean) => {
+    storeMuted(next);
+    setMutedState(next);
+  }, []);
+  const value = useMemo<Arcade>(
+    () => ({ players: player ? [player] : [], error: null, player, choosePlayer: () => undefined, reload: async () => undefined, tickets: null, setTickets: () => undefined, muted, setMuted }),
+    [player, muted, setMuted],
+  );
+  return <ArcadeContext.Provider value={value}>{children}</ArcadeContext.Provider>;
+}
+
 // oxlint-disable-next-line react/only-export-components
 export function useArcade(): Arcade {
   const arcade = useContext(ArcadeContext);

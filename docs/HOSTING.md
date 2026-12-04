@@ -35,7 +35,7 @@ request helpers are off for the function (`shouldAddHelpers: false`), so
 - Install command: `npm ci && npm --prefix web ci`
 - Build command: `npm run vercel:build`
 - Output directory: none (the build writes `.vercel/output`)
-- Node.js version: 22.x (Project Settings → Build and Deployment)
+- Node.js version: 26.x for the build (Project Settings → Build and Deployment; CI uses 26 too). The function itself runs on Node 22 (`RUNTIME` in `scripts/vercel-build.mjs`; arc-vhp.13)
 
 ## Environment
 
@@ -69,7 +69,50 @@ link, so a tablet whose Mail opens another browser can type the code.
 The round clock's secret adds one more; its bead says which.
 
 No boot check runs in the function: migrations reach production from CI
-before the code that needs them (arc-vhp.10).
+before the code that needs them (below).
+
+## Deploys
+
+`.github/workflows/ci.yml`:
+
+- **Every pull request**: `npm test`, typecheck, lint, `speech:check` and
+  `vercel:build` on Node 26. Vercel also makes its own preview deploy of the
+  branch. A preview has no `DATABASE_URL` (set it for **Production only**),
+  so it shows the app and saves nothing; guest play works there.
+- **Every push to `main`**: the same checks, then the `deploy` job, one at a
+  time (`concurrency: production-deploy`):
+  1. `npm run db:migrate` against Supabase (`PROD_DATABASE_URL`). It applies
+     only what is missing, in one transaction, and refuses a database that is
+     ahead of the code. A failure stops here: nothing is deployed, and the
+     site keeps the previous build.
+  2. `vercel pull --environment=production`, `vercel build --prod` (runs
+     `vercel.json`'s install and build commands with the production
+     environment, so the `VITE_ARCADE_…` values are baked in), `vercel
+     deploy --prebuilt --prod`.
+
+Vercel's own deploy of `main` is turned off (`vercel.json`,
+`git.deploymentEnabled.main: false`), so production never gets code ahead
+of its migration. Previews of other branches stay on.
+
+Because the previous build keeps running while the next one is migrated
+and deployed, every migration is written **expand-then-contract**: add the
+new column or table first (the old code ignores it), switch the code over
+in a later deploy, drop the old one after that.
+
+Before merging a pull request that adds a migration, rehearse it on a copy
+of the family's data (`npm run db:check-migration`, `docs/DATA.md`).
+
+### Repository secrets (GitHub → the repo → Settings → Secrets and variables → Actions → New repository secret)
+
+| Secret | Where the value comes from |
+|---|---|
+| `PROD_DATABASE_URL` | Supabase → the project → **Connect** → **Session pooler** (port 5432, works from GitHub's IPv4 runners; the Direct connection is IPv6 only), with the database password filled in, and `?sslmode=require&uselibpqcompat=true` added at the end (encrypted, without checking Supabase's certificate chain, as libpq's `require` does) |
+| `VERCEL_TOKEN` | Vercel → Account Settings → **Tokens** → Create, scoped to the `preferential-detachment` team, no expiry or a long one (note the date) |
+| `VERCEL_ORG_ID` | Vercel → the team's Settings → General → **Team ID** (`team_…`) |
+| `VERCEL_PROJECT_ID` | Vercel → `schoolhouse-arcade-web` → Settings → General → **Project ID** (`prj_…`) |
+
+Until all four are set, the `deploy` job stops at its first step with the
+names of the missing ones, and production stays as it is.
 
 ## Not yet
 

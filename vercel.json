@@ -2,5 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm ci && npm --prefix web ci",
-  "buildCommand": "npm run vercel:build"
+  "buildCommand": "npm run vercel:build",
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  }
 }

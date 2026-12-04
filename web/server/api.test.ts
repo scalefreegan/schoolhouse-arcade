@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ViteDevServer } from "vite";
-import { ROUTES, apiPlugins, fromApp, homeHost, sameOrigin, wrap } from "./api.ts";
+import { ROUTES, apiDispatch, apiPlugins, fromApp, homeHost, isApiPath, sameOrigin, stripMount, wrap, type Handler } from "./api.ts";
 import { HttpError } from "./http.ts";
 import fs from "node:fs";
 import os from "node:os";
@@ -133,22 +133,66 @@ test("wrap() runs the handler for the app's own page, and turns a thrown error i
   assert.doesNotMatch(crashed.body, /secret detail/);
 });
 
-test("every route the plugin mounts is behind wrap()", async () => {
-  const mounted: [string, (req: IncomingMessage, res: ServerResponse) => void | Promise<void>][] = [];
-  const server = { middlewares: { use: (route: string, handler: (typeof mounted)[number][1]) => void mounted.push([route, handler]) }, config: { logger: { info() {} } } };
+type Middleware = (req: IncomingMessage, res: ServerResponse, next: () => void) => void | Promise<void>;
+
+/** Every path the API serves: each route, a path under it with a query, and a typo under /api. */
+const API_PATHS = [...ROUTES.flatMap(([route]) => [route, `${route}/00000000-0000-4000-8000-000000000000/x?y=1`]), "/api", "/api/nope"];
+
+test("the plugin serves all of /api through wrap(), and nothing else", async () => {
+  const mounted: unknown[][] = [];
+  const server = { middlewares: { use: (...args: unknown[]) => void mounted.push(args) }, config: { logger: { info() {} } } };
   const plugin = apiPlugins({ checkDatabase: false });
   await (plugin.configureServer as (server: ViteDevServer) => unknown)(server as unknown as ViteDevServer);
-  const routes = mounted.map(([route]) => route);
-  for (const [route] of ROUTES) assert.ok(routes.includes(route), `${route} is mounted`);
-  assert.ok(routes.includes("/api"), "the catch-all is mounted");
-  assert.ok(routes.every((r) => r === "/api" || r.startsWith("/api/")), "nothing is mounted outside /api");
+  assert.equal(mounted.length, 1, "one middleware");
+  assert.equal(mounted[0].length, 1, "mounted at the root: it decides what is /api itself");
+  const middleware = mounted[0][0] as Middleware;
   // A route that skipped wrap() would run its handler here and answer something other than 403.
-  for (const [route, handler] of mounted) {
+  for (const url of API_PATHS) {
     for (const [name, headers] of FOREIGN) {
-      const sent = await call(handler, headers);
-      assert.equal(sent.status, 403, `${route}, ${name}`);
+      let passed = false;
+      const sent = await call((req, res) => middleware(Object.assign(req, { url }), res, () => void (passed = true)), headers);
+      assert.equal(passed, false, `${url} is the API's`);
+      assert.equal(sent.status, 403, `${url}, ${name}`);
     }
   }
+  // The SPA's paths go on to Vite.
+  for (const url of ["/", "/index.html", "/floor", "/apiary", "/assets/x.js", "/speech/sound-machine/sound-k.mp3"]) {
+    let passed = false;
+    await call((req, res) => middleware(Object.assign(req, { url }), res, () => void (passed = true)), OWN);
+    assert.equal(passed, true, `${url} is not the API's`);
+  }
+});
+
+test("apiDispatch() hands a route req.url as connect would, mounted at its path", async () => {
+  const seen: string[] = [];
+  const routes: [string, Handler][] = [["/api/players", (req, res) => { seen.push(`players ${req.url}`); res.writeHead(200); res.end(); }], ["/api/plays", (req, res) => { seen.push(`plays ${req.url}`); res.writeHead(200); res.end(); }]];
+  const api = apiDispatch(routes, []);
+  const cases: [string, string | number][] = [
+    ["/api/players", "players /"],
+    ["/api/players/", "players /"],
+    ["/api/players?game=comet-cards", "players /?game=comet-cards"],
+    ["/api/players/abc/tickets?x=1&y=2", "players /abc/tickets?x=1&y=2"],
+    ["/API/Players/abc", "players /abc"],
+    ["/api/players.json", "players /.json"],
+    ["/api/plays/start", "plays /start"],
+    ["/api/playsx", 404],
+    ["/api/playersx/abc", 404],
+    ["/api", 404],
+    ["/api/", 404],
+    ["/api/nope?x=1", 404],
+  ];
+  for (const [url, want] of cases) {
+    seen.length = 0;
+    const sent = await call((req, res) => api(Object.assign(req, { url }), res), OWN);
+    if (typeof want === "number") {
+      assert.deepEqual([sent.status, JSON.parse(sent.body), seen], [want, { error: "no such route" }, []], url);
+    } else {
+      assert.deepEqual([sent.status, seen], [200, [want]], url);
+    }
+  }
+  assert.equal(stripMount("/api/players?x", "/api/players"), "/?x");
+  assert.equal(isApiPath("/api?x=1"), true);
+  assert.equal(isApiPath("/apiary"), false);
 });
 
 test("wrap() lets the set Tailscale name in, and no other name", async () => {

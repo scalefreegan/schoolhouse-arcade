@@ -42,7 +42,9 @@ web/shared/wordfamilies/words.ts  Word Families: the endings (families), every w
 web/shared/wordfamilies/rules.ts  its one game (build), an answer as text, faultOf() (a fair tray), and settle()
 web/shared/wordfamilies/pick.ts   a round's two families and eight words, and each word's tray
 web/shared/wordfamilies/session.ts a round as events: next, pick, pause (the screen's reducer); PACE, REVEAL_WAIT_MS
-web/server/api.ts        wrap() and the route table (ROUTES)
+web/server/api.ts        wrap(), the route table (ROUTES) and apiDispatch(): all of /api as one handler (dev and hosted)
+web/server/vercel.ts     the hosted API: the Vercel function's entry (docs/HOSTING.md)
+scripts/vercel-build.mjs npm run vercel:build: the app and the bundled function as Vercel's Build Output API
 web/server/origin.ts     who may call the API: this Mac or the home network, from the app
 web/server/tailnet.ts    ARCADE_TAILNET_HOST: the Mac's Tailscale name, the one name beyond those
 web/server/http.ts       JSON bodies and replies, HttpError

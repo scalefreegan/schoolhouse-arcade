@@ -3,6 +3,8 @@ data/
 
 node_modules
 web/dist/
+# npm run vercel:build (Vercel's Build Output API), and `vercel link`
+.vercel/
 .env
 .env.*
 *.local

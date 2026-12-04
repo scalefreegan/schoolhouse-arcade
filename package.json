@@ -18,7 +18,8 @@
     "db:backup:status": "node scripts/db/backup-cli.mjs --status",
     "pin:reset": "node scripts/db/pin-reset.mjs",
     "speech:build": "node scripts/speech/build.mjs",
-    "speech:check": "node scripts/speech/build.mjs --check"
+    "speech:check": "node scripts/speech/build.mjs --check",
+    "vercel:build": "node scripts/vercel-build.mjs"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
@@ -27,6 +28,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.16",
     "@types/pg": "^8.23.1",
-    "drizzle-kit": "^0.31.11"
+    "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.25.12"
   }
 }

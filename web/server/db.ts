@@ -1,5 +1,5 @@
 // The database handle: one pg Pool and one Drizzle instance for the whole
-// dev server, made on first use so that importing this module (as api.ts
+// dev server (or, hosted, for one function instance), made on first use so that importing this module (as api.ts
 // does, and so the tests do) never opens a connection. scripts/db/ holds the
 // schema, migrations and setup CLI. Ported from Lean Into It.
 
@@ -9,6 +9,7 @@ import { databaseUrl, redact } from "../../scripts/db/config.mjs";
 import { describeMigrations, migrationState } from "../../scripts/db/migrations.mjs";
 import type { Db } from "../../scripts/db/players.ts";
 import * as schema from "../../scripts/db/schema.ts";
+import { HttpError } from "./http.ts";
 
 export { schema };
 export type { Db };
@@ -25,9 +26,32 @@ export function setDb(handle: Db | null): void {
   injected = handle;
 }
 
+/** Running as the Vercel function (vercel.ts): Vercel sets VERCEL=1 in its
+ *  functions' environment. */
+export function hosted(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.VERCEL === "1";
+}
+
+/** Thrown, as a 503 for wrap() to answer, by a hosted deploy with no
+ *  database: a pull request's preview, which saves nothing. */
+export const NO_DATABASE = "this copy of the arcade has no database, so nothing can be saved here";
+
+/** How the pool connects. In the dev server: this checkout's database, ten
+ *  connections. Hosted: only DATABASE_URL (never the local default), and one
+ *  connection per function instance, through Supabase's pooler in
+ *  transaction mode, so nothing may lean on a session (no named prepared
+ *  statements, no session settings; a transaction's SELECT ... FOR UPDATE is
+ *  fine). */
+export function poolConfig(env: NodeJS.ProcessEnv = process.env): pg.PoolConfig {
+  if (!hosted(env)) return { connectionString: databaseUrl(env), max: 10 };
+  const url = env.DATABASE_URL?.trim();
+  if (!url) throw new HttpError(503, NO_DATABASE);
+  return { connectionString: url, max: 1, connectionTimeoutMillis: 5000, idleTimeoutMillis: 10_000 };
+}
+
 function getPool(): pg.Pool {
   if (!pool) {
-    pool = new pg.Pool({ connectionString: databaseUrl(), max: 10 });
+    pool = new pg.Pool(poolConfig());
     // An idle client's connection dropping (Postgres restarted) emits here;
     // unhandled, it would take the dev server down with it.
     pool.on("error", (e) => console.error("[schoolhouse-arcade] postgres pool:", e.message));

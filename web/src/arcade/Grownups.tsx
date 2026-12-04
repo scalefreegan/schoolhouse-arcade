@@ -379,7 +379,7 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
           ) : (
             <button
               type="button"
-              className="btn btn-cyan mt-5 self-start"
+              className="btn btn-cyan mt-8! self-start"
               disabled={busy}
               onClick={() =>
                 void act(async () => {

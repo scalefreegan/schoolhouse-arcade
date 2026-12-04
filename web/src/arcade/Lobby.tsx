@@ -1,4 +1,4 @@
-import { GROUPS, type GameInfo, type GroupInfo, gamesIn, groupById, suggestHref } from "../../shared/games.ts";
+import { GROUPS, type GameInfo, type GroupInfo, SUPPORT_EMAIL, gamesIn, groupById, suggestHref } from "../../shared/games.ts";
 import { GAME_SCREENS } from "../games/index.ts";
 import { useGuest } from "../guest.ts";
 import { go } from "../router.ts";
@@ -37,23 +37,27 @@ function CounterDoor() {
   return (
     <button
       type="button"
-      className="panel pick panel-yellow flex w-full max-w-sm flex-col items-center gap-4 py-6"
+      className="panel pick panel-yellow flex w-full max-w-sm flex-col items-center gap-x-6 gap-y-3 py-4 sm:max-w-[49rem] sm:flex-row"
       onClick={() => {
         sfx.tap();
         go("prizes");
       }}
     >
-      <span className="font-display glow text-base text-yellow">Prize Counter</span>
-      <span className="flex h-36 w-full items-center justify-center gap-4 bg-tube">
-        <Sprite id="gift" size={80} />
-        <Sprite id="icecream" size={80} />
+      <span className="flex h-24 w-full shrink-0 items-center justify-center gap-4 bg-tube sm:w-48">
+        <Sprite id="gift" size={64} />
+        <Sprite id="icecream" size={64} />
       </span>
-      <span>Trade your tickets for real prizes</span>
-      <span className="flex items-center gap-2 text-yellow">
-        <Sprite id="ticket" size={32} />
-        <span className="font-display text-sm">{tickets ?? " "}</span>
+      <span className="flex flex-1 flex-col items-center gap-2 sm:items-start">
+        <span className="font-display glow text-base text-yellow">Prize Counter</span>
+        <span>Trade your tickets for real prizes</span>
       </span>
-      <span className="font-display text-sm text-yellow">Look</span>
+      <span className="flex shrink-0 flex-col items-center gap-2">
+        <span className="flex items-center gap-2 text-yellow">
+          <Sprite id="ticket" size={32} />
+          <span className="font-display text-sm">{tickets ?? " "}</span>
+        </span>
+        <span className="font-display text-sm text-yellow">Look</span>
+      </span>
     </button>
   );
 }
@@ -128,10 +132,10 @@ export function Lobby({ group: groupId }: { group?: string }) {
             </div>
           )}
           {/* For a grown-up: quiet, last, and nothing like a cabinet. It opens the device's own mail app. */}
-          <p className="mt-12 mb-0 text-center text-dim">
-            Grown-ups: have an idea?{" "}
+          <p className="mt-8 mb-0 text-center text-dim">
+            Grown-ups: suggest a new game.{" "}
             <a href={suggestHref()} className="inline-flex min-h-14 items-center text-dim underline">
-              Suggest a new game
+              Email {SUPPORT_EMAIL}
             </a>
           </p>
         </>

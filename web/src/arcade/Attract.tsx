@@ -91,7 +91,7 @@ function Title({ to, signedOut = false, children }: { to: string; signedOut?: bo
       </div>
 
       <p className="font-display glow blink mt-14 text-yellow text-[clamp(0.875rem,3vw,1.5rem)]">Press start</p>
-      <p className="mt-6 text-dim">{signedOut ? "A grown-up signs in first" : "Tap the screen or press any key"}</p>
+      {!signedOut && <p className="mt-6 text-dim">Tap the screen or press any key</p>}
       {children}
     </main>
   );

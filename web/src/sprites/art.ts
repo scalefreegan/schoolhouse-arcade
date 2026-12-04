@@ -428,6 +428,29 @@ export const ART = {
     ],
     palettes: { default: { w: "#f2ecff" }, ink: { w: INK } },
   },
+  // The way into the Grown-ups area from "Who is playing?": a cog with eight
+  // teeth and a hole, in the speaker's pale white.
+  gear: {
+    rows: [
+      "....ww....",
+      ".ww.ww.ww.",
+      ".wwwwwwww.",
+      "..ww..ww..",
+      "www....www",
+      "www....www",
+      "..ww..ww..",
+      ".wwwwwwww.",
+      ".ww.ww.ww.",
+      "....ww....",
+    ],
+    palettes: { default: { w: "#f2ecff" } },
+  },
+  // A section's marker in the Grown-ups area: points right when shut; the
+  // screen turns it to point down when open.
+  caret: {
+    rows: ["ww....", "wwww..", "wwwwww", "wwwwww", "wwww..", "ww...."],
+    palettes: { default: { w: "#a99bdc" } },
+  },
   mute: {
     rows: [
       ".....w....",

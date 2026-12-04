@@ -40,9 +40,36 @@ export const arcadeMembers = pgTable(
       .references(() => arcades.id, { onDelete: "cascade" }),
     userId: uuid("user_id").notNull(),
     role: text("role").notNull(),
+    /** What the arcade's other grown-ups call them ("Dad"), typed by them on
+     *  joining. Null for whoever made the arcade. Never an email. */
+    name: text("name"),
+    /** When they ticked "I'm an adult." on joining. Null for the owner (arcades.consent_at). */
+    consentAt: tz("consent_at"),
     createdAt: tz("created_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.arcadeId, t.userId] }), index("arcade_members_user").on(t.userId)],
+);
+
+/** An invitation for one more grown-up to join one arcade. Only the SHA-256
+ *  of its token is kept: the link holds the token, and is shown to its maker
+ *  once. Used once, by `used_by`; it runs out at `expires_at`; its arcade's
+ *  owner may cancel it. Rows are kept after use, as a record. */
+export const arcadeInvites = pgTable(
+  "arcade_invites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    arcadeId: uuid("arcade_id")
+      .notNull()
+      .references(() => arcades.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: tz("created_at").notNull().defaultNow(),
+    expiresAt: tz("expires_at").notNull(),
+    usedAt: tz("used_at"),
+    usedBy: uuid("used_by"),
+    cancelledAt: tz("cancelled_at"),
+  },
+  (t) => [uniqueIndex("arcade_invites_token").on(t.tokenHash), index("arcade_invites_arcade").on(t.arcadeId)],
 );
 
 /** An arcade's wrong PIN tries in a row, and until when nobody may try

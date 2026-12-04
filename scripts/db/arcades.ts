@@ -1,14 +1,14 @@
 // Arcades and their grown-ups: the only code that reads or writes the
-// arcades and arcade_members tables. An arcade is one account, a family or
+// arcades, arcade_members and arcade_invites tables. An arcade is one account, a family or
 // a group; every player and prize belongs to one, and nothing is shared or
 // shown between them. `kind` predates that: every arcade made is a
 // "household" (Home is one); the value stays, since rows are keyed on it.
 //
 // Erasable TypeScript only, like schema.ts: `node --test` imports it as is.
 
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { Db } from "./players.ts";
-import { arcadeMembers, arcades, prizes } from "./schema.ts";
+import { arcadeInvites, arcadeMembers, arcades, prizes } from "./schema.ts";
 
 export const ARCADE_KINDS = ["household", "classroom"] as const;
 export type ArcadeKind = (typeof ARCADE_KINDS)[number];
@@ -107,4 +107,116 @@ export async function addPinHash(db: Db, arcadeId: string, hash: string): Promis
 
 export async function setPinHash(db: Db, arcadeId: string, hash: string): Promise<void> {
   await db.update(arcades).set({ pinHash: hash }).where(eq(arcades.id, arcadeId));
+}
+
+// ---------- Grown-ups and invites ----------
+
+export interface MemberRow {
+  userId: string;
+  role: MemberRole;
+  name: string | null;
+  createdAt: Date;
+}
+
+/** An arcade's grown-ups, its owner first, then by when they joined. */
+export async function membersOf(db: Db, arcadeId: string): Promise<MemberRow[]> {
+  const rows = await db
+    .select({ userId: arcadeMembers.userId, role: arcadeMembers.role, name: arcadeMembers.name, createdAt: arcadeMembers.createdAt })
+    .from(arcadeMembers)
+    .where(eq(arcadeMembers.arcadeId, arcadeId))
+    .orderBy(sql`${arcadeMembers.role} = 'owner' desc`, asc(arcadeMembers.createdAt), asc(arcadeMembers.userId));
+  return rows as MemberRow[];
+}
+
+/** Take a grown-up out of an arcade. Never its owner: false, changing nothing,
+ *  when they are the owner or not one of its grown-ups. */
+export async function removeMember(db: Db, arcadeId: string, userId: string): Promise<boolean> {
+  const rows = await db
+    .delete(arcadeMembers)
+    .where(and(eq(arcadeMembers.arcadeId, arcadeId), eq(arcadeMembers.userId, userId), eq(arcadeMembers.role, "grownup")))
+    .returning({ userId: arcadeMembers.userId });
+  return rows.length > 0;
+}
+
+export interface InviteRow {
+  id: string;
+  createdAt: Date;
+  expiresAt: Date;
+}
+
+const isOpen = (now: Date) => and(isNull(arcadeInvites.usedAt), isNull(arcadeInvites.cancelledAt), gt(arcadeInvites.expiresAt, now));
+
+/** An arcade's open invites (not used, not cancelled, in date), oldest first. */
+export async function openInvites(db: Db, arcadeId: string, now: Date = new Date()): Promise<InviteRow[]> {
+  return db
+    .select({ id: arcadeInvites.id, createdAt: arcadeInvites.createdAt, expiresAt: arcadeInvites.expiresAt })
+    .from(arcadeInvites)
+    .where(and(eq(arcadeInvites.arcadeId, arcadeId), isOpen(now)))
+    .orderBy(asc(arcadeInvites.createdAt), asc(arcadeInvites.id));
+}
+
+/** Keep an invite: only the hash of its token. */
+export async function addInvite(db: Db, input: { arcadeId: string; tokenHash: string; createdBy: string; expiresAt: Date }): Promise<InviteRow> {
+  const [row] = await db
+    .insert(arcadeInvites)
+    .values(input)
+    .returning({ id: arcadeInvites.id, createdAt: arcadeInvites.createdAt, expiresAt: arcadeInvites.expiresAt });
+  return row;
+}
+
+/** Cancel one of an arcade's open invites. False when it is not that arcade's, or not open. */
+export async function cancelInvite(db: Db, arcadeId: string, inviteId: string, now: Date = new Date()): Promise<boolean> {
+  const rows = await db
+    .update(arcadeInvites)
+    .set({ cancelledAt: now })
+    .where(and(eq(arcadeInvites.id, inviteId), eq(arcadeInvites.arcadeId, arcadeId), isOpen(now)))
+    .returning({ id: arcadeInvites.id });
+  return rows.length > 0;
+}
+
+/** The arcade an open invite is for, by its token's hash, or null. */
+export async function inviteFor(db: Db, tokenHash: string, now: Date = new Date()): Promise<{ arcadeId: string; name: string; expiresAt: Date } | null> {
+  const [row] = await db
+    .select({ arcadeId: arcadeInvites.arcadeId, name: arcades.name, expiresAt: arcadeInvites.expiresAt })
+    .from(arcadeInvites)
+    .innerJoin(arcades, eq(arcades.id, arcadeInvites.arcadeId))
+    .where(and(eq(arcadeInvites.tokenHash, tokenHash), isOpen(now)));
+  return row ?? null;
+}
+
+export type JoinResult = { joined: string } | { already: string } | { refused: "gone" | "full" };
+
+/**
+ * Use an invite: its arcade gains this grown-up and the invite is spent, in
+ * one transaction. Only the invite's own arcade, only while it is open, and
+ * only once: of two at once, one wins. A grown-up already in the arcade
+ * leaves the invite unspent.
+ */
+export async function acceptInvite(db: Db, input: { tokenHash: string; userId: string; name: string; maxMembers: number }, now: Date = new Date()): Promise<JoinResult> {
+  return db.transaction(async (tx) => {
+    const [invite] = await tx
+      .select({ id: arcadeInvites.id, arcadeId: arcadeInvites.arcadeId })
+      .from(arcadeInvites)
+      .where(and(eq(arcadeInvites.tokenHash, input.tokenHash), isOpen(now)))
+      .for("update");
+    if (!invite) return { refused: "gone" } as const;
+    const [member] = await tx
+      .select({ role: arcadeMembers.role })
+      .from(arcadeMembers)
+      .where(and(eq(arcadeMembers.arcadeId, invite.arcadeId), eq(arcadeMembers.userId, input.userId)));
+    if (member) return { already: invite.arcadeId };
+    // The arcade's row, locked: two joining at once cannot both pass the count.
+    await tx.select({ id: arcades.id }).from(arcades).where(eq(arcades.id, invite.arcadeId)).for("update");
+    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(arcadeMembers).where(eq(arcadeMembers.arcadeId, invite.arcadeId));
+    if (n >= input.maxMembers) return { refused: "full" } as const;
+    await tx.update(arcadeInvites).set({ usedAt: now, usedBy: input.userId }).where(eq(arcadeInvites.id, invite.id));
+    await tx.insert(arcadeMembers).values({ arcadeId: invite.arcadeId, userId: input.userId, role: "grownup", name: input.name, consentAt: now });
+    return { joined: invite.arcadeId };
+  });
+}
+
+/** Give an arcade a new name (already tidied by cleanArcadeName). */
+export async function renameArcade(db: Db, arcadeId: string, name: string): Promise<ArcadeRow | null> {
+  const [row] = await db.update(arcades).set({ name }).where(eq(arcades.id, arcadeId)).returning(columns);
+  return (row as ArcadeRow | undefined) ?? null;
 }

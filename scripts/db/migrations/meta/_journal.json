@@ -64,6 +64,13 @@
       "when": 1796417936258,
       "tag": "0008_pin_guards_rate_windows",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796420271835,
+      "tag": "0009_arcade_invites",
+      "breakpoints": true
     }
   ]
 }

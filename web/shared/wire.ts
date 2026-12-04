@@ -170,6 +170,10 @@ export type ErrorCode =
   | "no_arcade"
   /** The request named an arcade this grown-up is not one of the grown-ups of. */
   | "not_member"
+  /** Only the arcade's owner may do this (its grown-ups and invites). */
+  | "owner_only"
+  /** The invite has been used, cancelled or has run out, or never was. */
+  | "invite_gone"
   /** Too many of something in a short time (rounds started): wait a little. */
   | "slow_down";
 
@@ -267,4 +271,50 @@ export interface OpenLevelRequest {
   playerId: string;
   gameId: string;
   level: string;
+}
+
+// ---------- More grown-ups (web/server/members.ts, me.ts) ----------
+
+/** One of an arcade's grown-ups, as its owner sees them. Never an email. */
+export interface MemberSummary {
+  userId: string;
+  role: "owner" | "grownup";
+  /** What they asked to be called on joining; null for the owner. */
+  name: string | null;
+  /** The grown-up asking. */
+  you: boolean;
+  since: string;
+}
+
+/** An invite not yet used, cancelled or run out. Its token is not kept. */
+export interface InviteSummary {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+/** GET /api/members: the arcade's grown-ups and its open invites (owner, with the PIN). */
+export interface MembersReply {
+  members: MemberSummary[];
+  invites: InviteSummary[];
+}
+
+/** POST /api/members/invites: a new invite, and its token, shown this once. */
+export interface MadeInvite extends InviteSummary {
+  token: string;
+}
+
+/** POST /api/me/invite: which arcade an invite is for, before joining. */
+export interface InvitePeek {
+  arcade: string;
+  expiresAt: string;
+}
+
+/** POST /api/me/join: join the invite's arcade. */
+export interface JoinRequest {
+  token: string;
+  /** What the other grown-ups will call them ("Dad"). */
+  name: string;
+  /** Required: "I'm an adult." */
+  consent: true;
 }

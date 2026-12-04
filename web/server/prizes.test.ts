@@ -254,6 +254,7 @@ const behindThePin = (playerId: string, prizeId: string): [string, string, unkno
   ["POST", "/tickets", { playerId, delta: 9999 }],
   ["POST", "/levels", { playerId, gameId: "comet-cards", level: "big-20" }],
   ["DELETE", `/players/${playerId}`],
+  ["PATCH", "/arcade", { name: "Renamed" }],
   ["POST", "/pin", { pin: "0000" }],
   ["GET", "/no-such-thing"],
 ];

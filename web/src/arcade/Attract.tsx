@@ -1,5 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CHARACTERS } from "../../shared/avatars.ts";
+import { useSigned, type Signed } from "../signed.ts";
 import { go } from "../router.ts";
 import { sfx } from "../sound.ts";
 import { AvatarSprite } from "../sprites/Sprite.tsx";
@@ -17,11 +18,38 @@ export function Attract({ signedOut = false }: { signedOut?: boolean }) {
 
 function PlayerTitle() {
   const { player } = useArcade();
+  const signed = useSigned();
   // A tablet that already knows its player goes straight to the floor.
-  return <Title to={player ? "lobby" : "players"} />;
+  return <Title to={player ? "lobby" : "players"}>{signed && signed.arcades.length > 1 && <ArcadePicker signed={signed} />}</Title>;
 }
 
-function Title({ to, signedOut = false }: { to: string; signedOut?: boolean }) {
+/** Which of the grown-up's arcades this device plays in, when they have more
+ *  than one: its name, and a tap to choose another. Taps here do not start. */
+function ArcadePicker({ signed }: { signed: Signed }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div data-no-start className="mt-6 flex w-full flex-col items-center gap-2" onPointerDown={(e) => e.stopPropagation()}>
+      {open ? (
+        <div className="panel panel-cyan flex w-full max-w-sm flex-col gap-2">
+          {signed.arcades.map((a) => (
+            <button key={a.id} type="button" className={a.id === signed.arcade.id ? "btn btn-cyan" : "btn btn-quiet"} aria-pressed={a.id === signed.arcade.id} onClick={() => (a.id === signed.arcade.id ? setOpen(false) : signed.switchTo(a.id))}>
+              {a.name}
+            </button>
+          ))}
+          <button type="button" className="btn btn-quiet" onClick={() => setOpen(false)}>
+            Back
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="btn btn-quiet" onClick={() => setOpen(true)}>
+          {signed.arcade.name}: switch
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Title({ to, signedOut = false, children }: { to: string; signedOut?: boolean; children?: ReactNode }) {
   useEffect(() => {
     const start = () => {
       sfx.coin();
@@ -29,6 +57,7 @@ function Title({ to, signedOut = false }: { to: string; signedOut?: boolean }) {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.key === "Tab") return;
+      if (e.target instanceof Element && e.target.closest("[data-no-start]")) return;
       start();
     };
     window.addEventListener("keydown", onKey);
@@ -63,6 +92,7 @@ function Title({ to, signedOut = false }: { to: string; signedOut?: boolean }) {
 
       <p className="font-display glow blink mt-14 text-yellow text-[clamp(0.875rem,3vw,1.5rem)]">Press start</p>
       <p className="mt-6 text-dim">{signedOut ? "A grown-up signs in first" : "Tap the screen or press any key"}</p>
+      {children}
     </main>
   );
 }

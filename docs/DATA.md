@@ -22,7 +22,8 @@ uses, which is why an id never changes once live. Mirrors Lean Into It's `docs/D
 | Table | One row is | Written by |
 |---|---|---|
 | `arcades` | one account: a family or a group, its `name`, its grown-up PIN's hash (`pin_hash`, null until chosen), and when its maker gave their consent (`consent_at`). `kind` is `household` for every arcade (Home and every new one) | `scripts/db/arcades.ts` |
-| `arcade_members` | a grown-up who may sign a device in to an arcade: Supabase Auth's user id for them, and `role` (`owner` or `grownup`) | `scripts/db/arcades.ts` |
+| `arcade_members` | a grown-up who may sign a device in to an arcade: Supabase Auth's user id for them, `role` (`owner` or `grownup`), and for one who joined by an invite the `name` they typed ("Dad") and when they ticked "I'm an adult." Never an email | `scripts/db/arcades.ts` |
+| `arcade_invites` | an invite for one more grown-up to join one arcade: only the SHA-256 of its token (the link holds the token), who made it, when it runs out (7 days), and when and by whom it was used, or when it was cancelled. Rows stay after use | `scripts/db/arcades.ts` |
 | `players` | someone on an arcade's "Who is playing?" screen: its `arcade_id`, a name, a character (`avatar`) and its `colour` (null: its own look) | `scripts/db/players.ts` |
 | `plays` | one finished round, scored by the server; `round_id` is the round's own id | `scripts/db/plays.ts` |
 | `answers` | one card or word of a play: the fact, what was answered (`given`, a number, or `given_text`), how long it took | `scripts/db/plays.ts` |

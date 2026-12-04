@@ -87,6 +87,38 @@ scripts/db/backup*.mjs   npm run db:backup: pg_dump into backups/, newest 14 kep
 macos/                   the Dock app (build-app.sh, the launcher, the server helper, the icon) and the backup launchd template
 ```
 
+## Going hosted (v2, beads epic `arc-vhp`)
+The arcade is moving to Vercel and Supabase, with grown-up accounts
+(`docs/PRD.md`, "v2: the hosted arcade"; `docs/DATA.md`, "Hosted (v2)").
+Until it ships, the rules below describe what runs. Work on the epic
+follows these, and replaces the Mac-only rules as it lands:
+- **An account is an arcade** (household or classroom). Every route acts
+  only in the session's arcade, from one function, `arcadeOf(req)`; a
+  player, prize or play id from a request that is not in that arcade is
+  refused as missing. A test plays two arcades against each other. Every
+  `scripts/db/` function on a player's rows takes the arcade id.
+- **Only grown-ups sign in** (Supabase Auth: Google, Microsoft, email
+  link); the server checks the session on every route. Our tables hold a
+  grown-up's user id, never an email or password. A child is a first name
+  or nickname and a character, never an account.
+- **The wall on a public host**: `wrap()` admits an exact list of hosts
+  (the site, this deploy's Vercel name, localhost), never a pattern, keeps
+  the Origin and from-the-app checks, and requires a session except to sign
+  in and make an arcade. These replace the home-network, Tailscale and
+  `atThisMac()` rules: the first PIN is set by the arcade's owner.
+- **Serverless remembers nothing**: no state between requests in module
+  memory (the PIN's wrong-try lock and any rate limit live in the
+  database). One pooled connection per function instance.
+- **Only our server reads the database**: Supabase's Data API never
+  reaches our tables, and RLS stays on.
+- **Migrations reach production from CI**, before the code that needs
+  them, and are written expand-then-contract. There is no staging
+  database: before merging, a new migration is applied to a copy restored
+  from the newest backup; a pull request's preview has no database.
+- **Google sign-in is Google's button on our page** (`signInWithIdToken`),
+  so the sign-in screen names our domain, not `<project>.supabase.co`.
+- **Guest play sends nothing to the server** and keeps nothing.
+
 ## Rules that keep it working
 - Port **38900**, `strictPort`, polling watcher (FSEvents is unreliable on
   this machine). Siblings: Lean Into It 38800, Fret Not 38600, jev-ants

@@ -23,9 +23,14 @@ export async function balanceOf(db: Db, playerId: string): Promise<number> {
   return n;
 }
 
-/** Everyone's balance, by player id (a player with no rows is absent). */
-export async function balances(db: Db): Promise<Record<string, number>> {
-  const rows = await db.select({ playerId: ticketEvents.playerId, n: sql<number>`sum(${ticketEvents.delta})::int` }).from(ticketEvents).groupBy(ticketEvents.playerId);
+/** Every balance in an arcade, by player id (a player with no rows is absent). */
+export async function balances(db: Db, arcadeId: string): Promise<Record<string, number>> {
+  const rows = await db
+    .select({ playerId: ticketEvents.playerId, n: sql<number>`sum(${ticketEvents.delta})::int` })
+    .from(ticketEvents)
+    .innerJoin(players, eq(players.id, ticketEvents.playerId))
+    .where(eq(players.arcadeId, arcadeId))
+    .groupBy(ticketEvents.playerId);
   return Object.fromEntries(rows.map((r) => [r.playerId, r.n]));
 }
 
@@ -55,12 +60,13 @@ export interface LedgerRow {
   at: Date;
 }
 
-/** The latest ledger rows across every player, newest first: what a grown-up reads. */
-export async function recentLedger(db: Db, limit = 40): Promise<LedgerRow[]> {
+/** The latest ledger rows across an arcade's players, newest first: what a grown-up reads. */
+export async function recentLedger(db: Db, arcadeId: string, limit = 40): Promise<LedgerRow[]> {
   return db
     .select({ id: ticketEvents.id, playerId: ticketEvents.playerId, name: players.name, delta: ticketEvents.delta, reason: ticketEvents.reason, note: ticketEvents.note, at: ticketEvents.createdAt })
     .from(ticketEvents)
     .innerJoin(players, eq(players.id, ticketEvents.playerId))
+    .where(eq(players.arcadeId, arcadeId))
     .orderBy(desc(ticketEvents.id))
     .limit(limit);
 }

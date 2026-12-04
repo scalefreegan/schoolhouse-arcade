@@ -13,7 +13,9 @@ import type { Db } from "./db.ts";
 // The note is a signed string the browser holds for the round and sends back
 // with it, not a row: nothing to clean up, and a server restarted mid-round
 // (the Dock app relaunched) still knows its own notes. The key it is signed
-// with is made once and kept in the settings table, beside the PIN's hash.
+// with is ARCADE_CLOCK_SECRET from the environment when that is set (hosted:
+// every function instance must sign alike); otherwise it is made once and
+// kept in the settings table (the Mac, development, the tests).
 //
 // It also names the player's latest stored play when the round started. A
 // play is refused if another was stored since: rounds are played one after
@@ -36,7 +38,17 @@ export interface Started {
   after: number;
 }
 
+/** ARCADE_CLOCK_SECRET (hex, at least 32 bytes), read when first needed. */
+function secretFromEnv(): Buffer | null {
+  const hex = process.env.ARCADE_CLOCK_SECRET?.trim();
+  if (!hex) return null;
+  if (!/^(?:[0-9a-f]{2}){32,}$/i.test(hex)) throw new Error("ARCADE_CLOCK_SECRET must be at least 64 hex digits (openssl rand -hex 32).");
+  return Buffer.from(hex, "hex");
+}
+
 async function signingKey(db: Db): Promise<Buffer> {
+  const env = secretFromEnv();
+  if (env) return env;
   let hex = await getSetting(db, KEY);
   if (hex === null) {
     // Of two first rounds at once, one key is kept; both then read it.

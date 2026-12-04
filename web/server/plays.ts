@@ -9,6 +9,7 @@ import { awardBadges, badgesOf } from "../../scripts/db/badges.ts";
 import { findPlayer, lockPlayer } from "../../scripts/db/players.ts";
 import { bestsOf, board, lastPlayOf, opensOf, playOfRound, rankOf, recentAnswers, recordPlay, starsOf, tallyOf, type BoardKey, type BoardRow, type StoredPlay } from "../../scripts/db/plays.ts";
 import { addTickets, balanceOf, linesOf } from "../../scripts/db/tickets.ts";
+import { arcadeOf } from "./arcade.ts";
 import { readClock, startClock, type RoundOf } from "./clock.ts";
 import { rawDb, type Db } from "./db.ts";
 import { HttpError, isUuid, methodNotAllowed, pathSegments, queryParams, readJsonBody, sendJson } from "./http.ts";
@@ -18,6 +19,9 @@ import { HttpError, isUuid, methodNotAllowed, pathSegments, queryParams, readJso
 //   POST /api/plays                                   a finished round; the server scores it, once
 //   GET  /api/plays/board?game=&level=&mode=&skill=   a high score table
 //   GET  /api/plays/progress?player=&game=            stars, open levels, bests, fact stats
+//
+// Every route acts in the request's arcade (arcade.ts): its players only,
+// and its own high score tables.
 //
 // The browser sends answers, never a score: every number stored is worked
 // out here with the game's rules (web/shared/rules.ts), and so are the
@@ -29,8 +33,8 @@ function rulesFor(gameId: unknown): GameRules {
   return rules;
 }
 
-async function playerFor(db: Db, id: unknown): Promise<string> {
-  if (!isUuid(id) || !(await findPlayer(db, id))) throw new HttpError(404, "no such player");
+async function playerFor(db: Db, arcadeId: string, id: unknown): Promise<string> {
+  if (!isUuid(id) || !(await findPlayer(db, arcadeId, id))) throw new HttpError(404, "no such player");
   return id;
 }
 
@@ -42,9 +46,9 @@ function toScoreRow(r: BoardRow): ScoreRow {
 
 const boardOf = (rules: GameRules, mode: string) => rules.modes.find((m) => m.id === mode)?.board ?? null;
 
-async function boardReply(db: Db, rules: GameRules, key: BoardKey): Promise<BoardReply> {
+async function boardReply(db: Db, arcadeId: string, rules: GameRules, key: BoardKey): Promise<BoardReply> {
   const kind = boardOf(rules, key.mode);
-  return { kind, rows: kind ? (await board(db, key, kind)).map(toScoreRow) : [] };
+  return { kind, rows: kind ? (await board(db, arcadeId, key, kind)).map(toScoreRow) : [] };
 }
 
 /** What a reply says of the play itself, before its place on the table. */
@@ -88,10 +92,10 @@ async function retell(tx: Db, playerId: string, { key, ...play }: StoredPlay): P
  * throws to refuse it (postPlay's clock check). A round already stored is
  * answered whatever it would say.
  */
-export async function settlePlay(db: Db, rules: GameRules, playerId: string, key: BoardKey, settled: Settled, roundId: string, admit?: (tx: Db) => Promise<void>): Promise<PlayReply> {
+export async function settlePlay(db: Db, arcadeId: string, rules: GameRules, playerId: string, key: BoardKey, settled: Settled, roundId: string, admit?: (tx: Db) => Promise<void>): Promise<PlayReply> {
   const { at, told } = await db.transaction(async (tx): Promise<{ at: BoardKey; told: Told }> => {
     // One play at a time per player: badges and tickets are read, then written.
-    if (!(await lockPlayer(tx, playerId))) throw new HttpError(404, "no such player");
+    if (!(await lockPlayer(tx, arcadeId, playerId))) throw new HttpError(404, "no such player");
     // Asked with the lock held: of two tries at one round, the second waits
     // here for the first to commit, and then sees its play (each statement
     // reads what is committed by then). Were that ever not so, the unique
@@ -128,14 +132,14 @@ export async function settlePlay(db: Db, rules: GameRules, playerId: string, key
     };
     return { at: key, told };
   });
-  return replyOf(db, at, told);
+  return replyOf(db, arcadeId, at, told);
 }
 
 /** A play as it is told to the screen: with its rank and its table as they stand now. */
-async function replyOf(db: Db, at: BoardKey, told: Told): Promise<PlayReply> {
+async function replyOf(db: Db, arcadeId: string, at: BoardKey, told: Told): Promise<PlayReply> {
   const tables = rulesFor(at.gameId);
   const kind = told.finished ? boardOf(tables, at.mode) : null;
-  return { ...told, rank: kind ? await rankOf(db, at, kind, told) : null, board: await boardReply(db, tables, at) };
+  return { ...told, rank: kind ? await rankOf(db, arcadeId, at, kind, told) : null, board: await boardReply(db, arcadeId, tables, at) };
 }
 
 /**
@@ -145,22 +149,23 @@ async function replyOf(db: Db, at: BoardKey, told: Told): Promise<PlayReply> {
  * the rules as they were then, and a retry of it must get that play back
  * even if a word list or a rule has changed since (or the level has).
  */
-async function storedReply(db: Db, playerId: string, roundId: string): Promise<PlayReply | null> {
+async function storedReply(db: Db, arcadeId: string, playerId: string, roundId: string): Promise<PlayReply | null> {
   const found = await db.transaction(async (tx): Promise<{ at: BoardKey; told: Told } | null> => {
-    if (!(await lockPlayer(tx, playerId))) throw new HttpError(404, "no such player");
+    if (!(await lockPlayer(tx, arcadeId, playerId))) throw new HttpError(404, "no such player");
     const stored = await playOfRound(tx, playerId, roundId);
     return stored ? { at: stored.key, told: await retell(tx, playerId, stored) } : null;
   });
-  return found && replyOf(db, found.at, found.told);
+  return found && replyOf(db, arcadeId, found.at, found.told);
 }
 
 /** A round begins: the server notes the time, in a clock the browser keeps
  *  for the round and sends back with it. */
 async function startRound(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const db = rawDb();
+  const arcade = await arcadeOf(req, db);
   const body = await readJsonBody<Partial<RoundStartRequest>>(req);
   rulesFor(body.gameId);
-  const playerId = await playerFor(db, body.playerId);
+  const playerId = await playerFor(db, arcade, body.playerId);
   if (!isUuid(body.roundId)) throw new HttpError(400, "This page is too old to start a round. Reload it.");
   const clock = await startClock(db, { playerId, gameId: body.gameId as string, roundId: body.roundId.toLowerCase() });
   sendJson(res, 201, { clock } satisfies RoundStartReply);
@@ -188,14 +193,15 @@ function clockCheck(round: RoundOf, clock: unknown, settled: Settled) {
 
 async function postPlay(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const db = rawDb();
+  const arcade = await arcadeOf(req, db);
   const body = await readJsonBody<Partial<PlayRequest>>(req);
   const rules = rulesFor(body.gameId);
-  const playerId = await playerFor(db, body.playerId);
+  const playerId = await playerFor(db, arcade, body.playerId);
   // Required. Only this app's pages post plays, and one that names no round
   // (a page left open since before rounds had ids) could be paid twice.
   if (!isUuid(body.roundId)) throw new HttpError(400, "This page is too old to save a score. Reload it.");
   // A round already saved is answered before anything is judged: see storedReply().
-  const saved = await storedReply(db, playerId, body.roundId);
+  const saved = await storedReply(db, arcade, playerId, body.roundId);
   if (saved) return sendJson(res, 201, saved);
   const config: PlayConfig = { level: text(body.level), mode: text(body.mode), skill: text(body.skill) };
   let settled: Settled;
@@ -211,7 +217,7 @@ async function postPlay(req: IncomingMessage, res: ServerResponse): Promise<void
   if (!open.includes(config.level)) throw new HttpError(403, "That level is still locked.");
   // Round ids are stored lower case (a uuid column); the clock was signed so.
   const round: RoundOf = { playerId, gameId, roundId: body.roundId.toLowerCase() };
-  sendJson(res, 201, await settlePlay(db, rules, playerId, { gameId, ...config }, settled, body.roundId, clockCheck(round, body.clock, settled)));
+  sendJson(res, 201, await settlePlay(db, arcade, rules, playerId, { gameId, ...config }, settled, body.roundId, clockCheck(round, body.clock, settled)));
 }
 
 export async function handlePlays(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -227,16 +233,17 @@ export async function handlePlays(req: IncomingMessage, res: ServerResponse): Pr
   if (rest.length || (what !== "board" && what !== "progress")) throw new HttpError(404, "no such route");
   if (req.method !== "GET") return methodNotAllowed(res, "GET");
   const db = rawDb();
+  const arcade = await arcadeOf(req, db);
   const q = queryParams(req);
   const gameId = q.get("game") ?? "";
   const rules = rulesFor(gameId);
   if (what === "board") {
     const key: BoardKey = { gameId, level: q.get("level") ?? "", mode: q.get("mode") ?? "", skill: q.get("skill") ?? "" };
     if (!rules.levels.some((l) => l.id === key.level) || !rules.modes.some((m) => m.id === key.mode) || !rules.skills.some((s) => s.id === key.skill)) throw new HttpError(404, "no such table");
-    sendJson(res, 200, await boardReply(db, rules, key));
+    sendJson(res, 200, await boardReply(db, arcade, rules, key));
     return;
   }
-  const playerId = await playerFor(db, q.get("player"));
+  const playerId = await playerFor(db, arcade, q.get("player"));
   const stars = await starsOf(db, playerId, gameId);
   sendJson(res, 200, {
     stars,

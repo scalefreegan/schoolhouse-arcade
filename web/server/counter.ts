@@ -4,6 +4,7 @@ import { badgesOf } from "../../scripts/db/badges.ts";
 import { findPlayer } from "../../scripts/db/players.ts";
 import { listPrizes, wonBy, type HandOver, type PrizeRow } from "../../scripts/db/prizes.ts";
 import { balanceOf } from "../../scripts/db/tickets.ts";
+import { arcadeOf } from "./arcade.ts";
 import { rawDb } from "./db.ts";
 import { HttpError, isUuid, methodNotAllowed, pathSegments, queryParams, sendJson } from "./http.ts";
 
@@ -19,11 +20,12 @@ export async function handleCounter(req: IncomingMessage, res: ServerResponse): 
   if (pathSegments(req).length) throw new HttpError(404, "no such route");
   if (req.method !== "GET") return methodNotAllowed(res, "GET");
   const db = rawDb();
+  const arcade = await arcadeOf(req, db);
   const playerId = queryParams(req).get("player");
-  if (!isUuid(playerId) || !(await findPlayer(db, playerId))) throw new HttpError(404, "no such player");
+  if (!isUuid(playerId) || !(await findPlayer(db, arcade, playerId))) throw new HttpError(404, "no such player");
   sendJson(res, 200, {
     tickets: await balanceOf(db, playerId),
-    prizes: (await listPrizes(db)).map(toPrize),
+    prizes: (await listPrizes(db, arcade)).map(toPrize),
     badges: (await badgesOf(db, playerId)).map((b) => ({ id: b.badgeId, at: b.earnedAt.toISOString() })),
     won: (await wonBy(db, playerId)).map(toWon),
   } satisfies CounterReply);

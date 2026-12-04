@@ -6,6 +6,7 @@ import { Lobby } from "./arcade/Lobby.tsx";
 import { GuestPick, Players } from "./arcade/Players.tsx";
 import { PrizeCounter } from "./arcade/PrizeCounter.tsx";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
+import { gameById } from "../shared/games.ts";
 import { GAME_SCREENS } from "./games/index.ts";
 import { endGuest, useGuest, type Guest } from "./guest.ts";
 import { go, useRoute } from "./router.ts";
@@ -30,14 +31,14 @@ function Screens() {
   // Past here a screen needs a player. Until the list has loaded we cannot
   // tell "nobody chosen" from "not loaded yet", so wait rather than bounce.
   if (!player) return players ? <Redirect to="players" /> : <Players />;
-  if (route.name === "lobby") return <Lobby />;
+  if (route.name === "lobby") return <Lobby group={route.arg} />;
   if (route.name === "prizes") return <PrizeCounter />;
   if (route.name === "play" && route.arg) {
     const Game = GAME_SCREENS[route.arg];
     if (Game)
       return (
         <ErrorBoundary label={route.arg}>
-          <Game player={player} onExit={() => go("lobby")} />
+          <Game player={player} onExit={() => go("lobby", gameById(route.arg ?? "")?.group)} />
         </ErrorBoundary>
       );
   }
@@ -56,13 +57,13 @@ function GuestScreens({ guest }: { guest: Guest }) {
   if (leaving) return null;
   if (route.name === "players") return <GuestPick />;
   if (!guest.player) return <Redirect to="players" />;
-  if (route.name === "lobby") return <Lobby />;
+  if (route.name === "lobby") return <Lobby group={route.arg} />;
   if (route.name === "play" && route.arg) {
     const Game = GAME_SCREENS[route.arg];
     if (Game)
       return (
         <ErrorBoundary label={route.arg}>
-          <Game player={guest.player} onExit={() => go("lobby")} />
+          <Game player={guest.player} onExit={() => go("lobby", gameById(route.arg ?? "")?.group)} />
         </ErrorBoundary>
       );
   }

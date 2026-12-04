@@ -4,11 +4,17 @@
 
 /** The parts of the floor, in the order they stand. A group id is not stored. */
 export const GROUPS = [
-  { id: "math", title: "Math" },
-  { id: "reading", title: "Reading" },
+  { id: "math", title: "Math", sprite: "sums" },
+  { id: "reading", title: "Reading", sprite: "openbook" },
 ] as const;
 
 export type GroupId = (typeof GROUPS)[number]["id"];
+export type GroupInfo = (typeof GROUPS)[number];
+
+/** The group a floor address names (`#/lobby/math`), if there is one. */
+export function groupById(id: string | undefined): GroupInfo | undefined {
+  return GROUPS.find((g) => g.id === id);
+}
 
 /** Where a suggestion for a new game is sent (the floor's last, quiet link). */
 export const SUPPORT_EMAIL = "support@schoolhouse-arcade.app";

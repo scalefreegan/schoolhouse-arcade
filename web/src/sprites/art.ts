@@ -2494,6 +2494,50 @@ export const ART = {
       far: { g: "#3b2b7c", d: "#2a1e5c", b: "#2a1e5c" },
     },
   },
+  // The floor's two doors (web/shared/games.ts GROUPS): Math is a plus, a
+  // minus and an equals; Reading is an open book.
+  sums: {
+    rows: [
+      "................",
+      "...cc...........",
+      "...cc...........",
+      ".cccccc..mmmmmm.",
+      ".cccccc..mmmmmm.",
+      "...cc...........",
+      "...cc...........",
+      "................",
+      "................",
+      "....yyyyyyyy....",
+      "....yyyyyyyy....",
+      "................",
+      "....yyyyyyyy....",
+      "....yyyyyyyy....",
+      "................",
+      "................",
+    ],
+    palettes: { default: { c: "#2ff3e0", m: "#ff2e9a", y: "#ffd23f" } },
+  },
+  openbook: {
+    rows: [
+      "................",
+      "................",
+      "................",
+      ".bbbbbb..bbbbbb.",
+      ".bwwwwwbbwwwwwb.",
+      ".bwkkkwbbwkkkwb.",
+      ".bwwwwwbbwwwwwb.",
+      ".bwkkkwbbwkkkwb.",
+      ".bwwwwwbbwwwwwb.",
+      ".bwkkkwbbwkkkwb.",
+      ".bwwwwwbbwwwwwb.",
+      ".bbbbbbbbbbbbbb.",
+      "......bbbb......",
+      "................",
+      "................",
+      "................",
+    ],
+    palettes: { default: { b: "#2fa8ff", w: "#f2ecff", k: "#3b2b7c" } },
+  },
   // --- prize shelf and badge sprites (end) ---
 } satisfies Record<string, SpriteArt>;
 

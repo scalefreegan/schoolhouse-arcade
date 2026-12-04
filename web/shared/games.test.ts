@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GAMES, GROUPS, SUPPORT_EMAIL, gamesIn, suggestHref } from "./games.ts";
+import { ART } from "../src/sprites/art.ts";
+import { GAMES, GROUPS, SUPPORT_EMAIL, gamesIn, groupById, suggestHref } from "./games.ts";
 
 test("every game stands in one group of the floor, and every group has a game", () => {
   const ids: string[] = GROUPS.map((g) => g.id);
@@ -22,6 +23,14 @@ test("the floor is Math, then Reading; Comet Cards is the math game", () => {
     gamesIn("reading").map((g) => g.id),
     ["sound-machine", "rhyme-time", "sight-word-sprint", "word-families"],
   );
+});
+
+test("each group's door has a drawing, and a floor address names a group or nothing", () => {
+  for (const g of GROUPS) assert.ok(g.sprite in ART, `${g.id}: no sprite ${g.sprite}`);
+  assert.equal(groupById("math")?.title, "Math");
+  assert.equal(groupById("reading")?.title, "Reading");
+  assert.equal(groupById("prizes"), undefined);
+  assert.equal(groupById(undefined), undefined);
 });
 
 test("a suggestion is a mailto to the support address, with a subject", () => {

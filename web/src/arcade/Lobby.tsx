@@ -1,7 +1,7 @@
-import { GROUPS, type GameInfo, gamesIn, suggestHref } from "../../shared/games.ts";
+import { GROUPS, type GameInfo, type GroupInfo, gamesIn, groupById, suggestHref } from "../../shared/games.ts";
 import { GAME_SCREENS } from "../games/index.ts";
 import { useGuest } from "../guest.ts";
-import { go, href } from "../router.ts";
+import { go } from "../router.ts";
 import { sfx } from "../sound.ts";
 import { Picture, Sprite } from "../sprites/Sprite.tsx";
 import { useArcade } from "../state.tsx";
@@ -58,50 +58,78 @@ function CounterDoor() {
   );
 }
 
-/** The arcade floor: Math, Reading, then the Prize Counter; last, a quiet way to suggest a game. */
-export function Lobby() {
+/** A door on the floor: one group of cabinets (Math, Reading). */
+function GroupDoor({ group }: { group: GroupInfo }) {
+  const n = gamesIn(group.id).length;
+  return (
+    <button
+      type="button"
+      className="panel pick panel-cyan flex w-full max-w-sm flex-col items-center gap-4 py-6"
+      onClick={() => {
+        sfx.tap();
+        go("lobby", group.id);
+      }}
+    >
+      <span className="font-display glow text-base text-cyan">{group.title}</span>
+      <span className="flex h-36 w-full items-center justify-center bg-tube">
+        <Sprite id={group.sprite} size={96} className="hop" />
+      </span>
+      <span>{n === 1 ? "1 game" : `${n} games`}</span>
+      <span className="font-display glow blink text-sm text-yellow">Go</span>
+    </button>
+  );
+}
+
+/**
+ * The arcade floor. With no group it is three doors: Math, Reading and the
+ * Prize Counter, and last a quiet way to suggest a game. With a group
+ * (`#/lobby/math`) it is that group's cabinets and a way back.
+ */
+export function Lobby({ group: groupId }: { group?: string }) {
   // A guest has no tickets to trade and no way behind the PIN.
   const guest = useGuest() !== null;
+  const group = groupById(groupId);
   return (
     <main className="screen">
       <Hud>{guest ? <LeaveGuest /> : <GrownupsButton />}</Hud>
-      <h1 className="font-display glow mt-10 mb-0 text-center text-cyan text-[clamp(1rem,3.4vw,1.75rem)]">Pick a game</h1>
+      <h1 className="font-display glow mt-10 mb-0 text-center text-cyan text-[clamp(1rem,3.4vw,1.75rem)]">{group ? group.title : "Pick a game"}</h1>
       {guest && <p className="mt-2 mb-0 text-center text-dim">Guest play: not saved</p>}
-      {GROUPS.map((group) => (
-        <section key={group.id} aria-labelledby={`floor-${group.id}`} className="mt-10">
-          <h2 id={`floor-${group.id}`} className="font-display glow m-0 text-center text-cyan text-[clamp(1.125rem,4vw,2rem)]">
-            {group.title}
-          </h2>
-          <div className="mt-6 flex flex-wrap justify-center gap-4">
+      {group ? (
+        <>
+          <div className="mt-8 flex flex-wrap justify-center gap-4">
             {gamesIn(group.id).map((g) => (
               <Cabinet key={g.id} game={g} />
             ))}
           </div>
-        </section>
-      ))}
-      {!guest && (
-        <section aria-labelledby="floor-prizes" className="mt-10">
-          <h2 id="floor-prizes" className="font-display glow m-0 text-center text-yellow text-[clamp(1.125rem,4vw,2rem)]">
-            Prizes
-          </h2>
-          <div className="mt-6 flex flex-wrap justify-center gap-4">
-            <CounterDoor />
+          <p className="mt-8 mb-0 text-center">
+            <button
+              type="button"
+              className="btn btn-quiet"
+              onClick={() => {
+                sfx.tap();
+                go("lobby");
+              }}
+            >
+              Back
+            </button>
+          </p>
+        </>
+      ) : (
+        <>
+          <div className="mt-8 flex flex-wrap justify-center gap-4">
+            {GROUPS.map((g) => (
+              <GroupDoor key={g.id} group={g} />
+            ))}
+            {!guest && <CounterDoor />}
           </div>
-        </section>
-      )}
-      {/* For a grown-up: quiet, last, and nothing like a cabinet. It opens the device's own mail app. */}
-      <p className="mt-12 mb-0 text-center text-dim">
-        Grown-ups: have an idea?{" "}
-        <a href={suggestHref()} className="inline-flex min-h-14 items-center text-dim underline">
-          Suggest a new game
-        </a>
-      </p>
-      {!guest && (
-        <p className="mt-2 mb-0 text-center">
-          <a href={href("grownups")} className="text-dim">
-            Grown-ups
-          </a>
-        </p>
+          {/* For a grown-up: quiet, last, and nothing like a cabinet. It opens the device's own mail app. */}
+          <p className="mt-12 mb-0 text-center text-dim">
+            Grown-ups: have an idea?{" "}
+            <a href={suggestHref()} className="inline-flex min-h-14 items-center text-dim underline">
+              Suggest a new game
+            </a>
+          </p>
+        </>
       )}
     </main>
   );

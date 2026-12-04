@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 // routing.
 //   #/              the title screen
 //   #/players       who is playing?
-//   #/lobby         the arcade floor: pick a cabinet
+//   #/lobby         the arcade floor: Math, Reading, the Prize Counter
+//   #/lobby/<group> one group's cabinets (ids in shared/games.ts GROUPS)
 //   #/play/<game>   a game (ids in shared/games.ts)
 //   #/prizes        the Prize Counter: tickets, the shelf, badges
 //   #/grownups      behind the PIN: prizes, tickets by hand, players

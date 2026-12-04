@@ -120,8 +120,13 @@ export function Lobby({ group: groupId }: { group?: string }) {
             {GROUPS.map((g) => (
               <GroupDoor key={g.id} group={g} />
             ))}
-            {!guest && <CounterDoor />}
           </div>
+          {/* The counter has a row of its own, under the games. */}
+          {!guest && (
+            <div className="mt-4 flex justify-center">
+              <CounterDoor />
+            </div>
+          )}
           {/* For a grown-up: quiet, last, and nothing like a cabinet. It opens the device's own mail app. */}
           <p className="mt-12 mb-0 text-center text-dim">
             Grown-ups: have an idea?{" "}

@@ -3,13 +3,17 @@
 <p align="center"><b>A retro coin-op arcade of small learning games.</b></p>
 <p align="center">Each cabinet drills one idea until recall is fast. Playing earns tickets and badges that a grown-up trades for real prizes.</p>
 
+<p align="center"><b><a href="https://schoolhouse-arcade.app">▶ Play it at schoolhouse-arcade.app</a></b></p>
+
 <p align="center">
   <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
   <img src="https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB" alt="React">
   <img src="https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite">
   <img src="https://img.shields.io/badge/Postgres-17-336791?style=flat-square&logo=postgresql&logoColor=white" alt="Postgres 17">
+  <img src="https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white" alt="Vercel">
+  <img src="https://img.shields.io/badge/Supabase-3FCF8E?style=flat-square&logo=supabase&logoColor=white" alt="Supabase">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square" alt="AGPL-3.0 license"></a>
-  <img src="https://img.shields.io/badge/status-early%20WIP-orange?style=flat-square" alt="Status: early WIP">
+  <a href="https://schoolhouse-arcade.app"><img src="https://img.shields.io/badge/live-schoolhouse--arcade.app-2ff3e0?style=flat-square" alt="Live at schoolhouse-arcade.app"></a>
 </p>
 
 <p align="center">
@@ -122,9 +126,14 @@ magenta and yellow. [`docs/PRD.md`](docs/PRD.md) has the whole design.
   </tr>
 </table>
 
-The grown-up PIN is chosen on the Mac: open `http://localhost:38900` there
-and go to *Grown-ups*. Forgotten it? `npm run pin:reset` at the Mac, then
-choose a new one the same way.
+**On the web** ([schoolhouse-arcade.app](https://schoolhouse-arcade.app)), a
+grown-up signs in once on a device (Google or an emailed code), makes the
+family's arcade and chooses its PIN; the children then pick their character
+and play. Other grown-ups join by an invite link from *Grown-ups → Family*.
+
+**On a Mac at home** (below), the PIN is chosen at the Mac: open
+`http://localhost:38900` there and go to *Grown-ups*. Forgotten it?
+`npm run pin:reset` at the Mac, then choose a new one the same way.
 
 ## Run it
 

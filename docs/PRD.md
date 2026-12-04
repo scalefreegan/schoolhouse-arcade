@@ -35,7 +35,7 @@ all answers below are final for v1):
 | Artwork | **Pixel sprites drawn in code** (`web/src/sprites/art.ts`): small character grids with palettes. Nothing downloaded, nothing to license. `docs/ART.md` says how to swap in made art later |
 | Look | **Neon CRT cabinet.** Early-80s coin-op: black glass, scanlines and glow, cyan / magenta / yellow, chunky pixel type, a title screen that says *press start* |
 | Stack | Match Lean Into It: React 19 + Vite 8 + TS strict, Vite middleware API behind `wrap()`, Tailwind 4, oxlint, `node --test`, beads (prefix `arc`); **port 38900** |
-| Repo | **Private** for now, `github.com/scalefreegan/schoolhouse-arcade`, **AGPL-3.0-only** |
+| Repo | **Public** (decided 2026-12-04), `github.com/scalefreegan/schoolhouse-arcade`, **AGPL-3.0-only**. Nothing about the family goes in the repo, its issues, PRs or CI logs: tests use made-up names; backups are encrypted |
 
 ## v2: the hosted arcade
 

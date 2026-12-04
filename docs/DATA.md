@@ -12,6 +12,7 @@ uses, which is why an id never changes once live. Mirrors Lean Into It's `docs/D
 | Sound Machine's spoken clips (one mp3 a sound, two a word: plain and slow) and their manifest | `web/public/speech/sound-machine/` | yes (generated: `npm run speech:build`) |
 | Players; every play and every answer in it; stars per level; tickets, badges, prizes and hand-overs; the grown-up PIN's hash | Postgres `schoolhouse_arcade` | no |
 | `DATABASE_URL`, local overrides | `.env.local` | no |
+| The grown-up's sign-in session (Supabase's tokens) and which of their arcades this device acts in | the browser's localStorage (`arcade.auth`, `arcade.arcade`); signing out in Grown-ups clears them and `arcade.player` | no |
 | Which player this device is, whether sound is off, the set-up each player used last | the browser's localStorage (`arcade.player`, `arcade.muted`, `arcade.comet.setup.<player>`, `arcade.sound-machine.setup.<player>`, `arcade.rhyme-time.setup.<player>`, `arcade.sight-word-sprint.setup.<player>`, `arcade.word-families.setup.<player>`) | no, and not in the database |
 | `npm run db:backup`'s dumps of the database, the newest 14, readable only by you | `backups/` (`SCHOOLHOUSE_ARCADE_BACKUPS_DIR` moves it) | no (`backups/` is ignored) |
 | The Mac app's server log, and the daily backup's | `~/Library/Logs/SchoolhouseArcade.log` (`.old`: the run before), `SchoolhouseArcadeBackup.log` | no |
@@ -20,7 +21,7 @@ uses, which is why an id never changes once live. Mirrors Lean Into It's `docs/D
 
 | Table | One row is | Written by |
 |---|---|---|
-| `arcades` | one account: a household or a classroom (`kind`), its `name`, and its grown-up PIN's hash (`pin_hash`, null until chosen) | `scripts/db/arcades.ts` |
+| `arcades` | one account: a family or a group, its `name`, its grown-up PIN's hash (`pin_hash`, null until chosen), and when its maker gave their consent (`consent_at`). `kind` is `household` for every arcade (Home and every new one) | `scripts/db/arcades.ts` |
 | `arcade_members` | a grown-up who may sign a device in to an arcade: Supabase Auth's user id for them, and `role` (`owner` or `grownup`) | `scripts/db/arcades.ts` |
 | `players` | someone on an arcade's "Who is playing?" screen: its `arcade_id`, a name, a character (`avatar`) and its `colour` (null: its own look) | `scripts/db/players.ts` |
 | `plays` | one finished round, scored by the server; `round_id` is the round's own id | `scripts/db/plays.ts` |
@@ -38,7 +39,7 @@ worked out from a player's latest `answers`.
 
 ### Arcades
 
-Many households and classrooms share one database and never see each other
+Many families and groups share one database and never see each other
 (`docs/PRD.md`, "v2: the hosted arcade"; the rest of it is being built,
 beads epic `arc-vhp`).
 
@@ -52,15 +53,21 @@ beads epic `arc-vhp`).
   (`grownup_pin`) onto Home. No other row was touched. Home has no members
   until the family moves to the hosted arcade.
 - A request acts in one arcade, decided in one place, `arcadeOf(req)`
-  (`web/server/arcade.ts`); for now that is Home, and grown-up sign-in will
-  make it the signed-in grown-up's. Every function in `scripts/db/` that
+  (`web/server/arcade.ts`). With sign-in off (the Mac at home) it is Home;
+  with it on, it is the signed-in grown-up's arcade: the one the `X-Arcade-Id`
+  header names, if they are a member of it, else their first (none: 409, and
+  the page asks them to make one). Hosted, sign-in must be on. Every function in `scripts/db/` that
   finds or lists players or prizes, or reads across players (high score
   tables, balances, the ledger, hand-overs), takes the arcade id; another
   arcade's player or prize is one that does not exist. A player's own rows
   (plays, tickets, badges, stars) are reached only through a player found
   in the arcade, so their functions take the player id alone.
-- A new arcade (`createArcade()`, `scripts/db/arcades.ts`) starts with the
-  three example prizes on its shelf.
+- A new arcade (`createArcade()`, `scripts/db/arcades.ts`, made by a
+  signed-in grown-up at `POST /api/me/arcades`, who becomes its owner)
+  starts with the three example prizes on its shelf. It is made only once
+  they tick "I'm an adult"; the time
+  is kept in `arcades.consent_at` (migration `0007_arcade_consent`; null for
+  Home). A grown-up owns at most five.
 - Sign-in lives in Supabase's own `auth` schema, never in our tables: our
   rows hold a grown-up's user id, never an email or a password. About a
   child we keep a first name or nickname, a character, and what they played
@@ -132,7 +139,8 @@ Migration `0002_prizes` also puts the three example prizes on the shelf.
 
 `npm run pin:reset` forgets Home's grown-up PIN (and nothing else);
 `npm run pin:reset -- <arcade id>` forgets another arcade's. The next one
-is chosen on the Mac, like the first.
+is chosen like the first: on the Mac with sign-in off, by the arcade's owner
+with it on.
 
 ## Speech clips
 

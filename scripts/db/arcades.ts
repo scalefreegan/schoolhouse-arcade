@@ -1,11 +1,12 @@
 // Arcades and their grown-ups: the only code that reads or writes the
-// arcades and arcade_members tables. An arcade is one account, a household
-// or a classroom; every player and prize belongs to one, and nothing is
-// shared or shown between them.
+// arcades and arcade_members tables. An arcade is one account, a family or
+// a group; every player and prize belongs to one, and nothing is shared or
+// shown between them. `kind` predates that: every arcade made is a
+// "household" (Home is one); the value stays, since rows are keyed on it.
 //
 // Erasable TypeScript only, like schema.ts: `node --test` imports it as is.
 
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "./players.ts";
 import { arcadeMembers, arcades, prizes } from "./schema.ts";
 
@@ -32,11 +33,16 @@ export const EXAMPLE_PRIZES: readonly { name: string; icon: string; cost: number
   { name: "A new video game", icon: "gamepad", cost: 2500, badge: "arcade-ace" },
 ];
 
-/** Make an arcade, with the example prizes on its shelf, and its owner when one is given. */
-export async function createArcade(db: Db, input: { kind: ArcadeKind; name: string; owner?: string }): Promise<ArcadeRow> {
+/** Make an arcade, with the example prizes on its shelf, and its owner when
+ *  one is given. `consent`: its maker ticked "I'm an adult." (only that,
+ *  and when, is kept). */
+export async function createArcade(db: Db, input: { kind: ArcadeKind; name: string; owner?: string; consent?: boolean }): Promise<ArcadeRow> {
   if (!ARCADE_KINDS.includes(input.kind)) throw new Error(`no such kind of arcade: ${input.kind}`);
   return db.transaction(async (tx) => {
-    const [row] = await tx.insert(arcades).values({ kind: input.kind, name: input.name }).returning(columns);
+    const [row] = await tx
+      .insert(arcades)
+      .values({ kind: input.kind, name: input.name, ...(input.consent ? { consentAt: new Date() } : {}) })
+      .returning(columns);
     await tx.insert(prizes).values(EXAMPLE_PRIZES.map((p) => ({ ...p, arcadeId: row.id })));
     if (input.owner) await tx.insert(arcadeMembers).values({ arcadeId: row.id, userId: input.owner, role: "owner" });
     return row as ArcadeRow;
@@ -59,15 +65,25 @@ export async function homeArcade(db: Db): Promise<string | null> {
   return row?.id ?? null;
 }
 
-/** The arcades a grown-up belongs to, oldest first, with their role in each. */
-export async function arcadesOf(db: Db, userId: string): Promise<(ArcadeRow & { role: MemberRole })[]> {
+/** The arcades a grown-up belongs to, oldest first, with their role in each
+ *  and whether its PIN has been chosen. */
+export async function arcadesOf(db: Db, userId: string): Promise<(ArcadeRow & { role: MemberRole; pinSet: boolean })[]> {
   const rows = await db
-    .select({ ...columns, role: arcadeMembers.role })
+    .select({ ...columns, role: arcadeMembers.role, pinSet: sql<boolean>`${arcades.pinHash} is not null` })
     .from(arcadeMembers)
     .innerJoin(arcades, eq(arcades.id, arcadeMembers.arcadeId))
     .where(eq(arcadeMembers.userId, userId))
     .orderBy(asc(arcades.createdAt), asc(arcades.id));
-  return rows as (ArcadeRow & { role: MemberRole })[];
+  return rows as (ArcadeRow & { role: MemberRole; pinSet: boolean })[];
+}
+
+/** A grown-up's role in one arcade, or null when they are not one of its grown-ups. */
+export async function roleIn(db: Db, arcadeId: string, userId: string): Promise<MemberRole | null> {
+  const [row] = await db
+    .select({ role: arcadeMembers.role })
+    .from(arcadeMembers)
+    .where(and(eq(arcadeMembers.arcadeId, arcadeId), eq(arcadeMembers.userId, userId)));
+  return (row?.role as MemberRole | undefined) ?? null;
 }
 
 /** Add a grown-up to an arcade. Adding one already there changes nothing. */

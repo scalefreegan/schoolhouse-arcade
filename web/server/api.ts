@@ -4,6 +4,7 @@ import type { ErrorReply } from "../shared/wire.ts";
 import { handleCounter } from "./counter.ts";
 import { checkDatabase, setDb, type Db } from "./db.ts";
 import { handleGrownup } from "./grownup.ts";
+import { handleMe } from "./me.ts";
 import { HttpError, INTERNAL_ERROR, sendJson } from "./http.ts";
 import { fromApp, homeHost, sameOrigin } from "./origin.ts";
 import { tailnetHosts } from "./tailnet.ts";
@@ -62,6 +63,7 @@ export const ROUTES: [string, Handler][] = [
   ["/api/plays", handlePlays],
   ["/api/counter", handleCounter],
   ["/api/grownup", handleGrownup],
+  ["/api/me", handleMe],
 ];
 
 /** Where the API is mounted: a path under it is the API's, anything else the SPA's. */

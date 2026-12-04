@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { AuthGate } from "./AuthGate.tsx";
 import { Attract } from "./arcade/Attract.tsx";
 import { Grownups } from "./arcade/Grownups.tsx";
 import { Lobby } from "./arcade/Lobby.tsx";
@@ -21,6 +22,8 @@ function Screens() {
 
   if (route.name === "home") return <Attract />;
   if (route.name === "players") return <Players />;
+  // Signed in already: the sign-in screen's address is the title's.
+  if (route.name === "signin") return <Redirect to="home" />;
   // Behind its own door (the PIN), with or without a player.
   if (route.name === "grownups") return <Grownups />;
   // Past here a screen needs a player. Until the list has loaded we cannot
@@ -42,10 +45,15 @@ function Screens() {
 
 export function App() {
   return (
-    <ArcadeProvider>
-      <div className="tube">
-        <Screens />
-      </div>
-    </ArcadeProvider>
+    <div className="tube">
+      {/* With sign-in on, a grown-up's arcade; each arcade its own players and tickets. */}
+      <AuthGate>
+        {(arcadeId) => (
+          <ArcadeProvider key={arcadeId ?? "home"}>
+            <Screens />
+          </ArcadeProvider>
+        )}
+      </AuthGate>
+    </div>
   );
 }

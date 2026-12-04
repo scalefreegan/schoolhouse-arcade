@@ -161,13 +161,48 @@ export type ErrorCode =
   /** The first PIN is chosen at the Mac, and this is another device. */
   | "pin_at_mac"
   /** A first PIN was sent, but one had just been chosen. It stays. */
-  | "pin_taken";
+  | "pin_taken"
+  /** A signed-in arcade's first PIN is chosen by its owner, and this grown-up is not. */
+  | "pin_owner"
+  /** Sign-in is on, and this request carries no grown-up's session (or an expired one). */
+  | "signed_out"
+  /** The grown-up signed in has no arcade yet: make one. */
+  | "no_arcade"
+  /** The request named an arcade this grown-up is not one of the grown-ups of. */
+  | "not_member";
 
 /** GET /api/grownup/pin */
 export interface PinState {
   set: boolean;
-  /** This device may choose the PIN: there is none yet, and it is the Mac itself. */
+  /** This device may choose the PIN: there is none yet, and it is the Mac
+   *  itself (no sign-in) or the arcade's owner is signed in. */
   mayChoose: boolean;
+}
+
+/** One arcade a signed-in grown-up belongs to. */
+export interface ArcadeSummary {
+  id: string;
+  kind: "household" | "classroom";
+  name: string;
+  role: "owner" | "grownup";
+  /** Its grown-up PIN has been chosen. */
+  pinSet: boolean;
+}
+
+/** GET /api/me: who is signed in on this device, and their arcades. */
+export interface MeReply {
+  /** Sign-in is on for this server. Off (the Mac at home): one arcade, no accounts, `user` null. */
+  auth: boolean;
+  /** The signed-in grown-up. The email is read from the session for display; it is never stored. */
+  user: { id: string; email: string | null } | null;
+  arcades: ArcadeSummary[];
+}
+
+/** POST /api/me/arcades: a new arcade, owned by the grown-up signed in. */
+export interface MakeArcadeRequest {
+  name: string;
+  /** Required: "I'm an adult." */
+  consent: true;
 }
 
 /** One level of one game, for one player, as a grown-up sees it. */

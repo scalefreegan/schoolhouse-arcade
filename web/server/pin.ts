@@ -58,13 +58,25 @@ export async function pinIsSet(db: Db, arcadeId: string): Promise<boolean> {
 
 const refuse = (status: number, message: string, code: ErrorCode) => new HttpError(status, message, code);
 
+/** Who may choose an arcade's first PIN, there being no old one to ask for. */
+export type FirstPinBy =
+  /** Sign-in off (the Mac at home): whoever is at the Mac itself (origin.ts atThisMac). */
+  | { signIn: false; atMac: boolean }
+  /** Sign-in on: the arcade's owner, signed in. */
+  | { signIn: true; owner: boolean };
+
+/** Whether this request may choose the first PIN. */
+export function mayChooseFirst(by: FirstPinBy): boolean {
+  return by.signIn ? by.owner : by.atMac;
+}
+
 /**
- * Choose the first PIN. There is no old one to ask for, so where the request
- * was made stands in for it: `atMac` is origin.ts atThisMac. A PIN that
- * appeared in the meantime stays; it is never replaced from here.
+ * Choose the first PIN. There is no old one to ask for, so who is asking
+ * stands in for it (FirstPinBy). A PIN that appeared in the meantime stays;
+ * it is never replaced from here.
  */
-export async function setFirstPin(db: Db, arcadeId: string, atMac: boolean, pin: unknown): Promise<void> {
-  if (!atMac) throw refuse(403, "A grown-up chooses the PIN on the Mac.", "pin_at_mac");
+export async function setFirstPin(db: Db, arcadeId: string, by: FirstPinBy, pin: unknown): Promise<void> {
+  if (!mayChooseFirst(by)) throw by.signIn ? refuse(403, "The arcade's owner chooses its first PIN.", "pin_owner") : refuse(403, "A grown-up chooses the PIN on the Mac.", "pin_at_mac");
   if (!(await addPinHash(db, arcadeId, hashPin(pin)))) throw refuse(409, "There is a PIN already.", "pin_taken");
   resetPinGuard(arcadeId);
 }

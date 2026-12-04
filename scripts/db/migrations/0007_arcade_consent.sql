@@ -1,0 +1,1 @@
+ALTER TABLE "arcades" ADD COLUMN "consent_at" timestamp with time zone;

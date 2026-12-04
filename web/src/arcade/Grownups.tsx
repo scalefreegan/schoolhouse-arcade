@@ -3,6 +3,7 @@ import { BADGES, badgeById } from "../../shared/badges.ts";
 import { ADJUST_MAX, NOTE_MAX, PRIZE_COST_MAX, PRIZE_ICONS, PRIZE_NAME_MAX, cleanPrize, type PrizeFields } from "../../shared/prizes.ts";
 import type { GrownupPlayer, GrownupReply, LedgerLine, PinState, Prize } from "../../shared/wire.ts";
 import { ApiError, addPrize, adjustTickets, changePrize, choosePin, getGrownup, getPinState, openLevelFor, removePrize, retirePlayer } from "../api/client.ts";
+import { authOn, signOut } from "../auth.ts";
 import { go } from "../router.ts";
 import { AvatarSprite, Picture, Sprite } from "../sprites/Sprite.tsx";
 import { useArcade } from "../state.tsx";
@@ -254,8 +255,14 @@ export function Grownups() {
       <main className="screen items-center justify-center text-center">
         <div className="panel panel-cyan max-w-xl">
           <h1 className="font-display glow m-0 text-sm text-cyan">No PIN yet</h1>
-          <p className="mt-4 mb-0">A grown-up chooses it on the Mac.</p>
-          <p className="mt-2 mb-0 break-all text-cyan">http://localhost:38900</p>
+          {authOn ? (
+            <p className="mt-4 mb-0">The grown-up who made this arcade chooses it, signed in on their own device.</p>
+          ) : (
+            <>
+              <p className="mt-4 mb-0">A grown-up chooses it on the Mac.</p>
+              <p className="mt-2 mb-0 break-all text-cyan">http://localhost:38900</p>
+            </>
+          )}
           <button type="button" className="btn btn-quiet mt-4" onClick={leave}>
             Back
           </button>
@@ -316,6 +323,12 @@ export function Grownups() {
           <button type="button" className="btn btn-quiet" onClick={() => setChanging(true)}>
             Change PIN
           </button>
+          {authOn && (
+            // Here, behind the PIN, so a child cannot sign the tablet out.
+            <button type="button" className="btn btn-quiet" onClick={() => void signOut().then(() => go("home"))}>
+              Sign out
+            </button>
+          )}
           <button type="button" className="btn" onClick={leave}>
             Done
           </button>

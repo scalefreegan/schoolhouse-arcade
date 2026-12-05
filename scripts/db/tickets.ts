@@ -3,7 +3,7 @@
 //
 // Erasable TypeScript only, like schema.ts: `node --test` imports it as is.
 
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import type { TicketLine, TicketReason } from "../../web/shared/tickets.ts";
 import type { Db } from "./players.ts";
 import { players, ticketEvents } from "./schema.ts";
@@ -41,6 +41,17 @@ export async function addTickets(db: Db, playerId: string, entries: TicketEntry[
 }
 
 /** What one of a player's plays paid, line by line, in the order it was paid. */
+/** Whether any of these plays of a player was paid for its round (a `play` row worth something). */
+export async function anyPaid(db: Db, playerId: string, playIds: number[]): Promise<boolean> {
+  if (!playIds.length) return false;
+  const [row] = await db
+    .select({ id: ticketEvents.id })
+    .from(ticketEvents)
+    .where(and(eq(ticketEvents.playerId, playerId), eq(ticketEvents.reason, "play"), inArray(ticketEvents.playId, playIds), gt(ticketEvents.delta, 0)))
+    .limit(1);
+  return !!row;
+}
+
 export async function linesOf(db: Db, playerId: string, playId: number): Promise<TicketLine[]> {
   const rows = await db
     .select({ reason: ticketEvents.reason, amount: ticketEvents.delta, note: ticketEvents.note })

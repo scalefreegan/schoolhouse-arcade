@@ -4,7 +4,7 @@
 //
 // Erasable TypeScript only, like schema.ts: `node --test` imports it as is.
 
-import { and, asc, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, isNull, lt, or, sql } from "drizzle-orm";
 import type { BadgeFacts } from "../../web/shared/badges.ts";
 import type { BoardKind, PlayConfig, Settled } from "../../web/shared/play.ts";
 import type { Db } from "./players.ts";
@@ -193,6 +193,15 @@ export async function recentAnswers(db: Db, playerId: string, gameId: string, li
     .limit(limit);
 }
 
+/** The ids of the rounds of one game and mode a player has finished since a time: for a pay that comes once a day. */
+export async function finishedSince(db: Db, playerId: string, gameId: string, mode: string, since: Date): Promise<number[]> {
+  const rows = await db
+    .select({ id: plays.id })
+    .from(plays)
+    .where(and(eq(plays.playerId, playerId), eq(plays.gameId, gameId), eq(plays.mode, mode), eq(plays.finished, true), gte(plays.createdAt, since)));
+  return rows.map((r) => r.id);
+}
+
 export interface LatestPlay {
   at: Date;
   answers: { fact: string; given: string | null; correct: boolean }[];
@@ -236,7 +245,8 @@ export async function openLevel(db: Db, playerId: string, gameId: string, level:
 export async function tallyOf(db: Db, playerId: string): Promise<BadgeFacts> {
   const [t] = await db
     .select({
-      plays: sql<number>`(count(*) filter (where ${plays.finished}))::int`,
+      // A round with nothing judged in it (Spelling Hive's Write it) is not one a badge counts.
+      plays: sql<number>`(count(*) filter (where ${plays.finished} and ${plays.rightCount} + ${plays.wrongCount} > 0))::int`,
       right: sql<number>`coalesce(sum(${plays.rightCount}), 0)::int`,
       bestCombo: sql<number>`coalesce(max(${plays.bestCombo}), 0)::int`,
       cleanSprints: sql<number>`(count(*) filter (where ${plays.finished} and ${plays.mode} = 'sprint' and ${plays.wrongCount} = 0))::int`,

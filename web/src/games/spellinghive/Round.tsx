@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useReducer, useRef, useState, type CSSProperties } from "react";
 import type { AnswerInput } from "../../../shared/play.ts";
-import { MADE_MAX, climb } from "../../../shared/spellinghive/rules.ts";
-import { PACE, SAY_DELAY_MS, advance, lettersOf, madeOf, revealDone, startSession } from "../../../shared/spellinghive/session.ts";
+import { MADE_MAX, climb, parseAnswer, sealedBy } from "../../../shared/spellinghive/rules.ts";
+import { PACE, SAY_DELAY_MS, advance, lettersOf, madeOf, revealDone, sealable, startSession } from "../../../shared/spellinghive/session.ts";
 import type { Player } from "../../../shared/wire.ts";
 import { sfx } from "../../sound.ts";
 import { hush, say } from "../../speech.ts";
@@ -11,10 +11,12 @@ import { useArcade } from "../../state.tsx";
 import { fmtScore } from "../format.ts";
 import { SoundOff } from "../NeedsSound.tsx";
 import { Cell } from "./Hive.tsx";
+import { Pad, type PadHandle } from "./Pad.tsx";
 import type { HiveWord } from "./words.ts";
 
 // One round: some of the list's words, each asked on the rung it stands on
-// (Practice), or every one of them heard and typed (the Test).
+// (Practice), or every one of them heard and typed (the Test), or some of
+// them written by hand (Write it).
 // What happens is decided by the session (shared/spellinghive/session.ts):
 // this file sends it events (a tile tapped, a key pressed, OK), says the
 // word, times what follows, and draws. It hands back the answers; the
@@ -25,6 +27,12 @@ import type { HiveWord } from "./words.ts";
 //   fill   some letters stand in their places; the missing ones are tiles
 //   fix    the word's own letters, mixed up, are tiles
 //   spell  nothing to see: the word is heard and typed
+//   write  the word is written above; a pad to write it on by hand
+//
+// The pad (Pad.tsx) is also there after a miss, under the word spelled
+// right, to write it once; and after a word is typed right from hearing in
+// Practice, where writing it seals its cell with wax. What is written is
+// never read: the child says whether it matches. Nothing drawn is sent.
 //
 // The comb along the top is the round's scene, and only something to see: a
 // cell for each word, as full as its rung, the player's character by the
@@ -49,6 +57,10 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
   /** A missed word has been up long enough, and said, to move on from. */
   const [goAt, setGoAt] = useState(-1);
   const mayGo = goAt === s.seq;
+  /** There is ink on the pad that is up now (a new one comes with each step). */
+  const [inkAt, setInkAt] = useState(-1);
+  const padInk = inkAt === s.seq;
+  const pad = useRef<PadHandle>(null);
 
   const next = () => send({ type: "next", now: performance.now(), seed: seed() });
   const clips = (word: string) => list.find((w) => w.word === word);
@@ -88,12 +100,14 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
       case "right":
       case "wrong": {
         const right = s.phase === "right";
-        if (right) sfx.right(Math.min(4, s.tally.streak - 1));
+        if (right) sfx.right(Math.max(0, Math.min(4, s.tally.streak - 1)));
         else sfx.wrong();
         // The word stands spelled right and is said. A right answer then
-        // moves on by itself; a wrong one lights the arrow. Neither waits
-        // past REVEAL_WAIT_MS for a clip that will not come, nor moves
-        // sooner than the session lets.
+        // moves on by itself, unless the word may be sealed (the pad is
+        // offered, and the player moves on); a wrong one lights the arrow.
+        // Neither waits past REVEAL_WAIT_MS for a clip that will not come,
+        // nor moves sooner than the session lets.
+        const offered = sealable(s);
         const seq = s.seq;
         const shownAt = s.shownAt;
         let said = !word;
@@ -107,7 +121,7 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
             timers.push(
               window.setInterval(() => {
                 if (!revealDone({ said, shownAt, now: performance.now() })) return;
-                if (right) next();
+                if (right && !offered) next();
                 else setGoAt(seq);
               }, 100),
             ),
@@ -144,6 +158,20 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
   const judged = s.phase === "right" || s.phase === "wrong";
   const made = madeOf(s);
   const typing = ask?.kind === "spell";
+  const writing = ask?.kind === "write";
+  /** The word just typed right may be written by hand too, to seal it. */
+  const offer = sealable(s);
+  /** Where the pad is up: to write the word (Write it), under a word missed, or to seal one. */
+  const padUp = (s.phase === "ask" && writing) || s.phase === "wrong" || offer;
+  const onInk = (inked: boolean) => {
+    const seq = s.seq;
+    setInkAt((at) => (inked ? seq : at === seq ? -1 : at));
+    if (writing) send({ type: "ink", inked });
+  };
+  const seal = () => {
+    send({ type: "seal" });
+    next();
+  };
   const tap = () => sfx.tap();
   const place = (tile: number) => {
     tap();
@@ -176,7 +204,7 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
     if (ev.key === "Enter" && byKeys.current && ev.target instanceof HTMLButtonElement && !ev.target.disabled) return;
     const letter = ev.key.length === 1 ? ev.key.toLowerCase() : "";
     if (ev.key === "Escape") send({ type: "toggle", now: performance.now() });
-    else if (ev.key === "Enter" && s.phase === "wrong" && mayGo && !s.wantPause) next();
+    else if (ev.key === "Enter" && (s.phase === "wrong" || offer) && mayGo && !s.wantPause) next();
     else if (ev.key === "Enter" && s.phase === "ask") go();
     else if (ev.key === "Backspace" && s.phase === "ask") send({ type: "back" });
     else if (s.phase === "ask" && ask && /^[a-z]$/.test(letter)) {
@@ -209,9 +237,11 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
 
   const state = s.phase === "right" ? "right" : s.phase === "wrong" ? "wrong" : "ask";
   const total = s.plan.length;
-  const rightAt = (i: number) => String(s.answers[i]?.given).split(":")[1] === s.plan[i].word;
+  const rightAt = (i: number) => parseAnswer(String(s.answers[i]?.given))?.made === s.plan[i].word;
   /** Where each of the round's words stands now: where it stood, or where its answer took it. */
   const rungAt = (i: number) => (i < s.answers.length ? climb(s.plan[i].rung, s.plan[i].kind, rightAt(i), mode) : s.plan[i].rung);
+  /** Whether a word of the round has its wax: it came with it, or this round's answer sealed it. */
+  const waxAt = (i: number) => s.plan[i].sealed || (i < s.answers.length && sealedBy({ [s.plan[i].word]: rungAt(i) }, [s.answers[i]]).length > 0);
   /** The cell the character stands by: the word being asked, or just answered. */
   const spot = Math.min(judged ? s.answers.length - 1 : s.answers.length, total - 1);
   const letters = lettersOf(s);
@@ -262,7 +292,7 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
               <ol className="sh-cells">
                 {s.plan.map((_, i) => (
                   <li key={i} data-new={judged && i === s.answers.length - 1 && rightAt(i)}>
-                    <Cell rung={rungAt(i)} size={36} />
+                    <Cell rung={rungAt(i)} sealed={waxAt(i)} size={36} />
                   </li>
                 ))}
               </ol>
@@ -279,33 +309,48 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
               <button type="button" className="btn btn-cyan sw-hear" data-lit={lit} aria-label="Hear the word" onClick={() => void sayWord(ask.word)}>
                 <Sprite id="speaker" palette="ink" size={48} />
               </button>
-              {/* Copy it: the word is there to look at. The game's own writing (cyan). */}
-              {ask.kind === "copy" && !judged && (
+              {/* Copy it, and Write it: the word is there to look at. The game's own writing (cyan). */}
+              {(ask.kind === "copy" || writing) && !judged && (
                 <p className="sh-model sm-letter m-0" aria-label={`The word is ${ask.word}`}>
                   {ask.word}
                 </p>
               )}
             </div>
 
-            <div className="sh-places" style={{ "--n": Math.max(places.length, 3) } as CSSProperties} role="group" aria-label={judged ? ask.word : "The word so far"}>
-              {places.map((p) =>
-                !judged && p.from === "made" && !typing ? (
-                  <button key={p.at} type="button" className="sh-box" data-state="made" aria-label={`Take ${p.letter} back`} onClick={() => send({ type: "take", place: p.at })}>
-                    {p.letter}
-                  </button>
-                ) : (
-                  <span key={p.at} className="sh-box" data-state={judged ? "right" : p.from}>
-                    {p.letter ?? ""}
-                  </span>
-                ),
-              )}
-            </div>
+            {(!writing || judged) && (
+              <div className="sh-places" style={{ "--n": Math.max(places.length, 3) } as CSSProperties} role="group" aria-label={judged ? ask.word : "The word so far"}>
+                {places.map((p) =>
+                  !judged && p.from === "made" && !typing ? (
+                    <button key={p.at} type="button" className="sh-box" data-state="made" aria-label={`Take ${p.letter} back`} onClick={() => send({ type: "take", place: p.at })}>
+                      {p.letter}
+                    </button>
+                  ) : (
+                    <span key={p.at} className="sh-box" data-state={judged ? "right" : p.from}>
+                      {p.letter ?? ""}
+                    </span>
+                  ),
+                )}
+              </div>
+            )}
             {/* After a miss: what was made, under the word spelled right. */}
-            <p className="sm-tried m-0 text-dim" aria-label={s.phase === "wrong" && s.last ? `You made ${s.last.made}` : undefined}>
-              {s.phase === "wrong" && s.last ? s.last.made : " "}
-            </p>
+            {!writing && (
+              <p className="sm-tried m-0 text-dim" aria-label={s.phase === "wrong" && s.last ? `You made ${s.last.made}` : undefined}>
+                {s.phase === "wrong" && s.last ? s.last.made : " "}
+              </p>
+            )}
+
+            {padUp && (
+              <div className="sh-write">
+                {/* A new pad for each step of the round (the key): what was written does not outlive its word. */}
+                <Pad key={s.seq} ref={pad} label={`Write ${writing ? ask.word : "the word"} here`} onInk={onInk} />
+                <button type="button" className="btn btn-quiet sh-wipe" disabled={!padInk} onClick={() => pad.current?.wipe()}>
+                  Wipe
+                </button>
+              </div>
+            )}
 
             {!judged &&
+              !writing &&
               (typing ? (
                 <div className="sh-keys" role="group" aria-label="Letters">
                   {KEYS.map((row) => (
@@ -336,13 +381,24 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
             <div className="sm-after">
               {s.phase === "ask" && (
                 <button type="button" className="btn btn-lg sm-go" disabled={made === null} onClick={go}>
-                  OK
+                  {writing ? "It matches" : "OK"}
                 </button>
               )}
-              {s.phase === "right" && s.last && (
+              {s.phase === "right" && s.last && s.last.gained > 0 && (
                 <p key={s.seq} className="font-display glow m-0 text-xl text-yellow">
                   +{s.last.gained}
                 </p>
+              )}
+              {/* Typed right from hearing: write it too, and its cell is sealed. Or go on. */}
+              {offer && (
+                <>
+                  <button type="button" className="btn btn-lg" disabled={!mayGo || !padInk} onClick={seal}>
+                    It matches
+                  </button>
+                  <button type="button" className="btn btn-quiet sm-next" disabled={!mayGo} aria-label="Next word" onClick={next}>
+                    <Sprite id="arrow" size={40} />
+                  </button>
+                </>
               )}
               {s.phase === "wrong" && (
                 <button type="button" className="btn btn-lg sm-next" disabled={!mayGo} aria-label="Next word" onClick={next} autoFocus>

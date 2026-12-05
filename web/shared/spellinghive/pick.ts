@@ -6,12 +6,12 @@
 // Pure given its random source, and run by Node as is.
 
 import { shuffled, type Rng } from "../deal.ts";
-import { TOP_RUNG, type Rung } from "./list.ts";
-import { ROUND_WORDS, kindAt } from "./rules.ts";
+import { TOP_RUNG } from "./list.ts";
+import { ROUND_WORDS, kindAt, type Kind } from "./rules.ts";
 
 export interface Planned {
   word: string;
-  kind: Rung;
+  kind: Kind;
 }
 
 /**
@@ -31,6 +31,18 @@ export function roundPlan(list: { word: string; rung: number }[], rng: Rng): Pla
 /** The Test: every word of the list, by chance, each heard and typed. */
 export function testPlan(list: { word: string }[], rng: Rng): Planned[] {
   return shuffled(list, rng).map((w) => ({ word: w.word, kind: "spell" }));
+}
+
+/**
+ * Write it: up to ROUND_WORDS of the list, to be written by hand. A word
+ * at the top that has no wax yet comes first (writing it seals it), then
+ * the others not sealed, then the rest.
+ */
+export function writePlan(list: { word: string; rung: number; sealed?: boolean }[], rng: Rng): Planned[] {
+  const mixed = shuffled(list, rng);
+  const place = (w: { rung: number; sealed?: boolean }) => (w.sealed ? 2 : w.rung >= TOP_RUNG ? 0 : 1);
+  const picked = [0, 1, 2].flatMap((n) => mixed.filter((w) => place(w) === n)).slice(0, ROUND_WORDS);
+  return shuffled(picked, rng).map((w) => ({ word: w.word, kind: "write" }));
 }
 
 const VOWELS = "aeiou";
@@ -62,11 +74,12 @@ export interface Asked {
  *   fill   some letters shown; the missing ones and two more, mixed
  *   fix    every place empty; the word's own letters, mixed (never already in order, when they can be mixed)
  *   spell  every place empty; no tiles
+ *   write  the same: the word is shown whole beside a pad to write it on
  */
-export function askFor(word: string, kind: Rung, rng: Rng): Asked {
+export function askFor(word: string, kind: Kind, rng: Rng): Asked {
   const letters = [...word];
   const empty = letters.map(() => null);
-  if (kind === "spell") return { fixed: empty, tray: [] };
+  if (kind === "spell" || kind === "write") return { fixed: empty, tray: [] };
   if (kind === "fix") {
     let tray = shuffled(letters, rng);
     // A few tries is enough for any word whose letters are not all one.

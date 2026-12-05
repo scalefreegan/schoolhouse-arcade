@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnswerInput, PlayConfig } from "../../../shared/play.ts";
-import { climbed, parseAnswer, spellingHiveRules } from "../../../shared/spellinghive/rules.ts";
+import { climbed, parseAnswer, sealedBy, spellingHiveRules } from "../../../shared/spellinghive/rules.ts";
 import { ApiError, getHive } from "../../api/client.ts";
-import { setGuestRungs, useGuest } from "../../guest.ts";
+import { setGuestHive, useGuest } from "../../guest.ts";
 import { preload, say } from "../../speech.ts";
 import { Sprite } from "../../sprites/Sprite.tsx";
 import { useArcade } from "../../state.tsx";
@@ -20,6 +20,7 @@ const GAME: CabinetGame = {
   first: { level: "list", mode: "practice", skill: "hive" },
   remember: "spelling-hive",
   streak: "Best run",
+  unjudged: (config) => (config.mode === "write" ? "Words written" : null),
 };
 
 const NO_LIST = "There are no words here yet. A grown-up adds them in Grown-ups, under Spelling.";
@@ -66,7 +67,7 @@ export function SpellingHive(props: GameProps) {
   const guest = visitor !== null;
   /** A player's hive, as last read. A guest's is this visit's (guest.ts), and is read from nowhere. */
   const [asRead, setHeld] = useState<Held>({ at: "loading" });
-  const held: Held = useMemo(() => (visitor ? { at: "ready", words: guestHive(visitor.rungs) } : asRead), [visitor, asRead]);
+  const held: Held = useMemo(() => (visitor ? { at: "ready", words: guestHive(visitor.rungs, visitor.sealed) } : asRead), [visitor, asRead]);
   /** The words the round being started is played on. */
   const playing = useRef<HiveWord[]>([]);
 
@@ -106,8 +107,9 @@ export function SpellingHive(props: GameProps) {
   const moved = useCallback(
     (answers: AnswerInput[], config: PlayConfig) => {
       const now = climbed(Object.fromEntries(playing.current.map((w) => [w.word, w.rung])), answers, config.mode);
-      if (guest) return setGuestRungs(now);
-      setHeld((h) => (h.at === "ready" && h.words ? { at: "ready", words: h.words.map((w) => ({ ...w, rung: now[w.word] ?? w.rung })) } : h));
+      const wax = sealedBy(now, answers);
+      if (guest) return setGuestHive(now, wax);
+      setHeld((h) => (h.at === "ready" && h.words ? { at: "ready", words: h.words.map((w) => ({ ...w, rung: now[w.word] ?? w.rung, sealed: w.sealed || wax.includes(w.word) })) } : h));
       load();
     },
     [guest, load],

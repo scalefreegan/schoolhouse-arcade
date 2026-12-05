@@ -17,7 +17,9 @@ import { ScoreTable } from "./Scores.tsx";
  * and badges it paid, and where it landed on the table. `children` is the
  * game's own word on what was missed.
  */
-export function Results({ game, config, reply, onAgain, onSetup, onExit, children }: { game: CabinetGame; config: PlayConfig; reply: PlayReply; onAgain: () => void; onSetup: () => void; onExit: () => void; children?: ReactNode }) {
+export function Results({ game, config, reply, answered = 0, onAgain, onSetup, onExit, children }: { game: CabinetGame; config: PlayConfig; reply: PlayReply; /** How many answers the round had. */ answered?: number; onAgain: () => void; onSetup: () => void; onExit: () => void; children?: ReactNode }) {
+  /** A round in which nothing was judged has one number: how much was done. */
+  const unjudged = game.unjudged?.(config) ?? null;
   const mode = game.rules.modes.find((m) => m.id === config.mode)!;
   const level = game.rules.levels.find((l) => l.id === config.level)!;
   const newStar = reply.starsAfter > reply.starsBefore;
@@ -49,7 +51,14 @@ export function Results({ game, config, reply, onAgain, onSetup, onExit, childre
           <p className="font-display m-0 text-xs text-dim">
             {level.title}, {mode.title}
           </p>
-          {mode.board === "time" && reply.finished ? (
+          {unjudged ? (
+            <p className="readout mt-3 mb-0">
+              {unjudged}
+              <b className="glow text-magenta" style={{ fontSize: "clamp(1.75rem, 6vw, 3rem)" }}>
+                {answered}
+              </b>
+            </p>
+          ) : mode.board === "time" && reply.finished ? (
             <p className="readout mt-3 mb-0">
               Time
               <b className="glow text-magenta" style={{ fontSize: "clamp(1.75rem, 6vw, 3rem)" }}>
@@ -65,20 +74,22 @@ export function Results({ game, config, reply, onAgain, onSetup, onExit, childre
             </p>
           )}
 
-          <div className="mt-4 flex justify-center gap-8">
-            <p className="readout m-0">
-              Right
-              <b className="text-good">{reply.right}</b>
-            </p>
-            <p className="readout m-0">
-              Missed
-              <b className="text-fg">{reply.wrong}</b>
-            </p>
-            <p className="readout m-0">
-              {game.streak ?? "Best combo"}
-              <b className="text-yellow">{reply.bestCombo}</b>
-            </p>
-          </div>
+          {!unjudged && (
+            <div className="mt-4 flex justify-center gap-8">
+              <p className="readout m-0">
+                Right
+                <b className="text-good">{reply.right}</b>
+              </p>
+              <p className="readout m-0">
+                Missed
+                <b className="text-fg">{reply.wrong}</b>
+              </p>
+              <p className="readout m-0">
+                {game.streak ?? "Best combo"}
+                <b className="text-yellow">{reply.bestCombo}</b>
+              </p>
+            </div>
+          )}
 
           <div className="mt-5 flex flex-col items-center gap-2">
             {/* A mode that keeps no table earns no stars: showing three empty ones would read as a failure. */}

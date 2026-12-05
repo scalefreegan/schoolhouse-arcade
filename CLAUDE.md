@@ -51,9 +51,9 @@ web/shared/wordfamilies/rules.ts  its one game (build), an answer as text, fault
 web/shared/wordfamilies/pick.ts   a round's two families and eight words, and each word's tray
 web/shared/wordfamilies/session.ts a round as events: next, pick, pause (the screen's reducer); PACE, REVEAL_WAIT_MS
 web/shared/spellinghive/list.ts  Spelling Hive: what a spelling list may be (cleanList(), wordsFrom()), what is said for a word, the ladder's rungs
-web/shared/spellinghive/rules.ts  its two games (practice, test), an answer as text (the rung and the letters made), climb() (the ladder), the sample list, and settle(): a play judged against a list handed in
-web/shared/spellinghive/pick.ts   a round's words (Practice: up to eight, those still climbing first; the Test: all) and what each rung shows (askFor(): letters shown, tiles)
-web/shared/spellinghive/session.ts a round as events: next, place, take, key, back, go, pause (the screen's reducer); PACE, REVEAL_WAIT_MS
+web/shared/spellinghive/rules.ts  its three games (practice, test, write), an answer as text (the rung and the letters made), climb() (the ladder), the sample list, and settle(): a play judged against a list handed in
+web/shared/spellinghive/pick.ts   a round's words (Practice: up to eight, those still climbing first; the Test: all; Write it: up to eight, full cells without wax first) and what each rung shows (askFor(): letters shown, tiles)
+web/shared/spellinghive/session.ts a round as events: next, place, take, key, back, ink, seal, go, pause (the screen's reducer); PACE, REVEAL_WAIT_MS
 web/server/api.ts        wrap(), the route table (ROUTES) and apiDispatch(): all of /api as one handler (dev and hosted)
 web/server/vercel.ts     the hosted API: the Vercel function's entry (docs/HOSTING.md)
 scripts/vercel-build.mjs npm run vercel:build: the app and the bundled function as Vercel's Build Output API
@@ -71,7 +71,7 @@ web/server/plays.ts      /api/plays: start a round, post a round, a high score t
 web/server/counter.ts    /api/counter: the Prize Counter as a player sees it (read-only)
 web/server/grownup.ts    /api/grownup: everything behind the PIN
 web/server/spelling.ts   /api/spelling?player=: a player's list and each word's rung; /api/spelling/clip/<key>: an arcade's spoken clip; for /api/grownup/spelling, each player's list and saving one (its new words said first); spellingPlay: what a play of Spelling Hive is judged against and moves
-web/server/playextra.ts  PlayExtra: what a game adds to a play (what it is judged against, what it moves in the play's transaction)
+web/server/playextra.ts  PlayExtra: what a game adds to a play (what it is judged against, a pay that needs the player's other plays, what it moves in the play's transaction)
 web/server/speech.ts     the arcade's voice at run time: makeClips() (Azure Speech; the key in the environment), setSpeech() for tests
 web/server/pin.ts        the PIN: its hash, the check, the lock after wrong tries
 web/server/clock.ts      a round's clock: the signed start the server checks a play against
@@ -94,7 +94,7 @@ web/src/games/soundmachine/  Sound Machine: SoundMachine (what it hands Cabinet)
 web/src/games/rhymetime/     Rhyme Time: RhymeTime (what it hands Cabinet), Round (the stage, the pictures, and Written: a word with its ending lit)
 web/src/games/sightwords/    Sight Word Sprint: SightWordSprint (what it hands Cabinet), Round (the words and the trail)
 web/src/games/wordfamilies/  Word Families: WordFamilies (what it hands Cabinet), Round (the house, the word and the tray)
-web/src/games/spellinghive/ Spelling Hive: SpellingHive (what it hands Cabinet, and the player's list), Round (the places, the tiles, the keyboard, the comb), Hive (a cell, the comb), words (the list as the screens hold it)
+web/src/games/spellinghive/ Spelling Hive: SpellingHive (what it hands Cabinet, and the player's list), Round (the places, the tiles, the keyboard, the comb), Pad (a word written by hand: never read, sent or kept), Hive (a cell, the comb), words (the list as the screens hold it)
 web/src/games/NeedsSound.tsx the notice and the in-round box for a game that will not play with the sound off
 web/src/sprites/art.ts   every drawing, as rows of characters and palettes
 web/src/sprites/Sprite.tsx  <Sprite> and <AvatarSprite>
@@ -356,8 +356,16 @@ other rule here holds in both.
   one it stands on is refused (it decides the pay and the climb). A
   step down for a miss is the ladder's rule, and the only thing here a miss
   costs. The Test (`test`) is every word typed: right is the top from any
-  rung, a miss moves nothing, and an answer not typed is refused. It will
-  not start with the sound off, nor without a list.
+  rung, a miss moves nothing, and an answer not typed is refused.
+  **Handwriting is never read, judged, sent or kept** (`Pad.tsx`): the
+  child says whether it matches. Write it (`write`) pays a flat `WRITE_PAY`
+  for a finished round, once a day (`spellingPlay.pay()`, not again within
+  `WRITE_REST_MS`), moves no rung, and is nobody's right answer: it is
+  stored with no score and no right count, so no badge counts it. Wax (`sealed`) is a word written by
+  hand while at the top (`sealedBy()`), in Write it or after typing it right
+  in Practice (`s:their+`); it is only something to see, and no ticket, star
+  or badge may rest on it. It will not start with the sound off, nor
+  without a list.
 - **A cabinet's scene is only something to see** (Sight Word Sprint's
   runner, Word Families' house, Spelling Hive's comb, Rhyme Time's stage, Sound Machine's line,
   Comet Cards' sky): the player's own character, drawn from the

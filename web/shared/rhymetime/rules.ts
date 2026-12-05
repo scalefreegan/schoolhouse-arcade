@@ -224,7 +224,6 @@ export function settle(config: PlayConfig, inputs: AnswerInput[]): Settled {
   };
 }
 
-/** Tickets for a right answer, by skill. */
 /**
  * What the player's character dances on the stage as a rhyme is found, from
  * the run of right answers it makes: a sway for the first, a bop, a twirl, a
@@ -240,6 +239,7 @@ export function danceOf(streak: number): Dance | null {
   return n <= DANCES.length ? DANCES[n - 1] : DANCES[2 + ((n - DANCES.length - 1) % 3)];
 }
 
+/** Tickets for a right answer, by skill. */
 export const TICKETS_EASY = 1;
 export const TICKETS_ARCADE = 2;
 

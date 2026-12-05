@@ -366,8 +366,10 @@ then a bop, a twirl, a spin, a star jump, and twirl, spin and star again as
 the run goes on (`danceOf()`). A miss has no dance and puts no light out.
 It is only something to see: nothing is scored, paid or stored from it, it
 adds no wait (a dance is shorter than the time a right answer is shown),
-and it is still when the device asks for reduced motion. A short phone has
-no room for it over Find it's word and pictures, and leaves it out there.
+and it is still when the device asks for reduced motion. On a small or
+short screen the stage is lower, and on a phone the word's picture in Find
+it is a little smaller to make room. A short phone has no room for the
+stage over Find it's word and pictures, and leaves it out there.
 
 ### Words and rhymes
 

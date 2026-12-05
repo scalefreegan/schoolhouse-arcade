@@ -1132,7 +1132,9 @@ select.field {
 .rt-notes > svg:nth-child(2) { left: calc(100% + var(--px) * 6); animation-delay: 0.2s; }
 .rt-notes > svg:nth-child(3) { left: calc(100% + var(--px) * 2); animation-delay: 0.4s; }
 @keyframes rt-note {
-  0% { transform: translate(0, calc(var(--px) * 4)); opacity: 1; }
+  /* Nothing until its turn: the second and third wait out of sight. */
+  0% { transform: translate(0, calc(var(--px) * 4)); opacity: 0; }
+  4% { transform: translate(0, calc(var(--px) * 4)); opacity: 1; }
   25% { transform: translate(calc(var(--px) * 2), calc(var(--px) * 1)); opacity: 1; }
   50% { transform: translate(0, calc(var(--px) * -2)); opacity: 1; }
   75% { transform: translate(calc(var(--px) * 2), calc(var(--px) * -5)); opacity: 0.6; }
@@ -1183,9 +1185,9 @@ select.field {
 @keyframes rt-star {
   0%, 100% { transform: translateY(0) rotate(0deg) scaleX(1); }
   10% { transform: translateY(calc(var(--px) * -3)) rotate(0deg) scaleX(1); }
-  20% { transform: translateY(calc(var(--px) * -5)) rotate(90deg) scaleX(1); }
-  30% { transform: translateY(calc(var(--px) * -5)) rotate(180deg) scaleX(1); }
-  40% { transform: translateY(calc(var(--px) * -5)) rotate(270deg) scaleX(1); }
+  20% { transform: translateY(calc(var(--px) * -4)) rotate(90deg) scaleX(1); }
+  30% { transform: translateY(calc(var(--px) * -4)) rotate(180deg) scaleX(1); }
+  40% { transform: translateY(calc(var(--px) * -4)) rotate(270deg) scaleX(1); }
   50% { transform: translateY(calc(var(--px) * -3)) rotate(360deg) scaleX(1); }
   60% { transform: translateY(0) rotate(360deg) scaleX(-1); }
   70% { transform: translateY(calc(var(--px) * -3)) rotate(360deg) scaleX(-1); }
@@ -1347,7 +1349,7 @@ select.field {
 }
 /* A small screen, or a short one: a lower stage and smaller players on it. */
 @media (max-width: 40rem), (max-height: 44.9375rem) {
-  .rt-stage { height: 4.5rem; }
+  .rt-stage { height: 5rem; }
   .rt-box > svg,
   .rt-dancer > svg { width: 3rem; height: 3rem; }
   .rt-juke { left: 6%; }

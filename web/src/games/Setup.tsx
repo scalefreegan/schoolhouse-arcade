@@ -23,6 +23,8 @@ export interface SetupExtras {
   notice?: ReactNode;
   /** A row with one choice is left out (Spelling Hive has one level, one game and one skill). */
   hideSingles?: boolean;
+  /** Games not offered now (Spelling Hive's Review, with nothing to review): their buttons are left out. */
+  hideModes?: string[];
   /** What stands beside the choices in place of the high scores (Spelling Hive: the hive), for a guest too. */
   aside?: { title: string; body: ReactNode };
 }
@@ -32,10 +34,11 @@ export interface SetupExtras {
  * locked level is shown dark with what opens it. The table for the chosen
  * set-up sits beside the choices, so there is always a score to beat.
  */
-export function Setup({ game, progress, config, onChange, onStart, onExit, levelFace, unranked, notice, aside, hideSingles }: { game: CabinetGame; progress: ProgressReply; config: PlayConfig; onChange: (c: PlayConfig) => void; onStart: () => void; onExit: () => void } & SetupExtras) {
+export function Setup({ game, progress, config, onChange, onStart, onExit, levelFace, unranked, notice, aside, hideSingles, hideModes }: { game: CabinetGame; progress: ProgressReply; config: PlayConfig; onChange: (c: PlayConfig) => void; onStart: () => void; onExit: () => void } & SetupExtras) {
   const [board, setBoard] = useState<BoardReply | null>(null);
-  const { levels, modes, skills } = game.rules;
-  const mode = modes.find((m) => m.id === config.mode)!;
+  const { levels, skills } = game.rules;
+  const mode = game.rules.modes.find((m) => m.id === config.mode)!;
+  const modes = game.rules.modes.filter((m) => !hideModes?.includes(m.id));
   const best = progress.bests.find((b) => b.level === config.level && b.mode === config.mode && b.skill === config.skill);
   // A guest has no high scores: nothing of theirs is kept, and nothing is asked.
   const guest = useGuest() !== null;
@@ -104,7 +107,8 @@ export function Setup({ game, progress, config, onChange, onStart, onExit, level
       <div className="mt-4 grid gap-x-6 gap-y-4 lg:grid-cols-[3fr_2fr]">
         <div>
           {show(modes) && <h2 className="font-display m-0 text-xs text-dim">Game</h2>}
-          <div hidden={!show(modes)} className={`mt-1 grid grid-cols-2 gap-3 ${COLUMNS[modes.length] ?? ""}`} role="group" aria-label="Game">
+          {/* Beside an aside the column is narrow: four games sit two by two there, so their blurbs are not a word a line. */}
+          <div hidden={!show(modes)} className={`mt-1 grid grid-cols-2 gap-3 ${aside && modes.length === 4 ? "" : (COLUMNS[modes.length] ?? "")}`} role="group" aria-label="Game">
             {modes.map((m) => (
               <button key={m.id} type="button" className="panel pick flex flex-col items-center gap-1" aria-pressed={config.mode === m.id} onClick={() => pick({ mode: m.id })}>
                 <span className="font-display text-xs text-cyan">{m.title}</span>

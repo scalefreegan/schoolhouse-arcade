@@ -27,7 +27,7 @@ web/shared/guest.ts      guest play: the wall (refuseIfGuest(), before every req
 web/shared/within.ts     within(): a limit on a wait (getting a round ready, starting it, saving it)
 web/shared/rules.ts      each live game's rules, by game id (the server scores with these)
 web/shared/legal.ts      the privacy page and the terms, as data; /privacy and /terms as plain addresses
-web/shared/tickets.ts    what a play pays: the arcade's bonuses, the reasons on a ledger row
+web/shared/tickets.ts    what a play pays: the arcade's bonuses, a line of the game's own (a spelling list filled), the reasons on a ledger row
 web/shared/badges.ts     every badge and the pure test for whether it is earned
 web/shared/prizes.ts     what a prize may be (pictures, limits), what a PIN is
 web/shared/comet/facts.ts    Comet Cards: a fact ("7+5"), the five levels and what each holds
@@ -51,8 +51,8 @@ web/shared/wordfamilies/rules.ts  its one game (build), an answer as text, fault
 web/shared/wordfamilies/pick.ts   a round's two families and eight words, and each word's tray
 web/shared/wordfamilies/session.ts a round as events: next, pick, pause (the screen's reducer); PACE, REVEAL_WAIT_MS
 web/shared/spellinghive/list.ts  Spelling Hive: what a spelling list may be (cleanList(), wordsFrom()), what is said for a word, the ladder's rungs
-web/shared/spellinghive/rules.ts  its three games (practice, test, write), an answer as text (the rung and the letters made), climb() (the ladder), the sample list, and settle(): a play judged against a list handed in
-web/shared/spellinghive/pick.ts   a round's words (Practice: up to eight, those still climbing first; the Test: all; Write it: up to eight, full cells without wax first) and what each rung shows (askFor(): letters shown, tiles)
+web/shared/spellinghive/rules.ts  its four games (practice, test, write, review), an answer as text (the rung and the letters made), climb() (the ladder), the sample list, and settle(): a play judged against a list handed in
+web/shared/spellinghive/pick.ts   a round's words (Practice: up to eight, those still climbing first; the Test: all; Write it: up to eight, full cells without wax first; Review: as Practice, of the words from before) and what each rung shows (askFor(): letters shown, tiles)
 web/shared/spellinghive/session.ts a round as events: next, place, take, key, back, ink, seal, go, pause (the screen's reducer); PACE, REVEAL_WAIT_MS
 web/server/api.ts        wrap(), the route table (ROUTES) and apiDispatch(): all of /api as one handler (dev and hosted)
 web/server/vercel.ts     the hosted API: the Vercel function's entry (docs/HOSTING.md)
@@ -71,7 +71,7 @@ web/server/plays.ts      /api/plays: start a round, post a round, a high score t
 web/server/counter.ts    /api/counter: the Prize Counter as a player sees it (read-only)
 web/server/grownup.ts    /api/grownup: everything behind the PIN
 web/server/spelling.ts   /api/spelling?player=: a player's list and each word's rung; /api/spelling/clip/<key>: an arcade's spoken clip; for /api/grownup/spelling, each player's list and saving one (its new words said first); spellingPlay: what a play of Spelling Hive is judged against and moves
-web/server/playextra.ts  PlayExtra: what a game adds to a play (what it is judged against, a pay that needs the player's other plays, what it moves in the play's transaction)
+web/server/playextra.ts  PlayExtra: what a game adds to a play (what it is judged against, a pay that needs the player's other plays, what it moves in the play's transaction, and what that adds: a fact for the badges, a ticket line)
 web/server/speech.ts     the arcade's voice at run time: makeClips() (Azure Speech; the key in the environment), setSpeech() for tests
 web/server/pin.ts        the PIN: its hash, the check, the lock after wrong tries
 web/server/clock.ts      a round's clock: the signed start the server checks a play against
@@ -250,7 +250,9 @@ other rule here holds in both.
   signed out, by a guest, and at `/privacy` and `/terms`.
 - **A play is settled all or nothing** (`settlePlay()` in
   `web/server/plays.ts`): the play, its stars, its badges and its tickets.
-  A game supplies only `pay()`; bonuses and badges are the arcade's. And
+  A game supplies only `pay()`; bonuses and badges are the arcade's (the
+  one line a game adds is Spelling Hive's for a list filled, through
+  `PlayExtra.after()`, inside the same transaction). And
   once: a game makes one round id per round and sends it on every retry; a
   round id the player has already sent gets the stored play back and writes
   nothing. `recordPlay()` comes after `playOfRound()`, under the lock. A stored
@@ -364,7 +366,14 @@ other rule here holds in both.
   stored with no score and no right count, so no badge counts it. Wax (`sealed`) is a word written by
   hand while at the top (`sealedBy()`), in Write it or after typing it right
   in Practice (`s:their+`); it is only something to see, and no ticket, star
-  or badge may rest on it. It will not start with the sound off, nor
+  or badge may rest on it. Review (`review`) is Practice on the words of
+  earlier lists that are below the top and not on the list in use
+  (`oldWordsOf()`, the newest `REVIEW_POOL`): the server reads them for the
+  player, and a guest has none. **A list filled is paid once**
+  (`fillLists()`, `spelling_lists.full_at`, never unset): the play that
+  takes its last word to the top adds `FULL_HIVE_BONUS` as a `hive` row,
+  and the first wins the Full Hive badge; honey only (a word at the top was
+  typed right from hearing). It will not start with the sound off, nor
   without a list.
 - **A cabinet's scene is only something to see** (Sight Word Sprint's
   runner, Word Families' house, Spelling Hive's comb, Rhyme Time's stage, Sound Machine's line,

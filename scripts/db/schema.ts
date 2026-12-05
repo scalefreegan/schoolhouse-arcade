@@ -332,6 +332,8 @@ export const spellingLists = pgTable(
       .references(() => players.id, { onDelete: "cascade" }),
     createdAt: tz("created_at").notNull().defaultNow(),
     retiredAt: tz("retired_at"),
+    /** When a play first took its last word to the top of its ladder: the list's one bonus was paid then (web/server/spelling.ts). */
+    fullAt: tz("full_at"),
   },
   (t) => [index("spelling_lists_player").on(t.playerId, t.createdAt), uniqueIndex("spelling_lists_one_in_use").on(t.playerId).where(sql`${t.retiredAt} is null`)],
 ).enableRLS();

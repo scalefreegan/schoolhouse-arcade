@@ -378,7 +378,7 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
                 </div>
               ))}
 
-            <div className="sm-after">
+            <div className={`sm-after${offer ? " sh-offer" : ""}`}>
               {s.phase === "ask" && (
                 <button type="button" className="btn btn-lg sm-go" disabled={made === null} onClick={go}>
                   {writing ? "It matches" : "OK"}

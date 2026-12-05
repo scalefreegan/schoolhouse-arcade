@@ -30,6 +30,7 @@ function why(l: LedgerLine): string {
   if (l.reason === "play") return "Played a round";
   if (l.reason === "best") return "Beat their best";
   if (l.reason === "star") return "Won a star";
+  if (l.reason === "hive") return "Filled a spelling list";
   if (l.reason === "badge") return `Badge: ${badgeById(l.note ?? "")?.title ?? l.note}`;
   if (l.reason === "prize") return `Prize: ${l.note}`;
   return l.note ? `By hand: ${l.note}` : "By hand";

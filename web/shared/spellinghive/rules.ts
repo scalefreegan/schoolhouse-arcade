@@ -36,6 +36,7 @@ export const MODES: GameRules["modes"] = [
   { id: "practice", title: "Practice", blurb: "Each word, a step at a time", board: null },
   { id: "test", title: "Test", blurb: "Every word, typed", board: null },
   { id: "write", title: "Write it", blurb: "By hand, with a finger", board: null },
+  { id: "review", title: "Review", blurb: "Words from before", board: null },
 ];
 export const SKILLS: GameRules["skills"] = [{ id: "hive", title: "Hive", blurb: "" }];
 
@@ -153,7 +154,18 @@ export function sealedBy(rungs: Record<string, number>, answers: Answered[]): st
 /** What settle() is handed: the words of the list the play is judged against. */
 export interface HiveGiven {
   words: { word: string; rung: number }[];
+  /** For Review: the words of the player's earlier lists that are not at the top (and not on the list in use), newest list first, up to REVIEW_POOL. */
+  old?: { word: string; rung: number }[];
 }
+
+/** How many words from before Review draws its round from: the newest of them. */
+export const REVIEW_POOL = 24;
+/**
+ * What filling a list pays, once for each list: paid by the play that takes
+ * its last word to the top of its ladder (typed right from hearing, judged
+ * by the server; never wax). web/server/spelling.ts.
+ */
+export const FULL_HIVE_BONUS = 25;
 
 /**
  * A guest's list: words the arcade already says (Sight Word Sprint's clips),
@@ -168,7 +180,13 @@ function configOf(config: PlayConfig): void {
 }
 
 /** The list a play is judged against: each word and where it stands, or null where that is not known (a guest's). */
-function givenOf(given: unknown): Map<string, number | null> {
+function givenOf(given: unknown, mode: string): Map<string, number | null> {
+  if (mode === "review") {
+    // Review is of a player's own earlier lists: a guest has none.
+    const old = (given as HiveGiven | null | undefined)?.old;
+    if (!Array.isArray(old) || !old.length) throw new RuleError("There is nothing to review. If the list was changed, start a new round.");
+    return new Map(old.map((w) => [w.word, w.rung]));
+  }
   if (given === undefined) return new Map(SAMPLE_WORDS.map((w) => [w, null]));
   const words = (given as HiveGiven | null)?.words;
   if (!Array.isArray(words) || !words.length) throw new RuleError("There is no spelling list to play. A grown-up adds one.");
@@ -202,7 +220,7 @@ export function starsFor(right: number, asked: number): number {
  */
 export function settle(config: PlayConfig, inputs: AnswerInput[], given?: unknown): Settled {
   configOf(config);
-  const listed = givenOf(given);
+  const listed = givenOf(given, config.mode);
   const asks = roundLength(listed.size, config.mode);
   if (!Array.isArray(inputs) || inputs.length > asks) throw new RuleError("That is not a round of Spelling Hive.");
   const asked = new Set<string>();

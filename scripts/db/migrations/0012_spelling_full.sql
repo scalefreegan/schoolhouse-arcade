@@ -1,0 +1,1 @@
+ALTER TABLE "spelling_lists" ADD COLUMN "full_at" timestamp with time zone;

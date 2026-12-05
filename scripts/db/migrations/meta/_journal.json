@@ -85,6 +85,13 @@
       "when": 1796494552149,
       "tag": "0011_spelling_lists",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796499032505,
+      "tag": "0012_spelling_full",
+      "breakpoints": true
     }
   ]
 }

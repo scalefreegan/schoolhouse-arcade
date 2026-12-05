@@ -146,7 +146,7 @@ export function lettersOf(s: Session): (string | null)[] {
  * offers the pad, and waits for the player instead of moving on.
  */
 export function sealable(s: Session): boolean {
-  return s.phase === "right" && s.mode === "practice" && s.ask?.kind === "spell" && !s.ask.sealed && !s.sealedNow;
+  return s.phase === "right" && (s.mode === "practice" || s.mode === "review") && s.ask?.kind === "spell" && !s.ask.sealed && !s.sealedNow;
 }
 
 /** What has been made, once it can be given as the answer; else null. Written by hand, that is the word itself, once there is ink. */

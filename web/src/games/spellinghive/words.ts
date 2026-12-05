@@ -17,8 +17,8 @@ export interface HiveWord {
 }
 
 /** A player's list, as the server sent it. */
-export function hiveOf(list: SpellingList): HiveWord[] {
-  return list.words.map((w) => {
+export function hiveOf(words: SpellingList["words"]): HiveWord[] {
+  return words.map((w) => {
     const clip = clipUrl(w.clip);
     return { word: w.word, rung: w.rung, sealed: w.sealed, clip, say: w.sentenceClip ? [clip, clipUrl(w.sentenceClip), clip] : [clip] };
   });

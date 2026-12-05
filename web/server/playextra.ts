@@ -1,4 +1,6 @@
+import type { BadgeFacts } from "../shared/badges.ts";
 import type { PlayConfig, Settled } from "../shared/play.ts";
+import type { TicketLine } from "../shared/tickets.ts";
 import type { Db } from "./db.ts";
 
 /**
@@ -16,6 +18,18 @@ export interface PlayExtra {
    * before the play is stored: it sees the plays before this one.
    */
   pay?(tx: Db, playerId: string, settled: Settled, config: PlayConfig): Promise<number | null>;
-  /** Inside the play's transaction, after it is stored and paid, with the player's lock held: all or nothing with the play. */
-  after(tx: Db, playerId: string, settled: Settled, config: PlayConfig): Promise<void>;
+  /**
+   * Inside the play's transaction, after it is stored and before its badges
+   * and tickets are worked out, with the player's lock held: all or nothing
+   * with the play. What it returns is added to them.
+   */
+  after(tx: Db, playerId: string, settled: Settled, config: PlayConfig): Promise<PlayAfter | void>;
+}
+
+/** What a game's own part of a play adds to the arcade's. */
+export interface PlayAfter {
+  /** Facts for the badges that only the game can say (a spelling list filled). */
+  facts?: Partial<BadgeFacts>;
+  /** Ticket lines of the game's own, written to the ledger with the play's. */
+  lines?: TicketLine[];
 }

@@ -26,6 +26,8 @@ export interface BadgeFacts {
   cleanSprints: number;
   /** Stars per game id, per level id. */
   stars: Record<string, Record<string, number>>;
+  /** Spelling lists filled: every word typed right from hearing. Said only by a play of Spelling Hive (web/server/spelling.ts); absent is none. */
+  hives?: number;
 }
 
 export interface Badge {
@@ -105,6 +107,8 @@ export const BADGES: Badge[] = [
   // Word Families', the same: a first star anywhere in it, and every level at three.
   { id: "family-door", title: "Open Door", how: "Get a star in Word Families", tickets: 25, sprite: "door", palette: "default", earned: (f) => FAMILY_LEVELS.some((l) => familyStars(f, l.id) >= 1) },
   { id: "family-champion", title: "Family Champion", how: "3 stars on every Word Families level", tickets: 300, sprite: "house", palette: "gold", earned: (f) => FAMILY_LEVELS.every((l) => familyStars(f, l.id) >= MAX_STARS) },
+  // Spelling Hive's: a list with every cell full of honey (never wax: web/shared/spellinghive/rules.ts).
+  { id: "full-hive", title: "Full Hive", how: "Fill every cell of a spelling list", tickets: 25, sprite: "comb", palette: "r4", earned: (f) => (f.hives ?? 0) >= 1 },
 ];
 
 export function badgeById(id: string): Badge | undefined {

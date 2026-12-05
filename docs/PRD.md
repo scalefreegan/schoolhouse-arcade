@@ -809,12 +809,24 @@ see: a full cell with a pale cap, there and in Grown-ups. A word that steps
 down keeps its mark, and shows it again when it is back at the top. No
 ticket, star or badge rests on wax.
 
-### Review, and a full hive (later)
+### Review, and a full hive (live)
 
-A Review round brings back words of earlier weeks that never reached the
-top. When every word of a list has honey, the player wins the Full Hive
-badge and a ticket bonus, once a list. The bonus rests on honey (typed
-right, judged by the server), not on wax (marked by the child).
+**Review** is a round of the words from before: words of the player's
+earlier lists that are not at the top of their ladders and are not on this
+week's list (those are Practice's). Up to eight, drawn from the newest
+twenty-four of them (newest list first), each asked on its own rung and
+moved as Practice moves it; a word typed right from hearing may be sealed
+too. It is offered only when there is something to review, and a guest has
+none.
+
+**A full hive.** When a play takes the last word of a list to the top, the
+list is full: that play pays a bonus of 25 tickets, once for each list
+(this week's, or an earlier week's finished in Review), and the first one
+wins the Full Hive badge (25 more). A list is marked full once and for
+good: a word that steps down later does not earn it again. Both rest on
+honey (a word typed right from hearing, judged by the server), never on
+wax (the child's own word that they wrote it). A list given with every
+word already at the top has nothing left to fill, and pays nothing.
 
 ### A guest
 

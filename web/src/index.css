@@ -2215,6 +2215,10 @@ button.sh-box { cursor: pointer; }
   .sh-pad { flex: none; height: 8.5rem; }
   .sh-board[data-kind="write"] .sh-pad { height: 11rem; }
   .sh-wipe { align-self: flex-end; }
+  /* The points, the seal and the arrow in one row of a narrow screen. */
+  .sm-after.sh-offer { gap: calc(var(--px) * 2); }
+  .sm-after.sh-offer > p { font-size: 1rem; }
+  .sm-after.sh-offer .sm-next { min-width: calc(var(--px) * 16); }
   .sh-top { gap: calc(var(--px) * 3); }
   .sh-box { height: 3.5rem; }
   .sh-tray .sm-tile { width: 3.5rem; height: 3.5rem; font-size: 2.75rem; }

@@ -266,8 +266,10 @@ A word written by hand is a play too, and all that is kept of it is that it
 was: `w:their` in a Write it round (`mode` `write`), or `s:their+` when a
 word typed right in Practice was then written. Nothing drawn leaves the
 device. `spelling_progress.sealed` is set, and never unset, for such a word
-that stands at the top. A finished Write it round is paid once a day:
-`lastFinishedAt()` finds the last one, inside the play's transaction.
+that stands at the top. A Write it round is stored with no score and no
+right answers (`right_count` 0), so it counts toward no badge. A finished
+one is paid once a day: `finishedSince()` and `anyPaid()` look for one paid
+in the last twelve hours, inside the play's transaction.
 
 ### Spelling lists are said when they are saved
 

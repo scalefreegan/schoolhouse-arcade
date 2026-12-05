@@ -7,7 +7,8 @@ import type { PlayExtra } from "./playextra.ts";
 import { lockArcade } from "../../scripts/db/arcades.ts";
 import { countInWindow } from "../../scripts/db/limits.ts";
 import { findPlayer, listPlayers, lockPlayer } from "../../scripts/db/players.ts";
-import { lastFinishedAt, latestIn } from "../../scripts/db/plays.ts";
+import { finishedSince, latestIn } from "../../scripts/db/plays.ts";
+import { anyPaid } from "../../scripts/db/tickets.ts";
 import { addClips, clipOf, clipsHeld, dropUnsaidClips, listOf, listsIn, saveList, setRungs, type HiveList, type WordRow } from "../../scripts/db/spelling.ts";
 import { speechKey } from "../../scripts/db/whole.ts";
 import { arcadeOf } from "./arcade.ts";
@@ -126,13 +127,14 @@ export const spellingPlay: PlayExtra = {
     return { words: list.words.map((w) => ({ word: w.word, rung: w.rung })) };
   },
   // A finished Write it round is paid once a day: not again within
-  // WRITE_REST_MS of the last one finished. Nothing in it is judged, so
-  // without the rest it would be tickets for scribbling.
+  // WRITE_REST_MS of the last one that was paid (a round that paid nothing
+  // does not start the wait again). Nothing in it is judged, so without
+  // the rest it would be tickets for scribbling.
   async pay(tx, playerId, settled, config) {
     if (config.mode !== "write") return null;
     if (!settled.finished) return 0;
-    const last = await lastFinishedAt(tx, playerId, "spelling-hive", "write");
-    return last && Date.now() - last.getTime() < WRITE_REST_MS ? 0 : WRITE_PAY;
+    const lately = await finishedSince(tx, playerId, "spelling-hive", "write", new Date(Date.now() - WRITE_REST_MS));
+    return (await anyPaid(tx, playerId, lately)) ? 0 : WRITE_PAY;
   },
   async after(tx, playerId, settled, config) {
     const list = await listOf(tx, playerId);

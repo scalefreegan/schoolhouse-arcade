@@ -24,6 +24,8 @@ export interface CabinetGame {
   remember: string;
   /** What the results call the longest run of right answers ("Best combo" unless said). */
   streak?: string;
+  /** For a round in which nothing is judged: what its answers are called on the results ("Words written"), in place of the score and what was right and missed. */
+  unjudged?(config: PlayConfig): string | null;
 }
 
 /** What a game is handed to play one round. */
@@ -313,7 +315,7 @@ export function Cabinet({
   }
   if (stage.at === "results") {
     return (
-      <Results game={game} config={stage.config} reply={stage.reply} onAgain={play} onSetup={() => setStage({ at: "setup" })} onExit={onExit}>
+      <Results game={game} config={stage.config} reply={stage.reply} answered={stage.answers.length} onAgain={play} onSetup={() => setStage({ at: "setup" })} onExit={onExit}>
         {missed?.(stage.answers, stage.config)}
       </Results>
     );

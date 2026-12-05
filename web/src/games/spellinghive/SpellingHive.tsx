@@ -20,6 +20,7 @@ const GAME: CabinetGame = {
   first: { level: "list", mode: "practice", skill: "hive" },
   remember: "spelling-hive",
   streak: "Best run",
+  unjudged: (config) => (config.mode === "write" ? "Words written" : null),
 };
 
 const NO_LIST = "There are no words here yet. A grown-up adds them in Grown-ups, under Spelling.";

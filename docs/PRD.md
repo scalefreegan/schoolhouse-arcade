@@ -799,8 +799,10 @@ word. It appears three ways:
 - **Write it**, a round of its own: up to eight words, each shown and said,
   written by hand (full cells without wax first). Nothing in it is judged
   and nothing climbs; a word at the top is sealed. A finished round pays a
-  flat 5, once a day: not again within twelve hours of the last one
-  finished (a second round is stored and pays nothing). No stars.
+  flat 5, once a day: not again within twelve hours of the last one that
+  was paid (a second round is stored and pays nothing). No stars, no score,
+  and no right answers: its words count toward no badge, and its results
+  say only how many were written.
 
 Wax is the child's own word that they wrote it, and is only something to
 see: a full cell with a pale cap, there and in Grown-ups. A word that steps

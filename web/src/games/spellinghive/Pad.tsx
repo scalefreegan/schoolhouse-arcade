@@ -15,7 +15,8 @@ const PEN = 7;
 
 export function Pad({ ref, label, onInk }: { ref?: Ref<PadHandle>; label: string; onInk: (inked: boolean) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const last = useRef<{ x: number; y: number } | null>(null);
+  /** Where each pointer that is down was last: a palm and a finger, or two fingers, each draw their own line. */
+  const last = useRef(new Map<number, { x: number; y: number }>());
   const inked = useRef(false);
 
   // The newest onInk, for the effect below (which must not run again for it).
@@ -50,7 +51,7 @@ export function Pad({ ref, label, onInk }: { ref?: Ref<PadHandle>; label: string
   const wipe = () => {
     const el = canvas.current;
     el?.getContext("2d")?.clearRect(0, 0, el.width, el.height);
-    last.current = null;
+    last.current.clear();
     if (inked.current) {
       inked.current = false;
       onInk(false);
@@ -68,7 +69,7 @@ export function Pad({ ref, label, onInk }: { ref?: Ref<PadHandle>; label: string
     const ctx = el.getContext("2d");
     if (!ctx) return;
     const to = at(ev);
-    const from = last.current ?? to;
+    const from = last.current.get(ev.pointerId) ?? to;
     // The player's colour (magenta), from the tokens: a component writes no colour of its own.
     ctx.strokeStyle = ctx.fillStyle = getComputedStyle(el).color;
     ctx.lineWidth = PEN * (window.devicePixelRatio || 1);
@@ -78,7 +79,7 @@ export function Pad({ ref, label, onInk }: { ref?: Ref<PadHandle>; label: string
     ctx.moveTo(from.x, from.y);
     ctx.lineTo(to.x, to.y);
     ctx.stroke();
-    last.current = to;
+    last.current.set(ev.pointerId, to);
     if (!inked.current) {
       inked.current = true;
       onInk(true);
@@ -93,14 +94,14 @@ export function Pad({ ref, label, onInk }: { ref?: Ref<PadHandle>; label: string
       aria-label={label}
       onPointerDown={(ev) => {
         ev.currentTarget.setPointerCapture(ev.pointerId);
-        last.current = null;
+        last.current.delete(ev.pointerId);
         draw(ev);
       }}
       onPointerMove={(ev) => {
-        if (last.current && ev.buttons !== 0) draw(ev);
+        if (last.current.has(ev.pointerId)) draw(ev);
       }}
-      onPointerUp={() => (last.current = null)}
-      onPointerCancel={() => (last.current = null)}
+      onPointerUp={(ev) => last.current.delete(ev.pointerId)}
+      onPointerCancel={(ev) => last.current.delete(ev.pointerId)}
     />
   );
 }

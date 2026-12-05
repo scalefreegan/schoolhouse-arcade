@@ -227,7 +227,10 @@ export function settle(config: PlayConfig, inputs: AnswerInput[], given?: unknow
     const ms = countedMs(input.ms);
     const correct = read.made === fact;
     answers.push({ fact, given: text as string, ms, correct });
-    tally = stepTally(tally, { correct, ms });
+    // A word written by hand is not judged, so it is nobody's right answer:
+    // its time is counted and nothing else (no score, no run, and so no
+    // badge that counts right answers).
+    tally = read.kind === "write" ? { ...tally, ms: tally.ms + ms } : stepTally(tally, { correct, ms });
   }
   const finished = answers.length === asks;
   return { answers, score: tally.score, right: tally.right, wrong: tally.wrong, bestCombo: tally.bestStreak, timeMs: tally.ms, finished, stars: finished && config.mode !== "write" ? starsFor(tally.right, asks) : 0, board: null };
@@ -239,7 +242,7 @@ export const TICKETS_SPELLED = 2;
 /**
  * A finished Write it round pays this, whatever was written: it is not
  * judged. The server pays it once a day (not again within WRITE_REST_MS of
- * the last one paid: web/server/spelling.ts); a guest is paid nothing anyway.
+ * the last one it paid: web/server/spelling.ts); a guest is paid nothing anyway.
  */
 export const WRITE_PAY = 5;
 export const WRITE_REST_MS = 12 * 60 * 60 * 1000;

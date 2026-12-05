@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useReducer, useRef, useState, type CSSProperties } from "react";
 import type { AnswerInput } from "../../../shared/play.ts";
-import { MADE_MAX, climb, sealedBy } from "../../../shared/spellinghive/rules.ts";
+import { MADE_MAX, climb, parseAnswer, sealedBy } from "../../../shared/spellinghive/rules.ts";
 import { PACE, SAY_DELAY_MS, advance, lettersOf, madeOf, revealDone, sealable, startSession } from "../../../shared/spellinghive/session.ts";
 import type { Player } from "../../../shared/wire.ts";
 import { sfx } from "../../sound.ts";
@@ -100,7 +100,7 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
       case "right":
       case "wrong": {
         const right = s.phase === "right";
-        if (right) sfx.right(Math.min(4, s.tally.streak - 1));
+        if (right) sfx.right(Math.max(0, Math.min(4, s.tally.streak - 1)));
         else sfx.wrong();
         // The word stands spelled right and is said. A right answer then
         // moves on by itself, unless the word may be sealed (the pad is
@@ -237,7 +237,7 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
 
   const state = s.phase === "right" ? "right" : s.phase === "wrong" ? "wrong" : "ask";
   const total = s.plan.length;
-  const rightAt = (i: number) => String(s.answers[i]?.given).split(":")[1] === s.plan[i].word;
+  const rightAt = (i: number) => parseAnswer(String(s.answers[i]?.given))?.made === s.plan[i].word;
   /** Where each of the round's words stands now: where it stood, or where its answer took it. */
   const rungAt = (i: number) => (i < s.answers.length ? climb(s.plan[i].rung, s.plan[i].kind, rightAt(i), mode) : s.plan[i].rung);
   /** Whether a word of the round has its wax: it came with it, or this round's answer sealed it. */
@@ -318,19 +318,19 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
             </div>
 
             {(!writing || judged) && (
-            <div className="sh-places" style={{ "--n": Math.max(places.length, 3) } as CSSProperties} role="group" aria-label={judged ? ask.word : "The word so far"}>
-              {places.map((p) =>
-                !judged && p.from === "made" && !typing ? (
-                  <button key={p.at} type="button" className="sh-box" data-state="made" aria-label={`Take ${p.letter} back`} onClick={() => send({ type: "take", place: p.at })}>
-                    {p.letter}
-                  </button>
-                ) : (
-                  <span key={p.at} className="sh-box" data-state={judged ? "right" : p.from}>
-                    {p.letter ?? ""}
-                  </span>
-                ),
-              )}
-            </div>
+              <div className="sh-places" style={{ "--n": Math.max(places.length, 3) } as CSSProperties} role="group" aria-label={judged ? ask.word : "The word so far"}>
+                {places.map((p) =>
+                  !judged && p.from === "made" && !typing ? (
+                    <button key={p.at} type="button" className="sh-box" data-state="made" aria-label={`Take ${p.letter} back`} onClick={() => send({ type: "take", place: p.at })}>
+                      {p.letter}
+                    </button>
+                  ) : (
+                    <span key={p.at} className="sh-box" data-state={judged ? "right" : p.from}>
+                      {p.letter ?? ""}
+                    </span>
+                  ),
+                )}
+              </div>
             )}
             {/* After a miss: what was made, under the word spelled right. */}
             {!writing && (
@@ -384,7 +384,7 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
                   {writing ? "It matches" : "OK"}
                 </button>
               )}
-              {s.phase === "right" && s.last && (
+              {s.phase === "right" && s.last && s.last.gained > 0 && (
                 <p key={s.seq} className="font-display glow m-0 text-xl text-yellow">
                   +{s.last.gained}
                 </p>

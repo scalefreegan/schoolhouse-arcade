@@ -302,7 +302,8 @@ test("Write it: up to eight words written by hand, those at the top without wax 
   const given = { words: list.map(({ word, rung }) => ({ word, rung })) };
   const answers = WORDS.slice(0, 8).map((w) => ({ fact: w, given: `w:${w}`, ms: 4000 }));
   const all = settle(WRITE, answers, given);
-  assert.deepEqual([all.right, all.wrong, all.finished, all.stars, pay(WRITE, all)], [8, 0, true, 0, WRITE_PAY]);
+  // Not judged, so nobody's right answer: no score, no run, nothing a badge counts.
+  assert.deepEqual([all.right, all.wrong, all.score, all.bestCombo, all.timeMs, all.finished, all.stars, pay(WRITE, all)], [0, 0, 0, 0, 32000, true, 0, WRITE_PAY]);
   assert.equal(pay(WRITE, settle(WRITE, answers.slice(0, 7), given)), 0, "an unfinished round pays nothing");
   assert.deepEqual(climbed(Object.fromEntries(list.map((w) => [w.word, w.rung])), all.answers, "write"), Object.fromEntries(list.map((w) => [w.word, w.rung])));
   // Wax: only for a word standing at the top.
@@ -324,12 +325,13 @@ test("Write it: up to eight words written by hand, those at the top without wax 
   assert.equal(madeOf(s), s.ask!.word);
   assert.equal(madeOf(advance(s, { type: "ink", inked: false })), null);
   s = advance(s, { type: "go", now: 500 });
-  assert.deepEqual([s.phase, s.answers[0].given], ["right", `w:${s.ask!.word}`]);
+  assert.deepEqual([s.phase, s.answers[0].given, s.tally.right, s.tally.score, s.last!.gained], ["right", `w:${s.ask!.word}`, 0, 0, 0]);
   assert.equal(sealable(s), false);
   for (const ms of [0, 3000]) {
     const { s: done, wall } = wholeRound(list, 9, () => true, ms, "write");
     const settled = settle(WRITE, done.answers, given);
-    assert.deepEqual([settled.finished, settled.right, settled.timeMs], [true, 8, done.tally.ms]);
+    assert.deepEqual([settled.finished, settled.right, settled.score, settled.timeMs], [true, done.tally.right, done.tally.score, done.tally.ms]);
+    assert.deepEqual([done.tally.right, done.tally.score, done.answers.length], [0, 0, 8]);
     assert.ok(wall > settled.timeMs);
   }
 });
@@ -353,6 +355,8 @@ test("a word typed right from hearing in Practice may be sealed: written by hand
     if (word === "their") {
       const sealed = advance(s, { type: "seal" });
       assert.equal(sealed.answers.at(-1)!.given, "s:their+");
+      assert.deepEqual(parseAnswer("s:their+")?.made, "their", "and it is still the word, spelled right (what the screen lights its lamp by)");
+      assert.deepEqual(sealed.tally, s.tally);
       assert.equal(sealable(sealed), false);
       assert.equal(advance(sealed, { type: "seal" }), sealed, "once");
       s = sealed;

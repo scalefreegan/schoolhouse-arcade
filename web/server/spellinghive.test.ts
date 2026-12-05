@@ -258,7 +258,7 @@ test("Write it: a finished round pays a flat 5 once a day, whatever was written;
   const all = made("w", { their: "their", there: "there", two: "two", friend: "friend" });
   const paid = async () => (await query("select delta from ticket_events where reason = 'play' order by id")).map((p) => p.delta);
   const one = await write(pip, all);
-  assert.deepEqual([one.status, one.body.right, one.body.finished, one.body.starsAfter], [201, 4, true, 0]);
+  assert.deepEqual([one.status, one.body.right, one.body.score, one.body.finished, one.body.starsAfter], [201, 0, 0, true, 0]);
   assert.deepEqual(await paid(), [5]);
   assert.deepEqual(await rungs(pip), { their: 4, there: 2, two: 0, friend: 0 });
   const sealed = async () => Object.fromEntries((await hive(pip)).body.list!.words.map((w) => [w.word, w.sealed]));
@@ -267,8 +267,10 @@ test("Write it: a finished round pays a flat 5 once a day, whatever was written;
   assert.equal((await write(pip, all)).status, 201);
   assert.equal((await write(pip, all.slice(0, 2))).status, 201);
   assert.deepEqual(await paid(), [5]);
-  // The next day it pays again.
-  await query("update plays set created_at = created_at - interval '13 hours' where mode = 'write'");
+  // The wait runs from the round that was paid: one that paid nothing does not start it again.
+  await query("update plays set created_at = created_at - interval '13 hours' where mode = 'write' and id = (select min(id) from plays where mode = 'write')");
+  assert.equal((await write(pip, all)).status, 201);
+  assert.deepEqual(await paid(), [5, 5]);
   assert.equal((await write(pip, all)).status, 201);
   assert.deepEqual(await paid(), [5, 5]);
   // Not a word typed, not a word misspelled, not a word off the list.
@@ -292,4 +294,18 @@ test("a word typed right in Practice and then written by hand is sealed; one mar
   assert.deepEqual([sent.status, sent.body.right], [201, 2]);
   assert.deepEqual((await hive(pip)).body.list!.words.map((w) => [w.word, w.rung, w.sealed]), [["their", 4, true], ["there", 3, false], ["two", 1, false], ["friend", 0, false]]);
   assert.equal((await play(pip, [{ fact: "two", given: "c:two+", ms: 3000 }])).status, 400);
+});
+
+test("writing by hand earns no badge: a Write it round is no finished game and no right answer to the arcade's count", async (t) => {
+  const { join, give, write, play, query } = await arcade(t);
+  const pip = await join("PIP");
+  await give([pip], WEEK);
+  const all = made("w", { their: "their", there: "there", two: "two", friend: "friend" });
+  for (let i = 0; i < 26; i++) assert.equal((await write(pip, all)).status, 201);
+  const badges = async () => (await query("select badge_id from badges_earned order by badge_id")).map((b) => b.badge_id);
+  assert.deepEqual(await badges(), [], "104 words written: not the first game, not a hundred right");
+  assert.deepEqual((await query("select coalesce(sum(delta), 0)::int as n from ticket_events"))[0].n, 5);
+  // A round that is judged is the first game.
+  await play(pip, made("c", { their: "their", there: "there", two: "two", friend: "friend" }));
+  assert.deepEqual(await badges(), ["first-game"]);
 });

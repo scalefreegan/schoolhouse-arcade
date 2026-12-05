@@ -360,7 +360,8 @@ other rule here holds in both.
   **Handwriting is never read, judged, sent or kept** (`Pad.tsx`): the
   child says whether it matches. Write it (`write`) pays a flat `WRITE_PAY`
   for a finished round, once a day (`spellingPlay.pay()`, not again within
-  `WRITE_REST_MS`), and moves no rung. Wax (`sealed`) is a word written by
+  `WRITE_REST_MS`), moves no rung, and is nobody's right answer: it is
+  stored with no score and no right count, so no badge counts it. Wax (`sealed`) is a word written by
   hand while at the top (`sealedBy()`), in Write it or after typing it right
   in Practice (`s:their+`); it is only something to see, and no ticket, star
   or badge may rest on it. It will not start with the sound off, nor

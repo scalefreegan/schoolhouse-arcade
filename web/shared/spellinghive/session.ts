@@ -162,11 +162,13 @@ function answer(s: Session, now: number): Session {
   if (s.phase !== "ask" || !s.ask || made === null) return s;
   const ms = countedMs(waited(s, now));
   const correct = made === s.ask.word;
+  // Written by hand: not judged, so only its time is counted (as settle() counts it).
+  const byHand = s.ask.kind === "write";
   return {
     ...s,
     answers: [...s.answers, { fact: s.ask.word, given: answerText(s.ask.kind, made), ms }],
-    tally: stepTally(s.tally, { correct, ms }),
-    last: { made, correct, gained: correct ? pointsFor(s.tally) : 0 },
+    tally: byHand ? { ...s.tally, ms: s.tally.ms + ms } : stepTally(s.tally, { correct, ms }),
+    last: { made, correct, gained: correct && !byHand ? pointsFor(s.tally) : 0 },
     held: ms,
     shownAt: now,
     phase: correct ? "right" : "wrong",

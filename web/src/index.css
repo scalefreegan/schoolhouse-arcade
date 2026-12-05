@@ -633,6 +633,76 @@ select.field {
 @keyframes belt {
   to { background-position: calc(var(--px) * 6) 0; }
 }
+/* The machine's line: the player's character, the machine, and a belt the
+   round's words roll out on as pictures, newest first. Only something to see. */
+.sm-line {
+  --slot: 3rem;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 5rem;
+  padding-left: calc(var(--px) * 2);
+  overflow: hidden;
+  background: var(--tube);
+  box-shadow: 0 var(--px) 0 0 var(--line);
+}
+.sm-line-op,
+.sm-line-mach { flex: none; display: block; }
+.sm-line-op { margin-bottom: calc(var(--px) * 2); }
+/* A character drawn looking left is turned to face the machine. */
+.sm-line-op[data-turn="true"] .sw-face { transform: scaleX(-1); }
+.sm-line-mach {
+  position: relative;
+  z-index: 1;
+  margin-bottom: calc(var(--px) * 2);
+}
+.sm-line-mach[data-on="true"] { animation: hop 0.3s steps(1) 3 both; }
+.sm-line-belt {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  /* Left of the first place: the machine's own width covers a word coming out. */
+  margin-left: calc(var(--px) * -2);
+  padding-bottom: calc(var(--px) * 3);
+  background: repeating-linear-gradient(90deg, var(--line) 0 calc(var(--px) * 3), var(--raised) calc(var(--px) * 3) calc(var(--px) * 6)) 0 100% / 100% calc(var(--px) * 3) repeat-x;
+}
+.sm-line-belt[data-run="true"] { animation: sm-line-run 0.4s steps(4) infinite; }
+@keyframes sm-line-run {
+  to { background-position: calc(var(--px) * 6) 100%; }
+}
+.sm-line-row {
+  display: flex;
+  padding-left: calc(var(--px) * 3);
+}
+.sm-line-row > span {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: var(--slot);
+}
+.sm-line-row > span > svg { width: calc(var(--slot) - var(--px) * 2); height: auto; }
+.sm-line-row[data-new="true"] { animation: sm-roll 0.6s steps(6) 1 both; }
+@keyframes sm-roll {
+  from { transform: translateX(calc(var(--slot) * -1)); }
+  to { transform: translateX(0); }
+}
+/* Build has no room across the top: its line is over the picture, and narrower. */
+.sm-side > .sm-line { --slot: 2.5rem; }
+/* A phone: a lower line and smaller players; its Build has no room for the
+   line at all, and nor has any screen this short. The game comes first. */
+@media (max-width: 40rem) {
+  .sm-line { --slot: 2.25rem; height: 4.5rem; }
+  .sm-line-op svg { width: 2.5rem; height: 2.5rem; }
+  .sm-line-mach svg { width: 2.75rem; height: 2.75rem; }
+  .sm-side > .sm-line { display: none; }
+}
+@media (max-height: 43rem) {
+  .sm-line { display: none; }
+}
 .sm-tray {
   display: flex;
   flex-wrap: wrap;
@@ -1773,7 +1843,7 @@ select.field {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hop, .blink, .starfield, .card[data-state="wrong"], .lamp[data-state="now"], .sm-belt[data-run="true"], .sm-choice[data-state="wrong"], .rt-choice[data-state="wrong"], .sw-choice[data-state="wrong"], .wf-tray .sm-tile[data-state="wrong"], .sw-strip, .sw-runner, .sw-trick[data-trick], .gm-drop, .rt-box[data-on="true"], .rt-dancer[data-dance], .wf-home[data-arrive="true"], .wf-yard > span[data-new="true"] > svg, .wf-walker .sw-trick[data-trick] { animation: none; }
+  .hop, .blink, .starfield, .card[data-state="wrong"], .lamp[data-state="now"], .sm-belt[data-run="true"], .sm-choice[data-state="wrong"], .rt-choice[data-state="wrong"], .sw-choice[data-state="wrong"], .wf-tray .sm-tile[data-state="wrong"], .sw-strip, .sw-runner, .sw-trick[data-trick], .gm-drop, .sm-line-belt[data-run="true"], .sm-line-row[data-new="true"], .sm-line-mach[data-on="true"], .rt-box[data-on="true"], .rt-dancer[data-dance], .wf-home[data-arrive="true"], .wf-yard > span[data-new="true"] > svg, .wf-walker .sw-trick[data-trick] { animation: none; }
   .rt-notes > svg { animation: none; opacity: 0; }
   .wf-puff, .wf-smoke { animation: none; opacity: 0; }
   .wf-home[data-full="true"] .wf-smoke:first-child { opacity: 1; }

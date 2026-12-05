@@ -83,7 +83,7 @@ web/src/games/index.ts   each live cabinet's screen, by game id
 web/src/games/Cabinet.tsx  any cabinet's flow: set up, the server's clock, the round, saving, results
 web/src/games/           Setup, Results, Scores, format: the screens every cabinet shares
 web/src/games/comet/     Comet Cards: CometCards (what it hands Cabinet), Round
-web/src/games/soundmachine/  Sound Machine: SoundMachine (what it hands Cabinet), Round, Gems (Split's tray and tally)
+web/src/games/soundmachine/  Sound Machine: SoundMachine (what it hands Cabinet), Round, Gems (Split's tray and tally), Line (the scene: the belt the round's words roll out on)
 web/src/games/rhymetime/     Rhyme Time: RhymeTime (what it hands Cabinet), Round (the stage, the pictures, and Written: a word with its ending lit)
 web/src/games/sightwords/    Sight Word Sprint: SightWordSprint (what it hands Cabinet), Round (the words and the trail)
 web/src/games/wordfamilies/  Word Families: WordFamilies (what it hands Cabinet), Round (the house, the word and the tray)
@@ -325,7 +325,7 @@ other rule here holds in both.
   skill. It will not start with the sound off. A word another game says is
   said with that game's clip; only its endings and own words are made for it.
 - **A cabinet's scene is only something to see** (Sight Word Sprint's
-  runner, Word Families' house, Rhyme Time's stage): the player's own character, drawn from the
+  runner, Word Families' house, Rhyme Time's stage, Sound Machine's line): the player's own character, drawn from the
   session's state and never kept in it. Nothing is scored, paid or stored
   from a scene; a miss takes nothing away from it; it adds no wait (it moves
   inside the answer's `PACE`); it is still under `prefers-reduced-motion`.
@@ -334,7 +334,11 @@ other rule here holds in both.
   lights its roof and smokes. On Rhyme Time's stage a rhyme found plays
   the jukebox, turns on one of eight lights and is danced, more with each
   right answer in a row (`danceOf()`, from the streak); a short phone leaves
-  the stage out of Find it, where there is no room.
+  the stage out of Find it, where there is no room. On Sound Machine's line
+  (`Line.tsx`) each word rolls out on a belt as its picture, or its outline
+  if it was missed (in Read as a book, never the picture: a picture there is
+  a choice in a later question); Build has it over the picture, and a phone's Build and
+  any screen under 43rem tall leave it out.
 - **Letters to be read are lower case in `--font-letters`** (`.sm-letter`):
   the display face has no true small letters.
 - Each table is read and written by one module under `scripts/db/`, whose

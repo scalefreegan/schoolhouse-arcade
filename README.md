@@ -60,14 +60,14 @@ yellow. [`docs/PRD.md`](docs/PRD.md) has the whole design.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/sound-machine-build.png" alt="A Sound Machine Build it round: a picture of an axe chopping a log, buttons to hear the word and hear it slowly, the tiles ch and o in the first two of three boxes, and the tile p left in the tray" width="100%">
-      <br><sub><i>Build it: hear "chop", put its sounds in the boxes.</i></sub>
+      <img src="docs/screenshots/sound-machine-build.png" alt="A Sound Machine Build it round: over a picture of a pin, the player's dragon at a small machine with a cup and a pig rolling out on a belt; buttons to hear the word and hear it slowly, the tiles p and i in the first two of three boxes, and the tile n left in the tray" width="100%">
+      <br><sub><i>Build it: hear "pin", put its sounds in the boxes.</i></sub>
       <h3>Sound Machine</h3>
       <p>Letter sounds and the digraphs ch, ck, sh and th, over six levels. Every word has three sounds, and a digraph is one tile. In <i>Build it</i> you hear a word and put its sound tiles in order. In <i>Read it</i> you sound out a word and find its picture. Every sound is spoken and nothing is timed. A wrong answer shows the right one and takes nothing away.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/sound-machine-split.png" alt="A Split it round on the sh level: a picture of a fish, the word fish cut once into f and ish, three empty gem slots, and a tray holding six gems from the words before" width="100%">
-      <br><sub><i>Split it: four letters, three sounds, a gem for each.</i></sub>
+      <img src="docs/screenshots/sound-machine-split.png" alt="A Split it round: across the top the player's dragon at a small machine with a pin and a bug on its belt; below, a picture of a log, the word log cut once into l and og, three empty gem slots, and a tray holding six gems from the words before" width="100%">
+      <br><sub><i>Split it: three letters, three sounds, a gem for each.</i></sub>
       <h3>A gem a sound</h3>
       <p>In <i>Split it</i> a word comes up whole. Tap between its letters to cut it where one sound ends and the next begins, then pull the lever. "Fish" is four letters but three sounds, so it earns three gems. The gems fill a tray for the round and are counted up on the results screen.</p>
     </td>

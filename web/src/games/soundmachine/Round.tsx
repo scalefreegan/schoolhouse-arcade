@@ -4,6 +4,7 @@ import type { AnswerInput } from "../../../shared/play.ts";
 import { answerOf, gemsOf, type Mode, type Skill } from "../../../shared/soundmachine/rules.ts";
 import { PACE, advance, built, cutEnough, full, gemsMayFly, startSession } from "../../../shared/soundmachine/session.ts";
 import { ROUND_WORDS, clipUrl, slowClip, tileClip, wordById, wordClip, type SoundLevel, type Word } from "../../../shared/soundmachine/words.ts";
+import type { Player } from "../../../shared/wire.ts";
 import { sfx } from "../../sound.ts";
 import { hush, say, speaking } from "../../speech.ts";
 import { Picture, Sprite } from "../../sprites/Sprite.tsx";
@@ -11,6 +12,7 @@ import { useArcade } from "../../state.tsx";
 import { fmtScore } from "../format.ts";
 import { SoundOff } from "../NeedsSound.tsx";
 import { GemTray, Jewel } from "./Gems.tsx";
+import { Line } from "./Line.tsx";
 
 // One round on the machine, from the first word to the eighth. What happens
 // is decided by the session (shared/soundmachine/session.ts): this file
@@ -31,7 +33,7 @@ const BREATH = 0.5;
 /** Split: how long a right word's gems take to fly to the tray once it has been said (ms). */
 const FLY_MS = 500;
 
-export function RoundScreen({ level, mode, skill, stats, onDone, onQuit }: { level: SoundLevel; mode: Mode; skill: Skill; stats: Record<string, FactStat>; onDone: (answers: AnswerInput[]) => void; onQuit: () => void }) {
+export function RoundScreen({ level, mode, skill, stats, player, onDone, onQuit }: { level: SoundLevel; mode: Mode; skill: Skill; stats: Record<string, FactStat>; player: Player; onDone: (answers: AnswerInput[]) => void; onQuit: () => void }) {
   const [s, send] = useReducer(advance, null, () => startSession(level, mode, skill, stats, seed()));
   const { muted } = useArcade();
   // Both are remembered with the step of the round they belong to (s.seq),
@@ -270,6 +272,13 @@ export function RoundScreen({ level, mode, skill, stats, onDone, onQuit }: { lev
   const state = s.phase === "right" ? "right" : s.phase === "wrong" ? "wrong" : "ask";
   const tileSound = (tile: string) => void say([clipUrl(tileClip(tile))]);
 
+  /** Whether the word at this place, already answered, was answered right. */
+  const goodAt = (i: number): boolean => (i < s.answers.length - 1 || !s.last ? s.answers[i].given === answerOf(mode, s.words[i]) : s.last.correct);
+  // The line (Line.tsx): across the top, but Build has no room there and has it over the picture.
+  // In Read the pictures are the choices, and a round never asks a word twice: a word's picture
+  // on the belt would be one a later question could cross off unread. So Read's belt carries books.
+  const line = <Line player={player} made={s.answers.map((_, i) => ({ picture: mode === "read" ? "book" : s.words[i].picture, right: goodAt(i) }))} phase={s.phase} seq={s.seq} />;
+
   return (
     <main className="screen sm-round">
       <header className="flex items-center justify-between gap-3">
@@ -281,7 +290,7 @@ export function RoundScreen({ level, mode, skill, stats, onDone, onQuit }: { lev
           {Array.from({ length: ROUND_WORDS }, (_, i) => {
             const done = i < s.answers.length;
             const was = done ? s.answers[i].fact : null;
-            const good = done && (i < s.answers.length - 1 || !s.last ? s.answers[i].given === answerOf(mode, s.words[i]) : s.last.correct);
+            const good = done && goodAt(i);
             return <li key={i} className="lamp" data-state={done ? (good ? "right" : "wrong") : i === s.answers.length && !judged && s.phase !== "done" ? "now" : "off"} aria-label={was ? `${was}: ${good ? "right" : "missed"}` : undefined} />;
           })}
         </ol>
@@ -291,6 +300,7 @@ export function RoundScreen({ level, mode, skill, stats, onDone, onQuit }: { lev
       </header>
 
       <section className="machine mt-3 flex-1" data-state={state} data-mode={mode} aria-live="polite">
+        {mode !== "build" && line}
         {s.phase === "done" ? (
           <p className="font-display glow m-auto text-center text-2xl text-yellow">Done!</p>
         ) : !word || s.phase === "paused" || s.phase === "start" ? (
@@ -361,6 +371,7 @@ export function RoundScreen({ level, mode, skill, stats, onDone, onQuit }: { lev
         ) : mode === "build" ? (
           <div className="sm-build" data-word={word.id}>
             <div className="sm-side">
+              {line}
               <div className="sm-glass" data-state={state}>
                 <Picture id={word.picture} size={176} className={`sm-pic ${s.phase === "right" ? "hop" : ""}`} title={judged ? word.id : "What is it?"} />
               </div>

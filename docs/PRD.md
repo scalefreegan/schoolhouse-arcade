@@ -234,6 +234,21 @@ comes when the player presses the arrow, which lights when the word has
 been said. A new word always stops whatever was being said of the last.
 Nothing earned is ever taken away.
 
+**The line** (decided 2026-12-05, a scene for every cabinet): the player's
+own character stands at the machine, and each word of the round rolls out
+on a belt beside it, newest first, as its picture. In Read it the belt
+carries a book for each word instead: there the pictures are the choices,
+and a picture already on the belt could be crossed off a later question
+without reading. A word made right is lit, and the character jumps and the
+machine hops; a word the machine
+had to show is its outline, so a miss still leaves something and takes
+nothing away. The oldest roll off the end. The line is across the top in
+Read it and Split it, and over the picture in Build it, which has no room
+across the top. A phone's Build it, and any screen under 688 px tall, has
+no room for it at all and leaves it out: the game comes first. It is only
+something to see: nothing is scored, paid or stored from it, it adds no
+wait, and it is still when the device asks for reduced motion.
+
 ### Levels
 
 Every word is three sounds: a consonant, a short vowel, a consonant, where a

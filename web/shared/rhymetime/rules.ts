@@ -224,6 +224,21 @@ export function settle(config: PlayConfig, inputs: AnswerInput[]): Settled {
   };
 }
 
+/**
+ * What the player's character dances on the stage as a rhyme is found, from
+ * the run of right answers it makes: a sway for the first, a bop, a twirl, a
+ * spin, a star jump for the fifth, and then twirl, spin and star over again.
+ * Nothing for a miss. Only something to see: nothing is scored, paid or
+ * stored from it. Ids name the drawing's motion (index.css).
+ */
+export const DANCES = ["sway", "bop", "twirl", "spin", "star"] as const;
+export type Dance = (typeof DANCES)[number];
+export function danceOf(streak: number): Dance | null {
+  const n = Math.floor(streak);
+  if (!(n >= 1) || !Number.isFinite(n)) return null;
+  return n <= DANCES.length ? DANCES[n - 1] : DANCES[2 + ((n - DANCES.length - 1) % 3)];
+}
+
 /** Tickets for a right answer, by skill. */
 export const TICKETS_EASY = 1;
 export const TICKETS_ARCADE = 2;

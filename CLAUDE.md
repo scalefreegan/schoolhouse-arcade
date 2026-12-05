@@ -39,7 +39,7 @@ web/shared/soundmachine/rules.ts    its three games (build, read, gems: Split it
 web/shared/soundmachine/pick.ts     a round's eight words, Build's tray of tiles, Read's pictures
 web/shared/soundmachine/session.ts  a round as events: next, place, take, cut, go, pick, pause (the screen's reducer)
 web/shared/rhymetime/words.ts   Rhyme Time: every word (Sound Machine's and its own), rhyme families, doubtful rhymes, lookalikes, levels, clip urls
-web/shared/rhymetime/rules.ts   its two games (find, odd), a question as text, rightOf(), faultOf() (a fair question), and settle()
+web/shared/rhymetime/rules.ts   its two games (find, odd), a question as text, rightOf(), faultOf() (a fair question), danceOf() (the stage), and settle()
 web/shared/rhymetime/pick.ts    a round's plan (eight words and their rhymes) and each question's pictures
 web/shared/rhymetime/session.ts a round as events: next, choose, go, pause (the screen's reducer); PACE, REVEAL_WAIT_MS
 web/shared/sightwords/words.ts  Sight Word Sprint: every word and its level, what looks alike (alike(), nothingAlike()), clip urls
@@ -84,7 +84,7 @@ web/src/games/Cabinet.tsx  any cabinet's flow: set up, the server's clock, the r
 web/src/games/           Setup, Results, Scores, format: the screens every cabinet shares
 web/src/games/comet/     Comet Cards: CometCards (what it hands Cabinet), Round
 web/src/games/soundmachine/  Sound Machine: SoundMachine (what it hands Cabinet), Round, Gems (Split's tray and tally)
-web/src/games/rhymetime/     Rhyme Time: RhymeTime (what it hands Cabinet), Round (and Written: a word with its ending lit)
+web/src/games/rhymetime/     Rhyme Time: RhymeTime (what it hands Cabinet), Round (the stage, the pictures, and Written: a word with its ending lit)
 web/src/games/sightwords/    Sight Word Sprint: SightWordSprint (what it hands Cabinet), Round (the words and the trail)
 web/src/games/wordfamilies/  Word Families: WordFamilies (what it hands Cabinet), Round (the house, the word and the tray)
 web/src/games/NeedsSound.tsx the notice and the in-round box for a game that will not play with the sound off
@@ -325,13 +325,16 @@ other rule here holds in both.
   skill. It will not start with the sound off. A word another game says is
   said with that game's clip; only its endings and own words are made for it.
 - **A cabinet's scene is only something to see** (Sight Word Sprint's
-  runner, Word Families' house): the player's own character, drawn from the
+  runner, Word Families' house, Rhyme Time's stage): the player's own character, drawn from the
   session's state and never kept in it. Nothing is scored, paid or stored
   from a scene; a miss takes nothing away from it; it adds no wait (it moves
   inside the answer's `PACE`); it is still under `prefers-reduced-motion`.
   In Word Families the character walks the garden to the room of the word
   asked; a word built grows a flower, one shown a sprout; a full house
-  lights its roof and smokes.
+  lights its roof and smokes. On Rhyme Time's stage a rhyme found plays
+  the jukebox, turns on one of eight lights and is danced, more with each
+  right answer in a row (`danceOf()`, from the streak); a short phone leaves
+  the stage out of Find it, where there is no room.
 - **Letters to be read are lower case in `--font-letters`** (`.sm-letter`):
   the display face has no true small letters.
 - Each table is read and written by one module under `scripts/db/`, whose

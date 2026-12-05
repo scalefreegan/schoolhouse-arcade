@@ -2348,6 +2348,20 @@ export const ART = {
       gold: { m: "#c98a1a", y: "#ffe066", c: "#fff3b0", k: "#4a2f06", s: "#b87a0c" },
     },
   },
+  // Rhyme Time's stage: what the jukebox plays as a rhyme is found.
+  note: {
+    rows: [
+      "....nn.",
+      "....nnn",
+      "....n.n",
+      "....n..",
+      "....n..",
+      ".nnnn..",
+      "nnnnn..",
+      ".nnn...",
+    ],
+    palettes: { gold: { n: "#ffd23f" }, violet: { n: "#b58cff" }, blue: { n: "#5ab8ff" } },
+  },
   // The Good Ear badge.
   ear: {
     rows: [

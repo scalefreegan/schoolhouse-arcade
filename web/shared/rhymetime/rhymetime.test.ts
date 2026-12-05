@@ -11,7 +11,7 @@ import type { AnswerInput } from "../play.ts";
 import { RULES } from "../rules.ts";
 import { SPEECH_DIR as SOUND_DIR, WORDS as SOUND_WORDS, LEVELS as SOUND_LEVELS, wordClip } from "../soundmachine/words.ts";
 import { pairKey, questionFor, roundPlan } from "./pick.ts";
-import { MAX_ANSWER_MS, MIN_ANSWER_MS, MODES, PICTURES, SKILLS, answerText, faultOf, pairOf, parseAnswer, pay, rhymeTimeRules, rightOf, settle, type Mode, type Question, type Skill } from "./rules.ts";
+import { MAX_ANSWER_MS, MIN_ANSWER_MS, MODES, PICTURES, SKILLS, answerText, faultOf, pairOf, parseAnswer, pay, rhymeTimeRules, rightOf, settle, type Mode, type Question, type Skill, DANCES, danceOf } from "./rules.ts";
 import { PACE, READ_DELAY_MS, REVEAL_WAIT_MS, TAP_WAIT_MS, advance, cutUnheard, readQuestion, ready, revealDone, startSession, waited, type Session } from "./session.ts";
 import { DOUBTFUL, LEVELS, LOOKALIKES, ROUND_QUESTIONS, SPEECH_DIR, WORDS, anchorsOf, doubtful, levelById, lookalike, nothingAlike, ownClips, partnersOf, rhymeOf, rhymes, sayUrl, tempting, wordById } from "./words.ts";
 
@@ -505,4 +505,9 @@ test("a round played as fast as the screen allows still takes longer on the wall
       assert.ok(claimed < wall, `${mode} ${how}: ${claimed} ms counted in ${wall} ms`);
     }
   assert.ok(PACE.right > MIN_ANSWER_MS && PACE.wrong > MIN_ANSWER_MS);
+});
+
+test("the dance grows with the run of rhymes found and is nothing for a miss: only something to see", () => {
+  assert.deepEqual(DANCES, ["sway", "bop", "twirl", "spin", "star"]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, -1, NaN, Infinity].map(danceOf), [null, "sway", "bop", "twirl", "spin", "star", "twirl", "spin", "star", "twirl", null, null, null]);
 });

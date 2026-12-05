@@ -244,6 +244,19 @@ mishears alone (bin, tin, hop, pet) it asks again beside another clip
 (`HEARD_BESIDE` in `scripts/speech/build.mjs`: each with "pin" after it)
 and its first guess must then be the two words.
 
+### A play of Spelling Hive moves its words
+
+Spelling Hive is judged against the player's list in use, read on the
+server (`spellingPlay` in `web/server/spelling.ts`), never against words
+the browser names. Its answers are text (`answers.given_text`): the rung
+asked and the letters made, `c:their` (copy), `f:` (fill), `x:` (fix),
+`s:` (spell). In the same transaction as the play, each word asked is moved
+in `spelling_progress` (`setRungs()`): the rungs are read again under the
+player's lock, so a round sent twice, or two rounds at once, cannot both
+climb from the same place. `GET /api/spelling?player=` gives a player's
+list in use with each word's rung, for their cabinet; it is not behind the
+PIN.
+
 ### Spelling lists are said when they are saved
 
 Spelling Hive's words are typed by a grown-up, so their clips cannot be

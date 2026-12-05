@@ -2004,15 +2004,196 @@ select.field {
   .wf-tray { max-width: 18rem; }
 }
 
+/* ---------- Spelling Hive ---------- */
+
+.sh-board {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: calc(var(--px) * 3);
+  padding-top: calc(var(--px) * 2);
+  letter-spacing: 0;
+}
+/* The comb: a cell for each of the round's words, as full as its rung, and
+   the player's character under the one being asked. Only something to see. */
+.sh-scene {
+  --cell: 2.75rem;
+  position: relative;
+  width: calc(var(--cells) * var(--cell));
+  max-width: 100%;
+  padding-bottom: 2.5rem;
+}
+.sh-cells {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sh-cells > li {
+  flex: 0 0 var(--cell);
+  display: flex;
+  justify-content: center;
+}
+.sh-cells > li[data-new="true"] > svg { animation: sh-fill 0.5s steps(1) 1; }
+.sh-keeper {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--at) * var(--cell) + (var(--cell) - 36px) / 2);
+  transition: left 0.5s steps(5);
+}
+.sh-keeper[data-turn="true"] .sw-face { transform: scaleX(-1); }
+@keyframes sh-fill {
+  0% { transform: scale(1.3); }
+  50% { transform: scale(0.9); }
+  100% { transform: none; }
+}
+
+.sh-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--px) * 6);
+  max-width: 100%;
+}
+/* Copy it: the word to look at, in the game's colour. */
+.sh-model {
+  color: var(--cyan);
+  font-size: clamp(2rem, 9vw, 4rem);
+  letter-spacing: 0.08em;
+}
+/* A place for each letter. They shrink together so the longest word fits a phone. */
+.sh-places {
+  --gap: calc(var(--px) * 2);
+  container-type: inline-size;
+  display: flex;
+  justify-content: center;
+  gap: var(--gap);
+  width: 100%;
+  max-width: 46rem;
+}
+.sh-box {
+  --edge: var(--line);
+  flex: 0 1 4rem;
+  min-width: 0;
+  height: 4.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: var(--tube);
+  color: var(--magenta);
+  font-family: var(--font-letters);
+  font-weight: 600;
+  line-height: 1;
+  text-transform: none;
+  font-size: min(3.25rem, calc(92cqw / var(--n)));
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--edge),
+    0 var(--px) 0 0 var(--edge),
+    calc(var(--px) * -1) 0 0 0 var(--edge),
+    var(--px) 0 0 0 var(--edge);
+}
+/* A letter the game put there (cyan); one the player made (magenta), which a tap takes back. */
+.sh-box[data-state="fixed"] { color: var(--cyan); }
+.sh-box[data-state="made"] {
+  --edge: var(--magenta);
+  background: var(--raised);
+}
+button.sh-box { cursor: pointer; }
+.sh-box[data-state="right"] {
+  --edge: var(--good);
+  color: var(--good);
+}
+.sh-board .sm-tried { min-height: 1.75rem; font-size: 1.75rem; letter-spacing: 0.2em; }
+.sh-tray { max-width: 40rem; }
+.sh-tray .sm-tile {
+  width: 4.25rem;
+  height: 4.25rem;
+  font-size: 3.25rem;
+}
+/* Spell it: the letters as a keyboard has them. */
+.sh-keys {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 2);
+  width: 100%;
+  max-width: 44rem;
+}
+.sh-keys > div {
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--px) * 1.5);
+}
+.sh-key {
+  --btn: var(--raised);
+  --lip: color-mix(in srgb, var(--line) 70%, black);
+  flex: 0 1 4rem;
+  min-width: 0;
+  height: 3.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: var(--btn);
+  color: var(--fg);
+  font-family: var(--font-letters);
+  font-weight: 600;
+  font-size: 2.25rem;
+  line-height: 1;
+  text-transform: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  box-shadow: 0 calc(var(--px) * 2) 0 0 var(--lip);
+}
+.sh-key:active:not(:disabled) { transform: translateY(calc(var(--px) * 2)); box-shadow: none; }
+.sh-key:disabled { opacity: 0.35; cursor: default; }
+.sh-key-wide { flex-basis: 6rem; }
+.sh-flip { transform: scaleX(-1); }
+.sh-board .sm-after { min-height: calc(var(--px) * 18); }
+
+/* The set-up screen's side: the whole list as a comb. */
+.sh-comb {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: calc(var(--px) * 3) calc(var(--px) * 2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sh-comb > li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--px);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 40rem) {
+  .sh-scene { --cell: 2.25rem; padding-bottom: 2.25rem; }
+  .sh-top { gap: calc(var(--px) * 3); }
+  .sh-box { height: 3.5rem; }
+  .sh-tray .sm-tile { width: 3.5rem; height: 3.5rem; font-size: 2.75rem; }
+  .sh-key { height: 3.5rem; font-size: 1.75rem; }
+  .sh-keys > div { gap: var(--px); }
+}
+@media (max-height: 43rem) {
+  .sh-scene { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .hop, .blink, .starfield, .card[data-state="wrong"], .lamp[data-state="now"], .sm-belt[data-run="true"], .sm-choice[data-state="wrong"], .rt-choice[data-state="wrong"], .sw-choice[data-state="wrong"], .wf-tray .sm-tile[data-state="wrong"], .sw-strip, .sw-runner, .sw-trick[data-trick], .gm-drop, .cc-stars, .cc-rider[data-hop="true"], .sm-line-belt[data-run="true"], .sm-line-row[data-new="true"], .sm-line-mach[data-on="true"], .rt-box[data-on="true"], .rt-dancer[data-dance], .wf-home[data-arrive="true"], .wf-yard > span[data-new="true"] > svg, .wf-walker .sw-trick[data-trick] { animation: none; }
+  .hop, .blink, .starfield, .card[data-state="wrong"], .lamp[data-state="now"], .sm-belt[data-run="true"], .sm-choice[data-state="wrong"], .rt-choice[data-state="wrong"], .sw-choice[data-state="wrong"], .wf-tray .sm-tile[data-state="wrong"], .sw-strip, .sw-runner, .sw-trick[data-trick], .gm-drop, .cc-stars, .cc-rider[data-hop="true"], .sm-line-belt[data-run="true"], .sm-line-row[data-new="true"], .sm-line-mach[data-on="true"], .rt-box[data-on="true"], .rt-dancer[data-dance], .wf-home[data-arrive="true"], .wf-yard > span[data-new="true"] > svg, .wf-walker .sw-trick[data-trick], .sh-cells > li[data-new="true"] > svg { animation: none; }
   .cc-burst > i { animation: none; opacity: 0; }
   .cc-blast { display: none; }
   .cc-sky[data-away="true"] > .cc-comet { visibility: visible; }
   .rt-notes > svg { animation: none; opacity: 0; }
   .wf-puff, .wf-smoke { animation: none; opacity: 0; }
   .wf-home[data-full="true"] .wf-smoke:first-child { opacity: 1; }
-  .wf-walker { transition: none; }
+  .wf-walker, .sh-keeper { transition: none; }
   .gm-fly { animation: none; opacity: 0; }
   .sm-tile:active:not(:disabled) { transform: none; }
   .pop { animation: none; opacity: 0; }

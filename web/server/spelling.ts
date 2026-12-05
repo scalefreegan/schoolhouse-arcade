@@ -1,18 +1,21 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { MAX_PLAYERS } from "../shared/roster.ts";
 import { cleanList } from "../shared/spellinghive/list.ts";
-import type { GrownupSpellingReply, SaveSpellingRequest, SpellingList } from "../shared/wire.ts";
+import { climbed, type HiveGiven } from "../shared/spellinghive/rules.ts";
+import type { GrownupSpellingReply, HiveReply, SaveSpellingRequest, SpellingList } from "../shared/wire.ts";
+import type { PlayExtra } from "./playextra.ts";
 import { lockArcade } from "../../scripts/db/arcades.ts";
 import { countInWindow } from "../../scripts/db/limits.ts";
-import { listPlayers, lockPlayer } from "../../scripts/db/players.ts";
-import { addClips, clipOf, clipsHeld, dropUnsaidClips, listsIn, saveList, type HiveList, type WordRow } from "../../scripts/db/spelling.ts";
+import { findPlayer, listPlayers, lockPlayer } from "../../scripts/db/players.ts";
+import { addClips, clipOf, clipsHeld, dropUnsaidClips, listOf, listsIn, saveList, setRungs, type HiveList, type WordRow } from "../../scripts/db/spelling.ts";
 import { speechKey } from "../../scripts/db/whole.ts";
 import { arcadeOf } from "./arcade.ts";
 import { rawDb, type Db } from "./db.ts";
-import { HttpError, isUuid, methodNotAllowed, pathSegments } from "./http.ts";
+import { HttpError, isUuid, methodNotAllowed, pathSegments, queryParams, sendJson } from "./http.ts";
 import { clipKey, makeClips, speechReady, type ToSay } from "./speech.ts";
 
 // Spelling Hive's lists and their voice.
+//   GET /api/spelling?player=        a player's own list in use, with each word's place on the ladder
 //   GET /api/spelling/clip/<key>     one of the arcade's spoken clips (an mp3)
 // and, behind the PIN (web/server/grownup.ts hands these on):
 //   GET /api/grownup/spelling        every player's list in use, and how far each word has been taken
@@ -94,13 +97,46 @@ export async function saveSpelling(db: Db, arcadeId: string, body: Partial<SaveS
   return grownupSpelling(db, arcadeId);
 }
 
+/**
+ * What a play of Spelling Hive is judged against and what it sets off
+ * (web/server/plays.ts): the words of the player's list in use, read before
+ * the play is judged; and, in the play's own transaction, each word asked
+ * moved on its ladder (shared/spellinghive/rules.ts climbed()). The rungs
+ * are read again there, under the player's lock, so two rounds cannot both
+ * climb from the same place.
+ */
+export const spellingPlay: PlayExtra = {
+  async given(db, playerId): Promise<HiveGiven> {
+    const list = await listOf(db, playerId);
+    if (!list) throw new HttpError(409, "There is no spelling list to play. A grown-up adds one.", "no_list");
+    return { words: list.words.map((w) => w.word) };
+  },
+  async after(tx, playerId, settled) {
+    const list = await listOf(tx, playerId);
+    const stood: Record<string, number> = Object.fromEntries((list?.words ?? []).map((w) => [w.word, w.rung]));
+    const now = climbed(stood, settled.answers);
+    // Only the words this play asked, and only those still on the list.
+    await setRungs(tx, playerId, Object.fromEntries(settled.answers.filter((a) => a.fact in stood).map((a) => [a.fact, now[a.fact]])));
+  },
+};
+
 const KEY = /^[0-9a-f]{32}$/;
 
 export async function handleSpelling(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const [what, key, ...rest] = pathSegments(req);
+  const db = rawDb();
+  if (what === undefined) {
+    // A player's own list, for their cabinet. Not behind the PIN: it is
+    // what the game asks, and the player's device must have it.
+    if (req.method !== "GET") return methodNotAllowed(res, "GET");
+    const arcade = await arcadeOf(req, db);
+    const id = queryParams(req).get("player");
+    if (!isUuid(id) || !(await findPlayer(db, arcade, id))) throw new HttpError(404, "no such player");
+    const list = await listOf(db, id);
+    return sendJson(res, 200, { list: list ? toList(list) : null } satisfies HiveReply);
+  }
   if (what !== "clip" || key === undefined || rest.length) throw new HttpError(404, "no such route");
   if (req.method !== "GET") return methodNotAllowed(res, "GET");
-  const db = rawDb();
   const arcade = await arcadeOf(req, db);
   const audio = KEY.test(key) ? await clipOf(db, arcade, key) : null;
   if (!audio) throw new HttpError(404, "no such clip");

@@ -21,6 +21,8 @@ export interface SetupExtras {
   unranked?: string;
   /** Something the player must see to before starting (the game needs sound, and it is off). Start waits for it. */
   notice?: ReactNode;
+  /** What stands beside the choices in place of the high scores (Spelling Hive: the hive), for a guest too. */
+  aside?: { title: string; body: ReactNode };
 }
 
 /**
@@ -28,16 +30,18 @@ export interface SetupExtras {
  * locked level is shown dark with what opens it. The table for the chosen
  * set-up sits beside the choices, so there is always a score to beat.
  */
-export function Setup({ game, progress, config, onChange, onStart, onExit, levelFace, unranked, notice }: { game: CabinetGame; progress: ProgressReply; config: PlayConfig; onChange: (c: PlayConfig) => void; onStart: () => void; onExit: () => void } & SetupExtras) {
+export function Setup({ game, progress, config, onChange, onStart, onExit, levelFace, unranked, notice, aside }: { game: CabinetGame; progress: ProgressReply; config: PlayConfig; onChange: (c: PlayConfig) => void; onStart: () => void; onExit: () => void } & SetupExtras) {
   const [board, setBoard] = useState<BoardReply | null>(null);
   const { levels, modes, skills } = game.rules;
   const mode = modes.find((m) => m.id === config.mode)!;
   const best = progress.bests.find((b) => b.level === config.level && b.mode === config.mode && b.skill === config.skill);
   // A guest has no high scores: nothing of theirs is kept, and nothing is asked.
   const guest = useGuest() !== null;
+  /** No table is shown: none is asked for. */
+  const noBoard = guest || !!aside;
 
   useEffect(() => {
-    if (guest) return;
+    if (noBoard) return;
     let live = true;
     getBoard(game.id, config).then(
       (b) => live && setBoard(b),
@@ -46,7 +50,7 @@ export function Setup({ game, progress, config, onChange, onStart, onExit, level
     return () => {
       live = false;
     };
-  }, [game.id, config, guest]);
+  }, [game.id, config, noBoard]);
 
   const pick = (patch: Partial<PlayConfig>) => {
     sfx.tap();
@@ -64,8 +68,9 @@ export function Setup({ game, progress, config, onChange, onStart, onExit, level
         {game.title}
       </h1>
 
-      <h2 className="font-display mt-5 mb-0 text-xs text-dim">Level</h2>
-      <div className={`mt-1 grid grid-cols-2 gap-3 ${COLUMNS[levels.length] ?? ""}`} role="group" aria-label="Level">
+      {/* A choice of one is no choice: its row is left out. */}
+      {levels.length > 1 && <h2 className="font-display mt-5 mb-0 text-xs text-dim">Level</h2>}
+      <div hidden={levels.length < 2} className={`mt-1 grid grid-cols-2 gap-3 ${COLUMNS[levels.length] ?? ""}`} role="group" aria-label="Level">
         {levels.map((l, i) => {
           const open = progress.open.includes(l.id);
           return (
@@ -95,8 +100,8 @@ export function Setup({ game, progress, config, onChange, onStart, onExit, level
 
       <div className="mt-4 grid gap-x-6 gap-y-4 lg:grid-cols-[3fr_2fr]">
         <div>
-          <h2 className="font-display m-0 text-xs text-dim">Game</h2>
-          <div className={`mt-1 grid grid-cols-2 gap-3 ${COLUMNS[modes.length] ?? ""}`} role="group" aria-label="Game">
+          {modes.length > 1 && <h2 className="font-display m-0 text-xs text-dim">Game</h2>}
+          <div hidden={modes.length < 2} className={`mt-1 grid grid-cols-2 gap-3 ${COLUMNS[modes.length] ?? ""}`} role="group" aria-label="Game">
             {modes.map((m) => (
               <button key={m.id} type="button" className="panel pick flex flex-col items-center gap-1" aria-pressed={config.mode === m.id} onClick={() => pick({ mode: m.id })}>
                 <span className="font-display text-xs text-cyan">{m.title}</span>
@@ -105,8 +110,8 @@ export function Setup({ game, progress, config, onChange, onStart, onExit, level
             ))}
           </div>
 
-          <h2 className="font-display mt-4 mb-0 text-xs text-dim">Skill</h2>
-          <div className="mt-1 grid grid-cols-2 gap-3" role="group" aria-label="Skill">
+          {skills.length > 1 && <h2 className="font-display mt-4 mb-0 text-xs text-dim">Skill</h2>}
+          <div hidden={skills.length < 2} className="mt-1 grid grid-cols-2 gap-3" role="group" aria-label="Skill">
             {skills.map((s) => (
               <button key={s.id} type="button" className="panel pick flex flex-col items-center gap-1" aria-pressed={config.skill === s.id} onClick={() => pick({ skill: s.id })}>
                 <span className="font-display text-xs text-cyan">{s.title}</span>
@@ -136,7 +141,12 @@ export function Setup({ game, progress, config, onChange, onStart, onExit, level
           </div>
         </div>
 
-        {guest ? (
+        {aside ? (
+          <div className="flex flex-col">
+            <h2 className="font-display m-0 text-xs text-dim">{aside.title}</h2>
+            <div className="panel mt-1 flex-1">{aside.body}</div>
+          </div>
+        ) : guest ? (
           <div className="flex flex-col">
             <h2 className="font-display m-0 text-xs text-dim">Guest</h2>
             <div className="panel mt-1 flex flex-1 items-center justify-center">

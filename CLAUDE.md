@@ -51,6 +51,9 @@ web/shared/wordfamilies/rules.ts  its one game (build), an answer as text, fault
 web/shared/wordfamilies/pick.ts   a round's two families and eight words, and each word's tray
 web/shared/wordfamilies/session.ts a round as events: next, pick, pause (the screen's reducer); PACE, REVEAL_WAIT_MS
 web/shared/spellinghive/list.ts  Spelling Hive: what a spelling list may be (cleanList(), wordsFrom()), what is said for a word, the ladder's rungs
+web/shared/spellinghive/rules.ts  its one game so far (practice), an answer as text (the rung and the letters made), climb() (the ladder), the sample list, and settle(): a play judged against a list handed in
+web/shared/spellinghive/pick.ts   a round's words (up to eight, those still climbing first) and what each rung shows (askFor(): letters shown, tiles)
+web/shared/spellinghive/session.ts a round as events: next, place, take, key, back, go, pause (the screen's reducer); PACE, REVEAL_WAIT_MS
 web/server/api.ts        wrap(), the route table (ROUTES) and apiDispatch(): all of /api as one handler (dev and hosted)
 web/server/vercel.ts     the hosted API: the Vercel function's entry (docs/HOSTING.md)
 scripts/vercel-build.mjs npm run vercel:build: the app and the bundled function as Vercel's Build Output API
@@ -67,7 +70,8 @@ web/server/players.ts    /api/players
 web/server/plays.ts      /api/plays: start a round, post a round, a high score table, a player's progress
 web/server/counter.ts    /api/counter: the Prize Counter as a player sees it (read-only)
 web/server/grownup.ts    /api/grownup: everything behind the PIN
-web/server/spelling.ts   /api/spelling/clip/<key>: an arcade's spoken clip; and, for /api/grownup/spelling, each player's list and saving one (its new words said first)
+web/server/spelling.ts   /api/spelling?player=: a player's list and each word's rung; /api/spelling/clip/<key>: an arcade's spoken clip; for /api/grownup/spelling, each player's list and saving one (its new words said first); spellingPlay: what a play of Spelling Hive is judged against and moves
+web/server/playextra.ts  PlayExtra: what a game adds to a play (what it is judged against, what it moves in the play's transaction)
 web/server/speech.ts     the arcade's voice at run time: makeClips() (Azure Speech; the key in the environment), setSpeech() for tests
 web/server/pin.ts        the PIN: its hash, the check, the lock after wrong tries
 web/server/clock.ts      a round's clock: the signed start the server checks a play against
@@ -90,6 +94,7 @@ web/src/games/soundmachine/  Sound Machine: SoundMachine (what it hands Cabinet)
 web/src/games/rhymetime/     Rhyme Time: RhymeTime (what it hands Cabinet), Round (the stage, the pictures, and Written: a word with its ending lit)
 web/src/games/sightwords/    Sight Word Sprint: SightWordSprint (what it hands Cabinet), Round (the words and the trail)
 web/src/games/wordfamilies/  Word Families: WordFamilies (what it hands Cabinet), Round (the house, the word and the tray)
+web/src/games/spellinghive/ Spelling Hive: SpellingHive (what it hands Cabinet, and the player's list), Round (the places, the tiles, the keyboard, the comb), Hive (a cell, the comb), words (the list as the screens hold it)
 web/src/games/NeedsSound.tsx the notice and the in-round box for a game that will not play with the sound off
 web/src/sprites/art.ts   every drawing, as rows of characters and palettes
 web/src/sprites/Sprite.tsx  <Sprite> and <AvatarSprite>
@@ -277,7 +282,7 @@ other rule here holds in both.
   `cat|hat|pin=pin`: the server checks the question was fair, then judges
   the pick) and for Sight Word Sprint (the four words shown and the pick,
   `the|you|is|my=you`, checked the same way) and for Word Families (the
-  tray of tiles shown and the pick, `b|c|h|m=c`, checked the same way). A game's `settle()` refuses the other kind. Split's gems are counted from the
+  tray of tiles shown and the pick, `b|c|h|m=c`, checked the same way). Spelling Hive's is the rung and the letters made, `c:their`. A game's `settle()` refuses the other kind. Split's gems are counted from the
   answers for the round's screens and never stored.
 - **Sound Machine, Rhyme Time, Sight Word Sprint and Word Families have no clock the player sees**, and nothing in them is
   scored on time. A word's time is still counted (at least `MIN_ANSWER_MS`)
@@ -339,8 +344,19 @@ other rule here holds in both.
   to four words, one after the other (`settle()`); a test deals every word on every level and
   skill. It will not start with the sound off. A word another game says is
   said with that game's clip; only its endings and own words are made for it.
+- **Spelling Hive's words are the player's own list**, so its rules cannot
+  hold them: `settle()` is handed the list (`given`), which the server reads
+  for the player before it judges (`spellingPlay.given()`), and a guest is
+  judged against `SAMPLE_WORDS`. An answer is the rung asked and the letters
+  made (`c:their`, `s:thier`), right when what was made is the word; a word
+  not on the list, or twice in a round, is refused. Each word asked moves on
+  its ladder in the play's own transaction (`spellingPlay.after()`,
+  `climb()`), read again under the player's lock: a round sent twice climbs
+  once. The rung is taken as sent and never pays for more than it shows. A
+  step down for a miss is the ladder's rule, and the only thing here a miss
+  costs. It will not start with the sound off, nor without a list.
 - **A cabinet's scene is only something to see** (Sight Word Sprint's
-  runner, Word Families' house, Rhyme Time's stage, Sound Machine's line,
+  runner, Word Families' house, Spelling Hive's comb, Rhyme Time's stage, Sound Machine's line,
   Comet Cards' sky): the player's own character, drawn from the
   session's state and never kept in it. Nothing is scored, paid or stored
   from a scene; a miss takes nothing away from it; it adds no wait (it moves

@@ -151,3 +151,16 @@ export async function dropUnsaidClips(db: Db, arcadeId: string): Promise<number>
     .returning({ key: spellingClips.key });
   return gone.length;
 }
+
+/**
+ * Move a player's words on the ladder: each to the rung given. Inside the
+ * transaction of the play that moved them, which holds the player's lock.
+ */
+export async function setRungs(tx: Db, playerId: string, rungs: Record<string, number>): Promise<void> {
+  const rows = Object.entries(rungs).map(([word, rung]) => ({ playerId, word, rung }));
+  if (!rows.length) return;
+  await tx
+    .insert(spellingProgress)
+    .values(rows)
+    .onConflictDoUpdate({ target: [spellingProgress.playerId, spellingProgress.word], set: { rung: sql`excluded.rung`, updatedAt: sql`now()` } });
+}

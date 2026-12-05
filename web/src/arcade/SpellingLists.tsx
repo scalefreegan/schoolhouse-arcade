@@ -167,7 +167,7 @@ export function SpellingLists({ pin, players }: { pin: string; players: GrownupP
   if (!players.length) return <p className="panel mt-1 text-dim">Add a player first: a spelling list is a player's.</p>;
   return (
     <>
-      <p className="mt-1 mb-0 text-dim">This week's spelling words, for Spelling Hive: a game on its way to the floor that asks each word with less help each time, up to hearing it and typing it. Lists saved now will be ready for it.</p>
+      <p className="mt-1 mb-0 text-dim">This week's spelling words, for Spelling Hive (in Reading): it asks each word with less help each time, up to hearing it and typing it.</p>
       {error && (
         <p role="alert" className="panel panel-cyan mt-2 text-cyan">
           {error}

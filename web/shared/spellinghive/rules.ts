@@ -25,18 +25,21 @@ import { RUNGS, TOP_RUNG, WORD_MAX, type Rung } from "./list.ts";
 
 export { MAX_ANSWER_MS, MIN_ANSWER_MS, countedMs } from "../soundmachine/rules.ts";
 
-/** practice: the list's words, each on its own rung. The only game, so far. */
-export type Mode = "practice";
+/** practice: some of the list's words, each on its own rung. test: every word, heard and typed. */
+export type Mode = "practice" | "test";
 
 /** Ids are stored on plays: never rename one. One level and one skill: the list is the level. */
 export const LEVELS: GameRules["levels"] = [{ id: "list", title: "My words", blurb: "This week's list" }];
-export const MODES: GameRules["modes"] = [{ id: "practice", title: "Practice", blurb: "Each word, a step at a time", board: null }];
+export const MODES: GameRules["modes"] = [
+  { id: "practice", title: "Practice", blurb: "Each word, a step at a time", board: null },
+  { id: "test", title: "Test", blurb: "Every word, typed", board: null },
+];
 export const SKILLS: GameRules["skills"] = [{ id: "hive", title: "Hive", blurb: "" }];
 
 /** The most words one Practice round asks. A shorter list is asked whole. */
 export const ROUND_WORDS = 8;
-/** How many words a Practice round of this list asks. */
-export const roundLength = (listed: number): number => Math.min(ROUND_WORDS, listed);
+/** How many words a round of this list asks: Practice up to ROUND_WORDS, the Test every one. */
+export const roundLength = (listed: number, mode: string = "practice"): number => (mode === "test" ? listed : Math.min(ROUND_WORDS, listed));
 
 /** A right answer, and what each right answer before it in a row adds. */
 export const POINTS = 100;
@@ -96,22 +99,25 @@ export function kindAt(rung: number): Rung {
 }
 
 /**
- * Where a word stands after one answer. Right: at least the rung above the
- * one it was asked on (never down: a word asked low on an old screen keeps
- * what it had). A miss: one rung down, and no lower than the bottom.
+ * Where a word stands after one answer.
+ * Practice: right is at least the rung above the one it was asked on (never
+ * down: a word asked low keeps what it had); a miss is one rung down, and no
+ * lower than the bottom.
+ * The Test: right is the top, from anywhere; a miss takes nothing.
  */
-export function climb(rung: number, kind: Rung, correct: boolean): number {
+export function climb(rung: number, kind: Rung, correct: boolean, mode: string = "practice"): number {
+  if (mode === "test") return correct ? TOP_RUNG : rung;
   if (!correct) return Math.max(0, rung - 1);
   return Math.min(TOP_RUNG, Math.max(rung, RUNGS.indexOf(kind) + 1));
 }
 
 /** Every word's place after a play's answers, from where each stood (a word not there stood at the bottom). */
-export function climbed(rungs: Record<string, number>, answers: { fact: string; given: unknown; correct?: boolean }[]): Record<string, number> {
+export function climbed(rungs: Record<string, number>, answers: { fact: string; given: unknown; correct?: boolean }[], mode: string = "practice"): Record<string, number> {
   const out = { ...rungs };
   for (const a of answers) {
     const read = typeof a.given === "string" ? parseAnswer(a.given) : null;
     if (!read) continue;
-    out[a.fact] = climb(out[a.fact] ?? 0, read.kind, a.correct ?? read.made === a.fact);
+    out[a.fact] = climb(out[a.fact] ?? 0, read.kind, a.correct ?? read.made === a.fact, mode);
   }
   return out;
 }
@@ -154,7 +160,8 @@ export function starsFor(right: number, asked: number): number {
  * was played on. Refused: a word the list does not hold, or one word twice;
  * more words than a round asks; an answer that is not a kind and letters; a
  * time that cannot be. A time under MIN_ANSWER_MS is counted as
- * MIN_ANSWER_MS. And a word asked on a rung above the one it stands on:
+ * MIN_ANSWER_MS. In the Test, an answer that was not typed from hearing.
+ * And in Practice a word asked on a rung above the one it stands on:
  * the rung decides what a right answer pays and how far the word climbs,
  * so it is the server's to say, not the screen's. A rung below is let be
  * (it pays no more, and climb() never lowers a word for a right answer).
@@ -165,7 +172,7 @@ export function starsFor(right: number, asked: number): number {
 export function settle(config: PlayConfig, inputs: AnswerInput[], given?: unknown): Settled {
   configOf(config);
   const listed = givenOf(given);
-  const asks = roundLength(listed.size);
+  const asks = roundLength(listed.size, config.mode);
   if (!Array.isArray(inputs) || inputs.length > asks) throw new RuleError("That is not a round of Spelling Hive.");
   const asked = new Set<string>();
   const answers: JudgedAnswer[] = [];
@@ -180,7 +187,9 @@ export function settle(config: PlayConfig, inputs: AnswerInput[], given?: unknow
     const text = input.given;
     const read = typeof text === "string" && text.length <= MADE_MAX + 2 ? parseAnswer(text) : null;
     if (!read) throw new RuleError("An answer must be how the word was asked and the letters made.");
-    if (stood !== null && RUNGS.indexOf(read.kind) > RUNGS.indexOf(kindAt(stood))) throw new RuleError(`"${fact}" is not that far up its ladder yet.`);
+    if (config.mode === "test") {
+      if (read.kind !== "spell") throw new RuleError("In the Test every word is typed.");
+    } else if (stood !== null && RUNGS.indexOf(read.kind) > RUNGS.indexOf(kindAt(stood))) throw new RuleError(`"${fact}" is not that far up its ladder yet.`);
     const ms = countedMs(input.ms);
     const correct = read.made === fact;
     answers.push({ fact, given: text as string, ms, correct });

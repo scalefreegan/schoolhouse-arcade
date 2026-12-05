@@ -9,7 +9,7 @@ import { RuleError } from "../play.ts";
 import { RULES } from "../rules.ts";
 import { sayUrl, wordById } from "../sightwords/words.ts";
 import { LIST_MAX, RUNGS, TOP_RUNG, WORD_MAX, cleanWord, type Rung } from "./list.ts";
-import { askFor, blanksFor, roundPlan } from "./pick.ts";
+import { askFor, blanksFor, roundPlan, testPlan } from "./pick.ts";
 import { KIND_CODE, MADE_MAX, MIN_ANSWER_MS, ROUND_WORDS, SAMPLE_WORDS, answerText, climb, climbed, kindAt, parseAnswer, pay, roundLength, settle, starsFor } from "./rules.ts";
 import { PACE, advance, lettersOf, madeOf, startSession, waited, type Session, type SessionEvent } from "./session.ts";
 
@@ -22,7 +22,7 @@ test("the game is listed, live, with rules; its ids are the ones stored on plays
   const game = GAMES.find((g) => g.id === "spelling-hive")!;
   assert.deepEqual([game.status, game.group], ["live", "reading"]);
   const rules = RULES["spelling-hive"];
-  assert.deepEqual([rules.levels.map((l) => l.id), rules.modes.map((m) => [m.id, m.board]), rules.skills.map((s) => s.id)], [["list"], [["practice", null]], ["hive"]]);
+  assert.deepEqual([rules.levels.map((l) => l.id), rules.modes.map((m) => [m.id, m.board]), rules.skills.map((s) => s.id)], [["list"], [["practice", null], ["test", null]], ["hive"]]);
   assert.deepEqual(KIND_CODE, { copy: "c", fill: "f", fix: "x", spell: "s" });
   assert.equal(new Set(SAMPLE_WORDS).size, SAMPLE_WORDS.length);
   for (const w of SAMPLE_WORDS) {
@@ -143,7 +143,7 @@ test("settle judges what was made against the word, for any rung, and refuses wh
   refused(() => settle(CONFIG, [{ fact: "their", given: `s:${"a".repeat(40)}`, ms: 1 }], given), /how the word was asked/);
   for (const ms of [-1, Number.NaN, 11 * 60_000]) refused(() => settle(CONFIG, [{ fact: "their", given: "s:their", ms }], given), /time is out of range/);
   refused(() => settle({ ...CONFIG, level: "a" }, [], given), /no level/);
-  refused(() => settle({ ...CONFIG, mode: "test" }, [], given), /no game/);
+  refused(() => settle({ ...CONFIG, mode: "quiz" }, [], given), /no game/);
   refused(() => settle({ ...CONFIG, skill: "easy" }, [], given), /no skill/);
   for (const none of [{ words: [] }, {}, null]) refused(() => settle(CONFIG, [], none), /no spelling list/);
 });
@@ -244,9 +244,45 @@ test("pausing stops the word's time; a pause while an answer is shown holds the 
   assert.deepEqual([back.phase, back.wantPause, back.seq], ["start", false, early.seq + 1]);
 });
 
+const TEST = { ...CONFIG, mode: "test" };
+
+test("the Test: every word of the list, each typed from hearing, whatever rung it stands on; right is the top and a miss takes nothing", () => {
+  const list = WORDS.map((word, i) => ({ word, rung: i % (TOP_RUNG + 1) }));
+  for (let seed = 1; seed <= 10; seed++) {
+    const plan = testPlan(list, seeded(seed));
+    assert.deepEqual(plan.map((p) => p.word).sort(), [...WORDS].sort());
+    assert.ok(plan.every((p) => p.kind === "spell"));
+  }
+  assert.deepEqual([roundLength(3, "test"), roundLength(10, "test"), roundLength(LIST_MAX, "test"), roundLength(10, "practice")], [3, 10, LIST_MAX, 8]);
+  assert.deepEqual([0, 2, 4].map((r) => climb(r, "spell", true, "test")), [4, 4, 4]);
+  assert.deepEqual([0, 2, 4].map((r) => climb(r, "spell", false, "test")), [0, 2, 4]);
+  assert.deepEqual(climbed({ their: 0, two: 3 }, [{ fact: "their", given: "s:their" }, { fact: "two", given: "s:too" }], "test"), { their: 4, two: 3 });
+
+  const given = { words: list };
+  const answers = WORDS.map((w, i) => ({ fact: w, given: `s:${i === 4 ? "x" : w}`, ms: 2000 }));
+  const all = settle(TEST, answers, given);
+  assert.deepEqual([all.right, all.wrong, all.finished, all.stars, all.board, pay(TEST, all)], [9, 1, true, 2, null, 18]);
+  assert.equal(settle(TEST, answers.slice(0, 8), given).finished, false, "eight of ten is not the whole Test");
+  refused(() => settle(TEST, [{ fact: "their", given: "c:their", ms: 1 }], given), /every word is typed/);
+  refused(() => settle(TEST, [{ fact: "night", given: "x:night", ms: 1 }], given), /every word is typed/);
+  refused(() => settle(TEST, [{ fact: "other", given: "s:other", ms: 1 }], given), /not a word on the list/);
+  refused(() => settle(TEST, [answers[0], answers[0]], given), /once in a round/);
+  // In Practice the same ten answers are too many, and a word low on its ladder may not be typed.
+  refused(() => settle(CONFIG, answers, given), /not a round/);
+
+  // What the screen plays is what the server scores, and the round fits the clock.
+  for (const ms of [0, 2500]) {
+    const { s, wall } = wholeRound(list, 11, (i) => i % 4 !== 1, ms, "test");
+    assert.equal(s.plan.length, WORDS.length);
+    const settled = settle(TEST, s.answers, given);
+    assert.deepEqual([settled.finished, settled.score, settled.right, settled.timeMs], [true, s.tally.score, s.tally.right, s.tally.ms]);
+    assert.ok(wall > settled.timeMs);
+  }
+});
+
 /** A whole round played through the session: each word made right, or missed, as `right` says. */
-function wholeRound(list: { word: string; rung: number }[], seed: number, right: (i: number) => boolean, ms = 2000) {
-  let s = startSession(list, seed);
+function wholeRound(list: { word: string; rung: number }[], seed: number, right: (i: number) => boolean, ms = 2000, mode = "practice") {
+  let s = startSession(list, seed, mode);
   let now = 0;
   const wall: number[] = [];
   while (s.phase !== "done") {

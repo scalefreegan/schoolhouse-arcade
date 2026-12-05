@@ -768,11 +768,18 @@ the top (left out on a short screen). Only something to see.
 With no list the cabinet says to ask a grown-up, and does not start. It
 needs sound.
 
-### The Test (later)
+### The Test (live)
 
-Any time: every word of the list by voice, typed. A word spelled right
-goes straight to the top; a miss shows the word and takes nothing away.
-Grown-ups shows each word's results.
+Any time, from the same set-up screen: every word of the list (up to
+twenty), by chance, each heard and typed with nothing shown, whatever rung
+it stands on. A word spelled right goes straight to the top of its ladder;
+a miss shows the word and takes nothing away, not even a rung. It pays as
+typing from hearing does (2 a word) and earns stars as a round does. A Test
+left part way is stored and paid for what was answered, not finished.
+
+Grown-ups, Spelling, shows each word with its cell (how far up the ladder
+it is) and, from the player's newest Test, what was typed for each word
+missed, with the day and how many were right.
 
 ### Writing by hand (later)
 

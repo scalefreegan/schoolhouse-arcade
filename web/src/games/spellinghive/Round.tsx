@@ -13,7 +13,8 @@ import { SoundOff } from "../NeedsSound.tsx";
 import { Cell } from "./Hive.tsx";
 import type { HiveWord } from "./words.ts";
 
-// One round: some of the list's words, each asked on the rung it stands on.
+// One round: some of the list's words, each asked on the rung it stands on
+// (Practice), or every one of them heard and typed (the Test).
 // What happens is decided by the session (shared/spellinghive/session.ts):
 // this file sends it events (a tile tapped, a key pressed, OK), says the
 // word, times what follows, and draws. It hands back the answers; the
@@ -36,8 +37,11 @@ const REVEAL_DELAY_MS = 380;
 
 const KEYS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 
-export function RoundScreen({ list, player, onDone, onQuit }: { list: HiveWord[]; player: Player; onDone: (answers: AnswerInput[]) => void; onQuit: () => void }) {
-  const [s, send] = useReducer(advance, null, () => startSession(list, seed()));
+/** More words than this (the Test of a long list) and the lamps along the top give way to a count. */
+const LAMPS_MAX = 10;
+
+export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: HiveWord[]; mode: string; player: Player; onDone: (answers: AnswerInput[]) => void; onQuit: () => void }) {
+  const [s, send] = useReducer(advance, null, () => startSession(list, seed(), mode));
   const { muted } = useArcade();
   /** The hear button glows while the word is said; remembered with its step (s.seq), so it does not outlive its word. */
   const [litAt, setLitAt] = useState(-1);
@@ -207,7 +211,7 @@ export function RoundScreen({ list, player, onDone, onQuit }: { list: HiveWord[]
   const total = s.plan.length;
   const rightAt = (i: number) => String(s.answers[i]?.given).split(":")[1] === s.plan[i].word;
   /** Where each of the round's words stands now: where it stood, or where its answer took it. */
-  const rungAt = (i: number) => (i < s.answers.length ? climb(s.plan[i].rung, s.plan[i].kind, rightAt(i)) : s.plan[i].rung);
+  const rungAt = (i: number) => (i < s.answers.length ? climb(s.plan[i].rung, s.plan[i].kind, rightAt(i), mode) : s.plan[i].rung);
   /** The cell the character stands by: the word being asked, or just answered. */
   const spot = Math.min(judged ? s.answers.length - 1 : s.answers.length, total - 1);
   const letters = lettersOf(s);
@@ -226,13 +230,22 @@ export function RoundScreen({ list, player, onDone, onQuit }: { list: HiveWord[]
           Score
           <b className="glow text-magenta">{fmtScore(s.tally.score)}</b>
         </p>
-        <ol className="m-0 flex list-none gap-1 p-0 sm:gap-2" aria-label={`Word ${Math.min(s.answers.length + (judged ? 0 : 1), total)} of ${total}`}>
-          {s.plan.map((_, i) => {
-            const done = i < s.answers.length;
-            const good = done && rightAt(i);
-            return <li key={i} className="lamp" data-state={done ? (good ? "right" : "wrong") : i === s.answers.length && !judged && s.phase !== "done" ? "now" : "off"} aria-label={done ? `${i + 1}: ${good ? "right" : "missed"}` : undefined} />;
-          })}
-        </ol>
+        {total > LAMPS_MAX ? (
+          <p className="readout m-0" aria-label={`Word ${Math.min(s.answers.length + (judged ? 0 : 1), total)} of ${total}`}>
+            Word
+            <b className="glow text-cyan">
+              {Math.min(s.answers.length + (judged ? 0 : 1), total)}/{total}
+            </b>
+          </p>
+        ) : (
+          <ol className="m-0 flex list-none gap-1 p-0 sm:gap-2" aria-label={`Word ${Math.min(s.answers.length + (judged ? 0 : 1), total)} of ${total}`}>
+            {s.plan.map((_, i) => {
+              const done = i < s.answers.length;
+              const good = done && rightAt(i);
+              return <li key={i} className="lamp" data-state={done ? (good ? "right" : "wrong") : i === s.answers.length && !judged && s.phase !== "done" ? "now" : "off"} aria-label={done ? `${i + 1}: ${good ? "right" : "missed"}` : undefined} />;
+            })}
+          </ol>
+        )}
         <button type="button" className="btn btn-quiet" onClick={() => send({ type: "pause", now: performance.now() })} aria-label="Pause">
           II
         </button>

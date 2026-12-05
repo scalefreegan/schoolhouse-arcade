@@ -239,7 +239,7 @@ async function postPlay(req: IncomingMessage, res: ServerResponse): Promise<void
   if (!open.includes(config.level)) throw new HttpError(403, "That level is still locked.");
   // Round ids are stored lower case (a uuid column); the clock was signed so.
   const round: RoundOf = { playerId, gameId, roundId: body.roundId.toLowerCase() };
-  sendJson(res, 201, await settlePlay(db, arcade, rules, playerId, { gameId, ...config }, settled, body.roundId, clockCheck(round, body.clock, settled), extra && ((tx) => extra.after(tx, playerId, settled))));
+  sendJson(res, 201, await settlePlay(db, arcade, rules, playerId, { gameId, ...config }, settled, body.roundId, clockCheck(round, body.clock, settled), extra && ((tx) => extra.after(tx, playerId, settled, config))));
 }
 
 export async function handlePlays(req: IncomingMessage, res: ServerResponse): Promise<void> {

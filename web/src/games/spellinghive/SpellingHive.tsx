@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { AnswerInput } from "../../../shared/play.ts";
+import type { AnswerInput, PlayConfig } from "../../../shared/play.ts";
 import { climbed, parseAnswer, spellingHiveRules } from "../../../shared/spellinghive/rules.ts";
 import { ApiError, getHive } from "../../api/client.ts";
 import { setGuestRungs, useGuest } from "../../guest.ts";
@@ -104,8 +104,8 @@ export function SpellingHive(props: GameProps) {
    * own. A guest's is kept for the visit.
    */
   const moved = useCallback(
-    (answers: AnswerInput[]) => {
-      const now = climbed(Object.fromEntries(playing.current.map((w) => [w.word, w.rung])), answers);
+    (answers: AnswerInput[], config: PlayConfig) => {
+      const now = climbed(Object.fromEntries(playing.current.map((w) => [w.word, w.rung])), answers, config.mode);
       if (guest) return setGuestRungs(now);
       setHeld((h) => (h.at === "ready" && h.words ? { at: "ready", words: h.words.map((w) => ({ ...w, rung: now[w.word] ?? w.rung })) } : h));
       load();
@@ -136,9 +136,10 @@ export function SpellingHive(props: GameProps) {
       prepare={prepare}
       blocked={muted || !words}
       setup={{ hideSingles: true, ...(notice ? { notice } : {}), aside: { title: "My hive", body: words ? <Comb words={words} /> : <p className="m-0 text-center text-dim">No words yet.</p> } }}
-      round={({ key, onDone, onQuit }) => (
+      round={({ key, config, onDone, onQuit }) => (
         <RoundScreen
           key={key}
+          mode={config.mode}
           player={props.player}
           list={playing.current}
           onDone={onDone}

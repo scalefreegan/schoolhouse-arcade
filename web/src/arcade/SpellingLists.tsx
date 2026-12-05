@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { LIST_MAX, LIST_MIN, SENTENCE_MAX, WORD_MAX, cleanList, cleanSentence, cleanWord, wordsFrom } from "../../shared/spellinghive/list.ts";
-import { clipUrl, type GrownupPlayer, type GrownupSpellingReply, type SpellingList, type SpellingWord } from "../../shared/wire.ts";
+import { LIST_MAX, LIST_MIN, SENTENCE_MAX, TOP_RUNG, WORD_MAX, cleanList, cleanSentence, cleanWord, wordsFrom } from "../../shared/spellinghive/list.ts";
+import { clipUrl, type GrownupPlayer, type GrownupSpellingReply, type SpellingList, type SpellingTest, type SpellingWord } from "../../shared/wire.ts";
 import { ApiError, getSpelling, saveSpelling } from "../api/client.ts";
+import { Cell } from "../games/spellinghive/Hive.tsx";
 import { say } from "../speech.ts";
 import { AvatarSprite, Sprite } from "../sprites/Sprite.tsx";
 
@@ -130,6 +131,38 @@ function Editor({ player, others, list, busy, onSave, onCancel }: { player: Grow
   );
 }
 
+/** ". Last test 3 Dec: 5 of 6 right", counting only words still on the list; nothing if no test asked any of them. */
+function tested(list: SpellingList, test: SpellingTest | undefined): string {
+  const asked = list.words.flatMap((w) => (test?.words[w.word] ? [test.words[w.word]] : []));
+  return test && asked.length ? `. Last test ${day(test.at)}: ${asked.filter((a) => a.correct).length} of ${asked.length} right` : "";
+}
+
+/**
+ * A list as a grown-up reads it: each word with its cell of the hive (how
+ * far up the ladder it is), and, for a word missed in the newest Test, what
+ * was typed.
+ */
+function Words({ list, test }: { list: SpellingList; test: SpellingTest | undefined }) {
+  return (
+    <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
+      {list.words.map((w) => {
+        const last = test?.words[w.word];
+        return (
+          <li key={w.word} className="flex max-w-full flex-wrap items-center gap-x-1" aria-label={`${w.word}: ${Math.min(w.rung, TOP_RUNG)} of ${TOP_RUNG}${last ? (last.correct ? ", right in the test" : `, typed ${last.made} in the test`) : ""}`}>
+            <Cell rung={w.rung} size={20} />
+            <span className="sm-letter">{w.word}</span>
+            {last && !last.correct && (
+              <span className="text-dim">
+                (typed <span className="sm-letter">{last.made}</span>)
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function SpellingLists({ pin, players }: { pin: string; players: GrownupPlayer[] }) {
   const [data, setData] = useState<GrownupSpellingReply | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -198,9 +231,10 @@ export function SpellingLists({ pin, players }: { pin: string; players: GrownupP
                 <span className="min-w-40 flex-1">
                   {list ? (
                     <>
-                      <span className="sm-letter">{list.words.map((w) => w.word).join("  ")}</span>
+                      <Words list={list} test={data.tests[p.id]} />
                       <span className="block text-dim">
                         {list.words.length} words, since {day(list.startedAt)}
+                        {tested(list, data.tests[p.id])}
                       </span>
                     </>
                   ) : (

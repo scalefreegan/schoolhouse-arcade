@@ -193,6 +193,34 @@ export async function recentAnswers(db: Db, playerId: string, gameId: string, li
     .limit(limit);
 }
 
+export interface LatestPlay {
+  at: Date;
+  answers: { fact: string; given: string | null; correct: boolean }[];
+}
+
+/**
+ * Each player's newest play of one game and mode in an arcade, with its
+ * answers as text, by player id: what Grown-ups shows of a spelling test.
+ * One query for the whole arcade.
+ */
+export async function latestIn(db: Db, arcadeId: string, gameId: string, mode: string): Promise<Record<string, LatestPlay>> {
+  const newest = db
+    .selectDistinctOn([plays.playerId], { id: plays.id, playerId: plays.playerId, at: plays.createdAt })
+    .from(plays)
+    .innerJoin(players, eq(players.id, plays.playerId))
+    .where(and(eq(players.arcadeId, arcadeId), isNull(players.retiredAt), eq(plays.gameId, gameId), eq(plays.mode, mode)))
+    .orderBy(plays.playerId, desc(plays.id))
+    .as("newest");
+  const rows = await db
+    .select({ playerId: newest.playerId, at: newest.at, fact: answers.fact, given: answers.givenText, correct: answers.correct })
+    .from(newest)
+    .innerJoin(answers, eq(answers.playId, newest.id))
+    .orderBy(asc(answers.id));
+  const out: Record<string, LatestPlay> = {};
+  for (const r of rows) (out[r.playerId] ??= { at: r.at, answers: [] }).answers.push({ fact: r.fact, given: r.given, correct: r.correct });
+  return out;
+}
+
 /** The levels of a game a grown-up has opened for a player by hand. */
 export async function opensOf(db: Db, playerId: string, gameId: string): Promise<string[]> {
   const rows = await db.select({ level: levelOpens.level }).from(levelOpens).where(and(eq(levelOpens.playerId, playerId), eq(levelOpens.gameId, gameId)));

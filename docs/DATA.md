@@ -35,7 +35,15 @@ uses, which is why an id never changes once live. Mirrors Lean Into It's `docs/D
 | `redemptions` | a prize handed over, with its name and price on the day | `scripts/db/prizes.ts` |
 | `settings` | one of the server's own settings, shared by every arcade: the key round clocks are signed with when `ARCADE_CLOCK_SECRET` is not set, and `keep_awake`: the time of the last twice-weekly write that keeps a Free Supabase project from pausing (`docs/HOSTING.md`) | `scripts/db/settings.ts`; `keep_awake` by `scripts/db/keep-awake.mjs` |
 | `pin_guards` | an arcade's wrong PIN tries in a row, and until when its PIN is locked (migration `0008`; in the database so every server instance sees it) | `scripts/db/limits.ts` |
-| `rate_windows` | how many times one thing happened in one window of time: today rounds a player started in a minute (old windows are deleted as new ones are counted) | `scripts/db/limits.ts` |
+| `rate_windows` | how many times one thing happened in one window of time: rounds a player started in a minute, and spoken clips made for an arcade in a day (old windows are deleted as new ones are counted) | `scripts/db/limits.ts` |
+| `spelling_lists` | a player's spelling list for Spelling Hive, typed by a grown-up behind the PIN. One is in use (`retired_at` null, a unique index); starting a new week retires it, and it is kept (migration `0011`) | `scripts/db/spelling.ts` |
+| `spelling_words` | one word of a list, in the order typed: its spelling (lower case), the sentence said with it if any, and the keys of the clips that say them | `scripts/db/spelling.ts` |
+| `spelling_progress` | how far a player has taken a word up the ladder (`rung`, 0 to 4) and whether it has been written by hand since (`sealed`). Keyed by player and word, not by list: a word that comes back keeps its place | `scripts/db/spelling.ts` |
+| `spelling_clips` | an mp3 of one word or sentence, made for one arcade when a list was saved. `key` is a hash of the voice and the text, so a word on forty lists is made and kept once; a clip no list says any more is deleted on the next save | `scripts/db/spelling.ts` |
+
+The four spelling tables have row level security turned on in their own
+migration (no policy: only the server's role, their owner, reads them), so
+that does not rest on a setting of the host.
 
 The high score tables are queries over `plays`. Which card comes next is
 worked out from a player's latest `answers`.
@@ -235,6 +243,23 @@ cannot hold an ending to a word, so it only measures it; four words it
 mishears alone (bin, tin, hop, pet) it asks again beside another clip
 (`HEARD_BESIDE` in `scripts/speech/build.mjs`: each with "pin" after it)
 and its first guess must then be the two words.
+
+### Spelling lists are said when they are saved
+
+Spelling Hive's words are typed by a grown-up, so their clips cannot be
+made ahead of time. `PUT /api/grownup/spelling` (behind the PIN) sends each
+word and sentence the arcade has not had said before to the same voice
+(`web/server/speech.ts`: Azure Speech, `en-US-SaraNeural`, an mp3 at 24 kHz
+and 48 kbit/s as it comes, with none of the cutting `speech:build` does),
+and keeps the list only if every clip came back. The clips are rows
+(`spelling_clips`), served by `GET /api/spelling/clip/<key>` to the
+arcade's own devices, and cached there for good: a key names its sound. An
+arcade may have 400 new clips made in a day (`CLIPS_PER_DAY`), counted in
+`rate_windows` only for clips that were made. The server needs
+`AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION` (`docs/HOSTING.md`); without
+them a list cannot be saved, and the editor says so. What is sent is the
+text a grown-up typed and nothing else; tests use a stand-in (`setSpeech()`)
+and never call out.
 
 ## Setup
 

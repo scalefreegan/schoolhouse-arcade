@@ -66,6 +66,18 @@ Site URL and Redirect URLs list the site's origin (the emailed link comes
 back to `/?code=…`); the email template shows `{{ .Token }}` as well as the
 link, so a tablet whose Mail opens another browser can type the code.
 
+Spelling Hive's lists are said by the arcade's voice when a grown-up saves
+one (`docs/DATA.md`, "Spelling lists are said when they are saved"). That
+needs two more, for **Production** only, the key marked **Sensitive**:
+
+| Variable | What |
+|---|---|
+| `AZURE_SPEECH_KEY` | a key of the Azure Speech resource the other games' clips were made with. A secret: only in Vercel, never in the repo, a bead or a chat |
+| `AZURE_SPEECH_REGION` | that resource's region, as Azure writes it (`eastus`) |
+
+Without them everything else works; saving a spelling list answers 503
+("the arcade's voice is not set up") and nothing is saved.
+
 The round clock's secret adds one more; its bead says which.
 
 No boot check runs in the function: migrations reach production from CI

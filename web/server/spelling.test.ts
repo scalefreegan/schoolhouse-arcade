@@ -1,0 +1,211 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { clipUrl, type ErrorReply, type GrownupSpellingReply, type Player } from "../shared/wire.ts";
+import { createArcade, homeArcade } from "../../scripts/db/arcades.ts";
+import { countInWindow } from "../../scripts/db/limits.ts";
+import { speechKey } from "../../scripts/db/whole.ts";
+import { freshDb } from "../../scripts/tests/testdb.mjs";
+import { wrap } from "./api.ts";
+import { setArcadeResolver } from "./arcade.ts";
+import { setDb } from "./db.ts";
+import { handleGrownup } from "./grownup.ts";
+import { handlePlayers } from "./players.ts";
+import { clipKey, setSpeech, speechReady, ssmlOf, type ToSay } from "./speech.ts";
+import { CLIPS_PER_DAY, handleSpelling, saveSpelling } from "./spelling.ts";
+import { request } from "./testhttp.ts";
+
+// Spelling Hive's lists, through the real routes on an in-process PGlite.
+// The voice is a stand-in: no test calls the speech service.
+
+const grownup = wrap(handleGrownup);
+const players = wrap(handlePlayers);
+const spelling = wrap(handleSpelling);
+type Reply<T> = T & ErrorReply;
+const ARCADE_HEADER = "x-test-arcade";
+const PIN = "4821";
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+async function arcade(t: { after: (fn: () => unknown) => void }) {
+  const fresh = await freshDb();
+  setDb(fresh.db);
+  /** Everything the voice was asked to say, in order. */
+  const said: ToSay[] = [];
+  let down = false;
+  setSpeech(async (say) => {
+    if (down) throw new Error("the voice is down");
+    said.push(say);
+    return new TextEncoder().encode(`mp3:${say.kind}:${say.text}`);
+  });
+  // The key of whoever runs the tests must never be used by one.
+  const kept = { key: process.env.AZURE_SPEECH_KEY, region: process.env.AZURE_SPEECH_REGION };
+  delete process.env.AZURE_SPEECH_KEY;
+  delete process.env.AZURE_SPEECH_REGION;
+  const home = (await homeArcade(fresh.db))!;
+  const club = (await createArcade(fresh.db, { kind: "household", name: "Chess Club", owner: randomUUID() })).id;
+  setArcadeResolver(async (req) => {
+    const named = req.headers[ARCADE_HEADER];
+    return typeof named === "string" ? named : home;
+  });
+  t.after(async () => {
+    setSpeech(null);
+    if (kept.key !== undefined) process.env.AZURE_SPEECH_KEY = kept.key;
+    if (kept.region !== undefined) process.env.AZURE_SPEECH_REGION = kept.region;
+    setArcadeResolver(null);
+    setDb(null);
+    await fresh.close();
+  });
+  const as = (a: string, pin = true): Record<string, string> => ({ host: "localhost:38900", "x-schoolhouse-arcade": "1", [ARCADE_HEADER]: a, ...(pin ? { "x-grownup-pin": PIN } : {}) });
+  for (const a of [home, club]) assert.equal((await request(grownup, "POST", "/pin", { pin: PIN }, as(a, false))).status, 200);
+  const join = async (a: string, name: string) => (await request<Player>(players, "POST", "/", { name, avatar: "rex" }, as(a, false))).body.id;
+  const save = (a: string, body: unknown, pin = true) => request<Reply<GrownupSpellingReply>>(grownup, "PUT", "/spelling", body, as(a, pin));
+  const read = (a: string, pin = true) => request<Reply<GrownupSpellingReply>>(grownup, "GET", "/spelling", undefined, as(a, pin));
+  const clip = (a: string, key: string) => request<Uint8Array & ErrorReply>(spelling, "GET", `/clip/${key}`, undefined, as(a, false));
+  const count = async (table: string) => Number(((await fresh.query(`select count(*)::int as n from ${table}`)) as { n: number }[])[0].n);
+  return { ...fresh, home, club, as, join, save, read, clip, count, said, setDown: (v: boolean) => (down = v) };
+}
+
+const WEEK = [{ word: "their", sentence: "Their dog is big." }, { word: "there" }, { word: "two", sentence: "I have two cats." }];
+const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+
+test("a list is saved for several players at once; each new word and sentence is said once, and kept", async (t) => {
+  const { home, join, save, read, clip, count, said } = await arcade(t);
+  const [pip, max] = [await join(home, "PIP"), await join(home, "MAX")];
+  const saved = await save(home, { playerIds: [pip, max], words: WEEK, fresh: false });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(said.map((s) => `${s.kind}:${s.text}`).sort(), ["sentence:I have two cats.", "sentence:Their dog is big.", "word:their", "word:there", "word:two"], "five clips, though two players have the list");
+  assert.equal(saved.body.voice, true);
+  for (const id of [pip, max]) {
+    const list = saved.body.lists[id];
+    assert.deepEqual(list.words.map((w) => [w.word, w.sentence, w.rung, w.sealed]), [["their", "Their dog is big.", 0, false], ["there", null, 0, false], ["two", "I have two cats.", 0, false]]);
+    assert.deepEqual(list.words.map((w) => [w.clip, w.sentenceClip]), [
+      [clipKey({ text: "their", kind: "word" }), clipKey({ text: "Their dog is big.", kind: "sentence" })],
+      [clipKey({ text: "there", kind: "word" }), null],
+      [clipKey({ text: "two", kind: "word" }), clipKey({ text: "I have two cats.", kind: "sentence" })],
+    ]);
+  }
+  assert.deepEqual((await read(home)).body.lists, saved.body.lists);
+  assert.equal(await count("spelling_clips"), 5);
+  // Each clip is served as the sound it is.
+  const their = saved.body.lists[pip].words[0];
+  const got = await clip(home, their.clip);
+  assert.equal(got.status, 200);
+  assert.equal(text(got.body), "mp3:word:their");
+  assert.equal(text((await clip(home, their.sentenceClip!)).body), "mp3:sentence:Their dog is big.");
+  assert.equal(clipUrl(their.clip), `/api/spelling/clip/${their.clip}`);
+});
+
+test("a word already said is not said again; a list put right stays the same list, and a clip nothing says is dropped", async (t) => {
+  const { home, join, save, count, said, query } = await arcade(t);
+  const pip = await join(home, "PIP");
+  await save(home, { playerIds: [pip], words: WEEK, fresh: false });
+  const listId = async () => ((await query(`select id::text as id from spelling_lists where player_id = $1 and retired_at is null`, [pip])) as { id: string }[]).map((r) => r.id);
+  const [first] = await listId();
+  said.length = 0;
+
+  assert.equal((await save(home, { playerIds: [pip], words: WEEK, fresh: false })).status, 200);
+  assert.equal(said.length, 0, "the same list: nothing new to say");
+
+  // A sentence reworded and a word swapped: two new clips, two that nothing says any more.
+  const fixed = [{ word: "their", sentence: "Their cat is small." }, { word: "there" }, { word: "too" }];
+  const again = await save(home, { playerIds: [pip], words: fixed, fresh: false });
+  assert.deepEqual(said.map((s) => s.text).sort(), ["Their cat is small.", "too"]);
+  assert.deepEqual(again.body.lists[pip].words.map((w) => w.word), ["their", "there", "too"]);
+  assert.deepEqual(await listId(), [first], "put right in place");
+  assert.equal(await count("spelling_lists"), 1);
+  assert.equal(await count("spelling_clips"), 4, "their, there, too, and the new sentence");
+});
+
+test("a new week retires the list in use and keeps it, with its clips", async (t) => {
+  const { home, join, save, read, count, query } = await arcade(t);
+  const pip = await join(home, "PIP");
+  await save(home, { playerIds: [pip], words: WEEK, fresh: true });
+  await query(`insert into spelling_progress (player_id, word, rung) values ($1, 'there', 3)`, [pip]);
+  const next = await save(home, { playerIds: [pip], words: [{ word: "there" }, { word: "ship" }, { word: "fish" }], fresh: true });
+  assert.equal(next.status, 200);
+  assert.deepEqual(next.body.lists[pip].words.map((w) => [w.word, w.rung]), [["there", 3], ["ship", 0], ["fish", 0]], "a word that comes back keeps its place on the ladder");
+  assert.deepEqual(await query(`select (retired_at is null) as in_use, count(*)::int as n from spelling_lists group by 1 order by 1`), [{ in_use: false, n: 1 }, { in_use: true, n: 1 }]);
+  assert.equal(await count("spelling_clips"), 7, "last week's five are still said by the list that was kept");
+  assert.deepEqual(Object.keys((await read(home)).body.lists), [pip]);
+});
+
+test("nothing is saved without the PIN, for another arcade's player, or of a list that is not one", async (t) => {
+  const { home, club, join, save, read, count, said } = await arcade(t);
+  const pip = await join(home, "PIP");
+  const roo = await join(club, "ROO");
+  assert.equal((await save(home, { playerIds: [pip], words: WEEK, fresh: false }, false)).status, 401);
+  assert.equal((await read(home, false)).status, 401);
+  assert.equal((await save(home, { playerIds: [roo], words: WEEK, fresh: false })).status, 404, "another arcade's player");
+  assert.equal((await save(home, { playerIds: [pip, roo], words: WEEK, fresh: false })).status, 404, "one of ours and one of theirs: none");
+  assert.equal((await save(home, { playerIds: [randomUUID()], words: WEEK, fresh: false })).status, 404);
+  for (const playerIds of [[], undefined, "all", [7]]) assert.ok([400, 404].includes((await save(home, { playerIds, words: WEEK, fresh: false })).status), JSON.stringify(playerIds));
+  for (const words of [[], [{ word: "cat" }, { word: "hat" }], [{ word: "cat" }, { word: "hat" }, { word: "cat" }], [{ word: "cat" }, { word: "hat" }, { word: "<b>" }], [{ word: "cat", sentence: "<break/>" }, { word: "hat" }, { word: "bat" }], "cat hat bat"]) {
+    const bad = await save(home, { playerIds: [pip], words, fresh: false });
+    assert.equal(bad.status, 400, JSON.stringify(words));
+    assert.ok(bad.body.error.length > 10, "with a sentence saying why");
+  }
+  assert.equal(said.length, 0, "nothing was said for any of them");
+  assert.deepEqual([await count("spelling_lists"), await count("spelling_words"), await count("spelling_clips")], [0, 0, 0]);
+  assert.equal((await request(grownup, "POST", "/spelling", {}, { host: "localhost:38900", "x-schoolhouse-arcade": "1", [ARCADE_HEADER]: home, "x-grownup-pin": PIN })).status, 405);
+});
+
+test("a clip is its own arcade's: another arcade asking for the same key gets nothing", async (t) => {
+  const { home, club, join, save, clip } = await arcade(t);
+  const pip = await join(home, "PIP");
+  const saved = await save(home, { playerIds: [pip], words: WEEK, fresh: false });
+  const key = saved.body.lists[pip].words[0].clip;
+  assert.equal((await clip(home, key)).status, 200);
+  assert.equal((await clip(club, key)).status, 404);
+  for (const bad of ["nope", "../../etc/passwd", key.toUpperCase(), `${key}0`]) assert.equal((await clip(home, bad)).status, 404, bad);
+  assert.equal((await request(spelling, "GET", "/", undefined, { host: "localhost:38900", "x-schoolhouse-arcade": "1" })).status, 404);
+  assert.equal((await request(spelling, "POST", `/clip/${key}`, {}, { host: "localhost:38900", "x-schoolhouse-arcade": "1" })).status, 405);
+  // The same word in the other arcade is that arcade's own clip.
+  const roo = await join(club, "ROO");
+  await save(club, { playerIds: [roo], words: WEEK, fresh: false });
+  assert.equal((await clip(club, key)).status, 200);
+});
+
+test("when the voice fails, or there is none, nothing is saved and nothing is counted against the day", async (t) => {
+  const { home, join, save, count, setDown, db } = await arcade(t);
+  const pip = await join(home, "PIP");
+  setDown(true);
+  const failed = await save(home, { playerIds: [pip], words: WEEK, fresh: false });
+  assert.equal(failed.status, 500, "a stand-in that throws is this server's error; the real voice answers 502 with a sentence");
+  assert.deepEqual([await count("spelling_lists"), await count("spelling_clips")], [0, 0]);
+  assert.equal(await countInWindow(db, speechKey(home), DAY_MS, Date.now(), 0), 0);
+
+  // No stand-in and no key: the server says the voice is not set up, and the editor is told so.
+  setSpeech(null);
+  assert.equal(speechReady(), false);
+  const none = await save(home, { playerIds: [pip], words: WEEK, fresh: false });
+  assert.deepEqual([none.status, none.body.code], [503, "no_voice"]);
+  assert.deepEqual([await count("spelling_lists"), await count("spelling_clips")], [0, 0]);
+  assert.equal((await request<GrownupSpellingReply>(grownup, "GET", "/spelling", undefined, { host: "localhost:38900", "x-schoolhouse-arcade": "1", [ARCADE_HEADER]: home, "x-grownup-pin": PIN })).body.voice, false);
+});
+
+test("an arcade's new clips in a day have a ceiling; words already said do not count", async (t) => {
+  const { home, join, db, said, count } = await arcade(t);
+  const pip = await join(home, "PIP");
+  const now = Date.now();
+  await saveSpelling(db, home, { playerIds: [pip], words: WEEK, fresh: false }, now);
+  assert.equal(await countInWindow(db, speechKey(home), DAY_MS, now, 0), 5);
+  await countInWindow(db, speechKey(home), DAY_MS, now, CLIPS_PER_DAY - 5 - 2);
+  said.length = 0;
+  // Three new words is one too many for today.
+  await assert.rejects(saveSpelling(db, home, { playerIds: [pip], words: [{ word: "ship" }, { word: "fish" }, { word: "dish" }], fresh: false }, now), (e: { status?: number }) => e.status === 429);
+  assert.equal(said.length, 0);
+  assert.equal(await count("spelling_clips"), 5);
+  // Two are not, and the list already said costs nothing.
+  await saveSpelling(db, home, { playerIds: [pip], words: [{ word: "their" }, { word: "ship" }, { word: "fish" }], fresh: false }, now);
+  assert.deepEqual(said.map((s) => s.text).sort(), ["fish", "ship"]);
+  await saveSpelling(db, home, { playerIds: [pip], words: [{ word: "their" }, { word: "ship" }, { word: "fish" }], fresh: false }, now);
+  // Tomorrow is another day.
+  await saveSpelling(db, home, { playerIds: [pip], words: [{ word: "moon" }, { word: "soon" }, { word: "noon" }], fresh: false }, now + DAY_MS);
+});
+
+test("what the voice is sent holds the text only as text", () => {
+  assert.match(ssmlOf({ text: "cat", kind: "word" }), /<voice name="en-US-SaraNeural">cat\.<\/voice>/);
+  assert.match(ssmlOf({ text: "Tom & Sam <3", kind: "sentence" }), />Tom &amp; Sam &lt;3</);
+  assert.notEqual(clipKey({ text: "two", kind: "word" }), clipKey({ text: "two", kind: "sentence" }));
+  assert.match(clipKey({ text: "two", kind: "word" }), /^[0-9a-f]{32}$/);
+});

@@ -15,6 +15,7 @@ import { PinPad } from "./PinPad.tsx";
 import { PlayerForm } from "./Players.tsx";
 import { LegalLinks } from "./Legal.tsx";
 import { SoundCheck } from "./SoundCheck.tsx";
+import { SpellingLists } from "./SpellingLists.tsx";
 import { Stars } from "./Stars.tsx";
 
 // The grown-up area: everything that costs real money or overrides the
@@ -231,7 +232,7 @@ function AddPlayers({ players, busy, onAdd }: { players: GrownupPlayer[]; busy: 
 }
 
 // ---------- Sections ----------
-// The area is five sections, each opened by its heading. Which are open is
+// The area is six sections, each opened by its heading. Which are open is
 // kept for the visit (this tab), never on the server.
 
 const SECTIONS_KEY = "arcade.grownups.open";
@@ -919,6 +920,9 @@ export function Grownups() {
             <p className="panel mt-1 text-dim">Nobody has joined the arcade yet.</p>
           )}
           <AddPlayers players={data.players} busy={busy} onAdd={(inputs) => act((k) => addPlayers(k, inputs), inputs.length === 1 ? `${inputs[0].name} has joined.` : `${inputs.length} players have joined.`)} />
+      </Section>
+      <Section id="spelling" title="Spelling" open={open.includes("spelling")} onToggle={() => toggle("spelling")}>
+        <SpellingLists pin={pin} players={data.players} />
       </Section>
       <Section id="prizes" title="Prizes" open={open.includes("prizes")} onToggle={() => toggle("prizes")}>
           <ul className="m-0 mt-1 list-none p-0">

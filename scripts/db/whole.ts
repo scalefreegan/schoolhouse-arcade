@@ -8,7 +8,7 @@
 
 import { asc, eq, inArray } from "drizzle-orm";
 import type { Db } from "./players.ts";
-import { answers, arcadeMembers, arcades, badgesEarned, levelOpens, levelStars, players, plays, prizes, rateWindows, redemptions, ticketEvents } from "./schema.ts";
+import { answers, arcadeMembers, arcades, badgesEarned, levelOpens, levelStars, players, plays, prizes, rateWindows, redemptions, spellingLists, spellingProgress, spellingWords, ticketEvents } from "./schema.ts";
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
 
@@ -32,6 +32,9 @@ export interface ArcadeExport {
     badges: { badge: string; at: string }[];
     ticketLedger: { change: number; reason: string; note: string | null; at: string }[];
     prizesHandedOver: { prize: string; cost: number; at: string }[];
+    /** Spelling Hive: every list a grown-up gave them, in use (`retiredAt` null) or kept from an earlier week, and how far each word has been taken. The spoken clips are not here: they are made from these words. */
+    spellingLists: { startedAt: string; retiredAt: string | null; words: { word: string; sentence: string | null }[] }[];
+    spellingWords: { word: string; rung: number; writtenByHand: boolean; at: string }[];
     plays: {
       game: string;
       level: string;
@@ -73,6 +76,11 @@ export async function exportArcade(db: Db, arcadeId: string, now: Date = new Dat
   const allTickets = await of(() => db.select().from(ticketEvents).where(inArray(ticketEvents.playerId, ids)).orderBy(asc(ticketEvents.id)));
   const allWon = await of(() => db.select().from(redemptions).where(inArray(redemptions.playerId, ids)).orderBy(asc(redemptions.id)));
 
+  const allLists = await of(() => db.select().from(spellingLists).where(inArray(spellingLists.playerId, ids)).orderBy(asc(spellingLists.createdAt), asc(spellingLists.id)));
+  const listIds = allLists.map((l) => l.id);
+  const allListWords = listIds.length ? await db.select().from(spellingWords).where(inArray(spellingWords.listId, listIds)).orderBy(asc(spellingWords.position)) : [];
+  const allSpelt = await of(() => db.select().from(spellingProgress).where(inArray(spellingProgress.playerId, ids)).orderBy(asc(spellingProgress.word)));
+
   const answersOf = new Map<number, typeof allAnswers>();
   for (const a of allAnswers) answersOf.set(a.playId, [...(answersOf.get(a.playId) ?? []), a]);
 
@@ -96,6 +104,10 @@ export async function exportArcade(db: Db, arcadeId: string, now: Date = new Dat
         badges: allBadges.filter((b) => b.playerId === p.id).map((b) => ({ badge: b.badgeId, at: b.earnedAt.toISOString() })),
         ticketLedger: ledger.map((t) => ({ change: t.delta, reason: t.reason, note: t.note, at: t.createdAt.toISOString() })),
         prizesHandedOver: allWon.filter((w) => w.playerId === p.id).map((w) => ({ prize: w.prizeName, cost: w.cost, at: w.createdAt.toISOString() })),
+        spellingLists: allLists
+          .filter((l) => l.playerId === p.id)
+          .map((l) => ({ startedAt: l.createdAt.toISOString(), retiredAt: iso(l.retiredAt), words: allListWords.filter((w) => w.listId === l.id).map((w) => ({ word: w.word, sentence: w.sentence })) })),
+        spellingWords: allSpelt.filter((w) => w.playerId === p.id).map((w) => ({ word: w.word, rung: w.rung, writtenByHand: w.sealed, at: w.updatedAt.toISOString() })),
         plays: allPlays
           .filter((pl) => pl.playerId === p.id)
           .map((pl) => ({
@@ -121,11 +133,16 @@ export async function exportArcade(db: Db, arcadeId: string, now: Date = new Dat
 /** The key a player's round starts are counted under (web/server/plays.ts). */
 export const roundStartKey = (playerId: string): string => `round-start:${playerId}`;
 
+/** The key an arcade's spoken clips made in a day are counted under (web/server/spelling.ts). */
+export const speechKey = (arcadeId: string): string => `speech:${arcadeId}`;
+
 /**
  * Delete an arcade and every row of it, in one transaction: its players and
  * all that hangs off them (plays, answers, stars, opened levels, tickets,
- * badges, prizes handed over), its shelf, its grown-ups' links, its invites,
- * its PIN's lock and its players' counted round starts. `name` must be the
+ * badges, prizes handed over, spelling lists and how far each word was
+ * taken), its shelf, its grown-ups' links, its invites, its spoken clips,
+ * its PIN's lock, and what was counted for it (its players' round starts,
+ * its clips made in a day). `name` must be the
  * arcade's name as it stands, read under a lock: of a rename and a delete at
  * once, the delete only goes through against the name it was shown.
  * Returns "gone" when there is no such arcade, "name" when the name is not
@@ -138,17 +155,11 @@ export async function deleteArcade(db: Db, arcadeId: string, name: string): Prom
     if (arcade.name !== name) return "name";
     const who = await tx.select({ id: players.id }).from(players).where(eq(players.arcadeId, arcadeId));
     // rate_windows has no foreign key (its key is text): by hand.
-    if (who.length)
-      await tx.delete(rateWindows).where(
-        inArray(
-          rateWindows.key,
-          who.map((p) => roundStartKey(p.id)),
-        ),
-      );
+    await tx.delete(rateWindows).where(inArray(rateWindows.key, [speechKey(arcadeId), ...who.map((p) => roundStartKey(p.id))]));
     // The players first: their rows cascade (schema.ts), and the hand-overs
     // that point at the shelf go with them, before the shelf itself.
     await tx.delete(players).where(eq(players.arcadeId, arcadeId));
-    // The arcade: its prizes, grown-ups, invites and PIN lock cascade.
+    // The arcade: its prizes, grown-ups, invites, spoken clips and PIN lock cascade.
     await tx.delete(arcades).where(eq(arcades.id, arcadeId));
     return "deleted";
   });

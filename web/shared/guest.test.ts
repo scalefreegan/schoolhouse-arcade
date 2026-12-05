@@ -38,7 +38,14 @@ test("the browser has one fetch to the server, and it asks the wall before anyth
   assert.ok(wall > 0, "api() calls refuseIfGuest");
   assert.ok(wall < body.indexOf("signedIn()"), "before reading the session");
   assert.ok(wall < body.indexOf("fetch("), "before the fetch");
-  // No other way out: speech.ts fetches its clips (static files, never /api).
+  // The other fetch in the client is for what is not JSON (a spoken clip of
+  // the arcade's own), and asks the wall first too.
+  const raw = client.slice(client.indexOf("export async function apiFetch("));
+  const rawBody = raw.slice(0, raw.indexOf("\n}\n"));
+  assert.ok(rawBody.indexOf("refuseIfGuest(") > 0 && rawBody.indexOf("refuseIfGuest(") < rawBody.indexOf("signedIn()") && rawBody.indexOf("refuseIfGuest(") < rawBody.indexOf("fetch("), "apiFetch() asks the wall before the session and the fetch");
+  assert.equal(client.split(/\bfetch\(/).length - 1, 2, "and there is no third fetch in the client");
+  // No other way out: speech.ts fetches static files itself, and anything of
+  // the server's through apiFetch(); it names no route of its own.
   const fetching = files(SRC).filter((f) => /\bfetch\(|XMLHttpRequest|sendBeacon|EventSource|WebSocket/.test(readFileSync(f, "utf8")));
   assert.deepEqual(fetching.map((f) => f.slice(SRC.length)).sort(), ["api/client.ts", "speech.ts"]);
   assert.doesNotMatch(readFileSync(join(SRC, "speech.ts"), "utf8"), /["'`]\/api/);

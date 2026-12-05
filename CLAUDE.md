@@ -50,6 +50,7 @@ web/shared/wordfamilies/words.ts  Word Families: the endings (families), every w
 web/shared/wordfamilies/rules.ts  its one game (build), an answer as text, faultOf() (a fair tray), and settle()
 web/shared/wordfamilies/pick.ts   a round's two families and eight words, and each word's tray
 web/shared/wordfamilies/session.ts a round as events: next, pick, pause (the screen's reducer); PACE, REVEAL_WAIT_MS
+web/shared/spellinghive/list.ts  Spelling Hive: what a spelling list may be (cleanList(), wordsFrom()), what is said for a word, the ladder's rungs
 web/server/api.ts        wrap(), the route table (ROUTES) and apiDispatch(): all of /api as one handler (dev and hosted)
 web/server/vercel.ts     the hosted API: the Vercel function's entry (docs/HOSTING.md)
 scripts/vercel-build.mjs npm run vercel:build: the app and the bundled function as Vercel's Build Output API
@@ -66,6 +67,8 @@ web/server/players.ts    /api/players
 web/server/plays.ts      /api/plays: start a round, post a round, a high score table, a player's progress
 web/server/counter.ts    /api/counter: the Prize Counter as a player sees it (read-only)
 web/server/grownup.ts    /api/grownup: everything behind the PIN
+web/server/spelling.ts   /api/spelling/clip/<key>: an arcade's spoken clip; and, for /api/grownup/spelling, each player's list and saving one (its new words said first)
+web/server/speech.ts     the arcade's voice at run time: makeClips() (Azure Speech; the key in the environment), setSpeech() for tests
 web/server/pin.ts        the PIN: its hash, the check, the lock after wrong tries
 web/server/clock.ts      a round's clock: the signed start the server checks a play against
 web/server/testhttp.ts   call a route handler without a socket (tests)
@@ -77,7 +80,7 @@ web/src/AuthGate.tsx     the door when sign-in is on: signed out, an invite to a
 web/src/signed.ts        past the door: the grown-up's arcades, the one in use, switching (useSigned)
 web/src/arcade/          the shell: Attract (title), Players, Lobby (the floor), Hud,
                          PrizeCounter, Grownups (in sections: Family, Players, Prizes,
-                         Tickets, Settings), PinPad, TicketsWon, SoundCheck, SignIn, Join,
+                         Spelling (SpellingLists), Tickets, Settings), PinPad, TicketsWon, SoundCheck, SignIn, Join,
                          Legal (the privacy page and the terms)
 web/src/games/index.ts   each live cabinet's screen, by game id
 web/src/games/Cabinet.tsx  any cabinet's flow: set up, the server's clock, the round, saving, results
@@ -104,7 +107,8 @@ scripts/db/tickets.ts    the ticket ledger: a balance, add rows (never change on
 scripts/db/badges.ts     badges earned
 scripts/db/prizes.ts     the shelf and hand-overs; handOverPrize() spends tickets
 scripts/db/settings.ts   the server's own settings (the round-clock key when ARCADE_CLOCK_SECRET is not set)
-scripts/db/limits.ts     limits every instance shares: the PIN's wrong-try lock, rounds started a minute
+scripts/db/limits.ts     limits every instance shares: the PIN's wrong-try lock, rounds started a minute, spoken clips made a day
+scripts/db/spelling.ts   Spelling Hive: lists, their words, each word's place on the ladder, an arcade's spoken clips
 scripts/db/whole.ts      a whole arcade at once: export all it holds, delete every row of it
 scripts/db/migrations/   the SQL that reaches a database (generated, committed)
 scripts/tests/testdb.mjs freshDb(): an in-process PGlite with the real migrations
@@ -287,12 +291,23 @@ other rule here holds in both.
   and Sight Word Sprint's in `web/shared/sightwords/words.ts`,
   and Word Families' endings and own words in `web/shared/wordfamilies/words.ts`,
   and records each recipe in the manifest. The key lives only in the environment; the app at run time
-  fetches static files and calls nowhere. Read never says the whole word
+  fetches static files and calls nowhere. (The one exception is a spelling list, below.) Read never says the whole word
   before the answer, plain or slow. Sound Machine and Rhyme Time will not
   start with the sound off, by any way into a round. A new word hushes the
   last one's speech, and so does the pause box, in any phase. No clip is waited on without a limit, and only a Build
   round's word clips and a Rhyme Time round's words can stop a round from
   starting.
+- **A spelling list is said when it is saved, and only then** (Spelling
+  Hive; `web/server/spelling.ts`, `speech.ts`): the one time the running
+  server calls out. Behind the PIN; only the words and sentences a grown-up
+  typed are sent, never a name or an id; every clip is made before anything
+  is written, so a saved list can always be said; an arcade's new clips in a
+  day are capped (`CLIPS_PER_DAY`, counted in the database). A sentence may
+  hold only letters, digits and plain punctuation (`cleanSentence()`), and
+  is escaped as text for the voice. The key is `AZURE_SPEECH_KEY`, in the
+  environment only. No test calls the speech service (`setSpeech()`); a test
+  that saves a list takes the key out of its environment first. A clip is
+  its arcade's own: another arcade asking for its key gets a 404.
 - **Rhyme Time writes no word before the answer**: pictures and voices
   only. A rhyme is data (`rhymeOf()`, the vowel and last sound), never the
   spelling; the pin/pen families (`DOUBTFUL`) and lookalike pictures never

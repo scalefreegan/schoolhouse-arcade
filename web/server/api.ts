@@ -7,6 +7,7 @@ import { checkDatabase, hosted, setDb, type Db } from "./db.ts";
 import { handleGrownup } from "./grownup.ts";
 import { handleMe } from "./me.ts";
 import { handleMembers } from "./members.ts";
+import { handleSpelling } from "./spelling.ts";
 import { errorLine, logError, newRef } from "./errlog.ts";
 import { HttpError, INTERNAL_ERROR, sendJson } from "./http.ts";
 import { fromApp, homeHost, publicHost, publicHosts, sameOrigin } from "./origin.ts";
@@ -87,6 +88,7 @@ export const ROUTES: [string, Handler][] = [
   ["/api/grownup", handleGrownup],
   ["/api/me", handleMe],
   ["/api/members", handleMembers],
+  ["/api/spelling", handleSpelling],
 ];
 
 /** Where the API is mounted: a path under it is the API's, anything else the SPA's. */

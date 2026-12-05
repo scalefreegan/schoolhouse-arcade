@@ -42,15 +42,16 @@ export async function clearPinGuard(db: Db, arcadeId: string): Promise<void> {
  * Count one more of `key` in the window of `windowMs` that `now` falls in,
  * and return how many there have been in it, this one included. That key's
  * older windows are deleted on the way, so the table holds one row per key
- * that was busy lately.
+ * that was busy lately. `by` counts several at once, or none (0: only ask
+ * how many there have been).
  */
-export async function countInWindow(db: Db, key: string, windowMs: number, now: number): Promise<number> {
+export async function countInWindow(db: Db, key: string, windowMs: number, now: number, by: number = 1): Promise<number> {
   const windowStart = new Date(Math.floor(now / windowMs) * windowMs);
   await db.delete(rateWindows).where(and(eq(rateWindows.key, key), lt(rateWindows.windowStart, windowStart)));
   const [row] = await db
     .insert(rateWindows)
-    .values({ key, windowStart, count: 1 })
-    .onConflictDoUpdate({ target: [rateWindows.key, rateWindows.windowStart], set: { count: sql`${rateWindows.count} + 1` } })
+    .values({ key, windowStart, count: by })
+    .onConflictDoUpdate({ target: [rateWindows.key, rateWindows.windowStart], set: { count: sql`${rateWindows.count} + ${by}` } })
     .returning({ count: rateWindows.count });
-  return row?.count ?? 1;
+  return row?.count ?? by;
 }

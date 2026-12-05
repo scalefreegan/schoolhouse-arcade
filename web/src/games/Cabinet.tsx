@@ -259,7 +259,10 @@ export function Cabinet({
 
   // A remembered level that is locked for this player (another device, a
   // fresh database) falls back to the hardest one that is open.
-  const live = playable(config, progress.open);
+  // And a remembered game that is not offered now, to the first that is.
+  const open = playable(config, progress.open);
+  const hidden = setup?.hideModes ?? [];
+  const live = hidden.includes(open.mode) ? { ...open, mode: game.rules.modes.find((m) => !hidden.includes(m.id))?.id ?? open.mode } : open;
   const play = () => {
     if (blocked) setStage({ at: "setup" });
     else void begin(live, newRoundId());

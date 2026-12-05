@@ -32,8 +32,8 @@ export interface ArcadeExport {
     badges: { badge: string; at: string }[];
     ticketLedger: { change: number; reason: string; note: string | null; at: string }[];
     prizesHandedOver: { prize: string; cost: number; at: string }[];
-    /** Spelling Hive: every list a grown-up gave them, in use (`retiredAt` null) or kept from an earlier week, and how far each word has been taken. The spoken clips are not here: they are made from these words. */
-    spellingLists: { startedAt: string; retiredAt: string | null; words: { word: string; sentence: string | null }[] }[];
+    /** Spelling Hive: every list a grown-up gave them, in use (`retiredAt` null) or kept from an earlier week (`filledAt`: when every word of it, as it was then, first stood at the top), and how far each word has been taken. The spoken clips are not here: they are made from these words. */
+    spellingLists: { startedAt: string; retiredAt: string | null; filledAt: string | null; words: { word: string; sentence: string | null }[] }[];
     spellingWords: { word: string; rung: number; writtenByHand: boolean; at: string }[];
     plays: {
       game: string;
@@ -106,7 +106,7 @@ export async function exportArcade(db: Db, arcadeId: string, now: Date = new Dat
         prizesHandedOver: allWon.filter((w) => w.playerId === p.id).map((w) => ({ prize: w.prizeName, cost: w.cost, at: w.createdAt.toISOString() })),
         spellingLists: allLists
           .filter((l) => l.playerId === p.id)
-          .map((l) => ({ startedAt: l.createdAt.toISOString(), retiredAt: iso(l.retiredAt), words: allListWords.filter((w) => w.listId === l.id).map((w) => ({ word: w.word, sentence: w.sentence })) })),
+          .map((l) => ({ startedAt: l.createdAt.toISOString(), retiredAt: iso(l.retiredAt), filledAt: iso(l.fullAt), words: allListWords.filter((w) => w.listId === l.id).map((w) => ({ word: w.word, sentence: w.sentence })) })),
         spellingWords: allSpelt.filter((w) => w.playerId === p.id).map((w) => ({ word: w.word, rung: w.rung, writtenByHand: w.sealed, at: w.updatedAt.toISOString() })),
         plays: allPlays
           .filter((pl) => pl.playerId === p.id)

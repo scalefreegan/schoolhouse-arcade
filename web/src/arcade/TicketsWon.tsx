@@ -26,6 +26,7 @@ function useCountUp(total: number): number {
 function label(l: TicketLine): string {
   if (l.reason === "best") return "Your best yet";
   if (l.reason === "star") return "New star";
+  if (l.reason === "hive") return "List filled";
   if (l.reason === "badge") return badgeById(l.badge ?? "")?.title ?? "Badge";
   return "This round";
 }

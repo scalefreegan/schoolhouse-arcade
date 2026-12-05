@@ -1,7 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { MAX_PLAYERS } from "../shared/roster.ts";
 import { cleanList } from "../shared/spellinghive/list.ts";
-import { WRITE_PAY, WRITE_REST_MS, climbed, parseAnswer, sealedBy, type HiveGiven } from "../shared/spellinghive/rules.ts";
+import { TOP_RUNG } from "../shared/spellinghive/list.ts";
+import { FULL_HIVE_BONUS, REVIEW_POOL, WRITE_PAY, WRITE_REST_MS, climbed, parseAnswer, sealedBy, type HiveGiven } from "../shared/spellinghive/rules.ts";
 import type { GrownupSpellingReply, HiveReply, SaveSpellingRequest, SpellingList, SpellingTest } from "../shared/wire.ts";
 import type { PlayExtra } from "./playextra.ts";
 import { lockArcade } from "../../scripts/db/arcades.ts";
@@ -9,7 +10,7 @@ import { countInWindow } from "../../scripts/db/limits.ts";
 import { findPlayer, listPlayers, lockPlayer } from "../../scripts/db/players.ts";
 import { finishedSince, latestIn } from "../../scripts/db/plays.ts";
 import { anyPaid } from "../../scripts/db/tickets.ts";
-import { addClips, clipOf, clipsHeld, dropUnsaidClips, listOf, listsIn, saveList, setRungs, type HiveList, type WordRow } from "../../scripts/db/spelling.ts";
+import { addClips, clipOf, clipsHeld, dropUnsaidClips, fillLists, listOf, listsFilled, listsIn, oldWordsOf, saveList, setRungs, type HiveList, type WordRow } from "../../scripts/db/spelling.ts";
 import { speechKey } from "../../scripts/db/whole.ts";
 import { arcadeOf } from "./arcade.ts";
 import { rawDb, type Db } from "./db.ts";
@@ -101,7 +102,7 @@ export async function saveSpelling(db: Db, arcadeId: string, body: Partial<SaveS
     // Always in one order, so two saves for the same players cannot wait on each other.
     for (const playerId of [...playerIds].sort()) {
       if (!(await lockPlayer(tx, arcadeId, playerId))) throw new HttpError(404, "no such player");
-      await saveList(tx, playerId, rows, body.fresh === true ? "new" : playerId === edited ? "same" : "new-unless-same");
+      await saveList(tx, playerId, rows, body.fresh === true ? "new" : playerId === edited ? "same" : "new-unless-same", TOP_RUNG);
     }
     await dropUnsaidClips(tx, arcadeId);
   });
@@ -124,7 +125,8 @@ export const spellingPlay: PlayExtra = {
   async given(db, playerId): Promise<HiveGiven> {
     const list = await listOf(db, playerId);
     if (!list) throw new HttpError(409, "There is no spelling list to play. A grown-up adds one.", "no_list");
-    return { words: list.words.map((w) => ({ word: w.word, rung: w.rung })) };
+    const old = await oldWordsOf(db, playerId, TOP_RUNG, REVIEW_POOL);
+    return { words: list.words.map((w) => ({ word: w.word, rung: w.rung })), old: old.map((w) => ({ word: w.word, rung: w.rung })) };
   },
   // A finished Write it round is paid once a day: not again within
   // WRITE_REST_MS of the last one that was paid (a round that paid nothing
@@ -136,13 +138,21 @@ export const spellingPlay: PlayExtra = {
     const lately = await finishedSince(tx, playerId, "spelling-hive", "write", new Date(Date.now() - WRITE_REST_MS));
     return (await anyPaid(tx, playerId, lately)) ? 0 : WRITE_PAY;
   },
+  // Each word asked moves on its ladder (Review's are the words from
+  // before). A list whose last word this play took to the top is full: its
+  // bonus is paid now, once for that list, and the Full Hive badge can be
+  // won. Honey only: a word is at the top by being typed right from
+  // hearing, which the server judged. Wax decides nothing.
   async after(tx, playerId, settled, config) {
-    const list = await listOf(tx, playerId);
-    const stood: Record<string, number> = Object.fromEntries((list?.words ?? []).map((w) => [w.word, w.rung]));
+    const pool = config.mode === "review" ? await oldWordsOf(tx, playerId, TOP_RUNG, REVIEW_POOL) : ((await listOf(tx, playerId))?.words ?? []);
+    const stood: Record<string, number> = Object.fromEntries(pool.map((w) => [w.word, w.rung]));
     const now = climbed(stood, settled.answers, config.mode);
-    // Only the words this play asked, and only those still on the list.
+    // Only the words this play asked, and only those still there to ask.
     const asked = settled.answers.filter((a) => a.fact in stood);
     await setRungs(tx, playerId, Object.fromEntries(asked.map((a) => [a.fact, now[a.fact]])), sealedBy(now, asked));
+    const raised = asked.filter((a) => stood[a.fact] < TOP_RUNG && now[a.fact] >= TOP_RUNG).map((a) => a.fact);
+    const filled = await fillLists(tx, playerId, raised, TOP_RUNG);
+    return { facts: { hives: await listsFilled(tx, playerId) }, lines: Array.from({ length: filled }, () => ({ reason: "hive" as const, amount: FULL_HIVE_BONUS })) };
   },
 };
 
@@ -159,7 +169,7 @@ export async function handleSpelling(req: IncomingMessage, res: ServerResponse):
     const id = queryParams(req).get("player");
     if (!isUuid(id) || !(await findPlayer(db, arcade, id))) throw new HttpError(404, "no such player");
     const list = await listOf(db, id);
-    return sendJson(res, 200, { list: list ? toList(list) : null } satisfies HiveReply);
+    return sendJson(res, 200, { list: list ? toList(list) : null, review: await oldWordsOf(db, id, TOP_RUNG, REVIEW_POOL) } satisfies HiveReply);
   }
   if (what !== "clip" || key === undefined || rest.length) throw new HttpError(404, "no such route");
   if (req.method !== "GET") return methodNotAllowed(res, "GET");

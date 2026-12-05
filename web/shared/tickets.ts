@@ -13,8 +13,9 @@ export const STAR_BONUS = 20;
 /** Why tickets moved. Stored on every ledger row: never rename one.
  *    play    the round itself          best    a new personal best
  *    star    a new star                badge   a badge's bonus
- *    prize   spent on a prize          adjust  a grown-up, by hand */
-export type TicketReason = "play" | "best" | "star" | "badge" | "prize" | "adjust";
+ *    prize   spent on a prize          adjust  a grown-up, by hand
+ *    hive    a spelling list filled (Spelling Hive, once a list) */
+export type TicketReason = "play" | "best" | "star" | "badge" | "prize" | "adjust" | "hive";
 
 export interface TicketLine {
   reason: TicketReason;
@@ -24,11 +25,12 @@ export interface TicketLine {
 }
 
 /** The lines one play earns, in the order they are shown. A line worth nothing is left out. */
-export function ticketLines(play: { base: number; personalBest: boolean; newStars: number; badges: { id: string; tickets: number }[] }): TicketLine[] {
+export function ticketLines(play: { base: number; personalBest: boolean; newStars: number; badges: { id: string; tickets: number }[]; /** What the game itself adds (Spelling Hive: a list filled). */ extra?: TicketLine[] }): TicketLine[] {
   const lines: TicketLine[] = [
     { reason: "play", amount: play.base },
     { reason: "best", amount: play.personalBest ? BEST_BONUS : 0 },
     { reason: "star", amount: Math.max(0, play.newStars) * STAR_BONUS },
+    ...(play.extra ?? []),
     ...play.badges.map((b): TicketLine => ({ reason: "badge", amount: b.tickets, badge: b.id })),
   ];
   return lines.filter((l) => l.amount > 0);

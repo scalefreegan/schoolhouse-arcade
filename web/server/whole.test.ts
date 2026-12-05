@@ -139,6 +139,7 @@ test("any grown-up of an arcade downloads all it holds, and nothing of another's
       assert.deepEqual(p.plays.map((pl) => [pl.game, pl.score, pl.answers.length]), [["comet-cards", 40, 2]]);
       assert.deepEqual(p.plays[0].answers.map((a) => a.answered), [5, "ch-i-ck"], "a number or the text, as it was given");
       assert.deepEqual([p.stars.length, p.levelsOpenedByHand.length, p.badges.length, p.prizesHandedOver.length], [1, 1, 1, 1]);
+      assert.deepEqual(p.spellingLists.map((l) => l.filledAt), [null, null], "neither filled");
       assert.deepEqual(p.spellingLists.map((l) => [l.retiredAt === null, l.words]), [[false, [{ word: "their", sentence: "Their dog is big." }]], [true, [{ word: "their", sentence: "Their dog is big." }]]], "last week's list, retired, then the one in use");
       assert.deepEqual(p.spellingWords.map((w) => [w.word, w.rung, w.writtenByHand]), [["their", 3, false]]);
     }

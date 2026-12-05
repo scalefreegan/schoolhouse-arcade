@@ -5,7 +5,7 @@
 //
 // Erasable TypeScript only, like schema.ts: `node --test` imports it as is.
 
-import { and, asc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import type { Db } from "./players.ts";
 import { players, spellingClips, spellingLists, spellingProgress, spellingWords } from "./schema.ts";
 
@@ -73,6 +73,69 @@ export async function listsIn(db: Db, arcadeId: string): Promise<Record<string, 
   );
 }
 
+/**
+ * The words of a player's earlier lists that are below `top` on the ladder
+ * and not on the list in use: what Review asks. Newest list first, each
+ * word once (as its newest list has it), at most `limit`.
+ */
+export async function oldWordsOf(db: Db, playerId: string, top: number, limit: number): Promise<HiveWord[]> {
+  const rows = await db
+    .select({ word: spellingWords.word, sentence: spellingWords.sentence, clip: spellingWords.clip, sentenceClip: spellingWords.sentenceClip, rung: spellingProgress.rung, sealed: spellingProgress.sealed })
+    .from(spellingLists)
+    .innerJoin(spellingWords, eq(spellingWords.listId, spellingLists.id))
+    .leftJoin(spellingProgress, and(eq(spellingProgress.playerId, spellingLists.playerId), eq(spellingProgress.word, spellingWords.word)))
+    .where(and(eq(spellingLists.playerId, playerId), isNotNull(spellingLists.retiredAt), sql`coalesce(${spellingProgress.rung}, 0) < ${top}`))
+    .orderBy(desc(spellingLists.createdAt), desc(spellingLists.id), asc(spellingWords.position));
+  if (!rows.length) return [];
+  const now = await db.select({ word: spellingWords.word }).from(spellingWords).innerJoin(spellingLists, eq(spellingLists.id, spellingWords.listId)).where(inUse(playerId));
+  const seen = new Set(now.map((w) => w.word));
+  const out: HiveWord[] = [];
+  for (const r of rows) {
+    if (seen.has(r.word)) continue;
+    seen.add(r.word);
+    out.push({ ...r, rung: r.rung ?? 0, sealed: r.sealed ?? false });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/**
+ * Mark as full the lists of a player that these words have just filled
+ * (one given already full was marked when it was saved: saveList()):
+ * a list not marked before, holding one of `raised` (the words a play took
+ * to `top`), with every word of it now at `top`. Returns how many: each is
+ * marked once, ever, so its bonus is paid once. In use or kept from an
+ * earlier week. Inside the play's transaction, after setRungs().
+ */
+export async function fillLists(tx: Db, playerId: string, raised: string[], top: number): Promise<number> {
+  if (!raised.length) return 0;
+  const open = and(eq(spellingLists.playerId, playerId), isNull(spellingLists.fullAt));
+  const touched = await tx.selectDistinct({ id: spellingLists.id }).from(spellingLists).innerJoin(spellingWords, eq(spellingWords.listId, spellingLists.id)).where(and(open, inArray(spellingWords.word, raised)));
+  if (!touched.length) return 0;
+  const ids = touched.map((l) => l.id);
+  const short = await tx
+    .selectDistinct({ id: spellingWords.listId })
+    .from(spellingWords)
+    .leftJoin(spellingProgress, and(eq(spellingProgress.playerId, playerId), eq(spellingProgress.word, spellingWords.word)))
+    .where(and(inArray(spellingWords.listId, ids), sql`coalesce(${spellingProgress.rung}, 0) < ${top}`));
+  const full = ids.filter((id) => !short.some((l) => l.id === id));
+  if (!full.length) return 0;
+  await tx
+    .update(spellingLists)
+    .set({ fullAt: sql`now()` })
+    .where(and(open, inArray(spellingLists.id, full)));
+  return full.length;
+}
+
+/** How many of a player's lists have been filled, ever. */
+export async function listsFilled(db: Db, playerId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(spellingLists)
+    .where(and(eq(spellingLists.playerId, playerId), isNotNull(spellingLists.fullAt)));
+  return row?.n ?? 0;
+}
+
 /** How a list is given: `new` starts a new week; `same` puts the list in
  *  use right in place; `new-unless-same` is for a player handed someone
  *  else's list: theirs is kept as an old one, unless it already was these
@@ -84,8 +147,13 @@ export type SaveHow = "new" | "same" | "new-unless-same";
  * and these words are a new one. Put right in place, the list in use keeps
  * its id and its words become these. A player with no list gets a new one
  * either way. Inside the caller's transaction, which holds the player's lock.
+ *
+ * A list whose words all stand at `top` once saved has nothing left to
+ * fill: it is marked full now (fillLists() marks, and pays, only a list a
+ * play fills), so a later miss and recovery is not paid as filling it. A
+ * list put right in place is the same list: a mark it has is kept.
  */
-export async function saveList(tx: Db, playerId: string, words: WordRow[], how: SaveHow): Promise<string> {
+export async function saveList(tx: Db, playerId: string, words: WordRow[], how: SaveHow, top: number): Promise<string> {
   const [current] = await tx.select({ id: spellingLists.id }).from(spellingLists).where(inUse(playerId));
   let inPlace = how === "same";
   if (current && how === "new-unless-same") {
@@ -101,6 +169,17 @@ export async function saveList(tx: Db, playerId: string, words: WordRow[], how: 
     [{ id }] = await tx.insert(spellingLists).values({ playerId }).returning({ id: spellingLists.id });
   }
   await tx.insert(spellingWords).values(words.map((w, position) => ({ listId: id, position, ...w })));
+  const [below] = await tx
+    .select({ word: spellingWords.word })
+    .from(spellingWords)
+    .leftJoin(spellingProgress, and(eq(spellingProgress.playerId, playerId), eq(spellingProgress.word, spellingWords.word)))
+    .where(and(eq(spellingWords.listId, id), sql`coalesce(${spellingProgress.rung}, 0) < ${top}`))
+    .limit(1);
+  if (!below)
+    await tx
+      .update(spellingLists)
+      .set({ fullAt: sql`now()` })
+      .where(and(eq(spellingLists.id, id), isNull(spellingLists.fullAt)));
   return id;
 }
 

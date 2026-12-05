@@ -29,14 +29,14 @@ uses, which is why an id never changes once live. Mirrors Lean Into It's `docs/D
 | `answers` | one card or word of a play: the fact, what was answered (`given`, a number, or `given_text`), how long it took | `scripts/db/plays.ts` |
 | `level_stars` | the most stars a player has on one level | `scripts/db/plays.ts` |
 | `level_opens` | a level a grown-up opened early for a player | `scripts/db/plays.ts` |
-| `ticket_events` | one change to a player's tickets: earned, spent, or adjusted by hand | `scripts/db/tickets.ts` |
+| `ticket_events` | one change to a player's tickets: earned, spent, or adjusted by hand (`reason`: `play`, `best`, `star`, `badge`, `hive` for a spelling list filled, `prize`, `adjust`) | `scripts/db/tickets.ts` |
 | `badges_earned` | a badge a player holds | `scripts/db/badges.ts` |
 | `prizes` | a prize on an arcade's shelf (`arcade_id`; a removed one is retired, not deleted) | `scripts/db/prizes.ts` |
 | `redemptions` | a prize handed over, with its name and price on the day | `scripts/db/prizes.ts` |
 | `settings` | one of the server's own settings, shared by every arcade: the key round clocks are signed with when `ARCADE_CLOCK_SECRET` is not set, and `keep_awake`: the time of the last twice-weekly write that keeps a Free Supabase project from pausing (`docs/HOSTING.md`) | `scripts/db/settings.ts`; `keep_awake` by `scripts/db/keep-awake.mjs` |
 | `pin_guards` | an arcade's wrong PIN tries in a row, and until when its PIN is locked (migration `0008`; in the database so every server instance sees it) | `scripts/db/limits.ts` |
 | `rate_windows` | how many times one thing happened in one window of time: rounds a player started in a minute, and spoken clips made for an arcade in a day (old windows are deleted as new ones are counted) | `scripts/db/limits.ts` |
-| `spelling_lists` | a player's spelling list for Spelling Hive, typed by a grown-up behind the PIN. One is in use (`retired_at` null, a unique index); starting a new week retires it, and it is kept (migration `0011`) | `scripts/db/spelling.ts` |
+| `spelling_lists` | a player's spelling list for Spelling Hive, typed by a grown-up behind the PIN. One is in use (`retired_at` null, a unique index); starting a new week retires it, and it is kept (migration `0011`). `full_at` is when a play first took its last word to the top: its bonus was paid then, once (migration `0012`) | `scripts/db/spelling.ts` |
 | `spelling_words` | one word of a list, in the order typed: its spelling (lower case), the sentence said with it if any, and the keys of the clips that say them | `scripts/db/spelling.ts` |
 | `spelling_progress` | how far a player has taken a word up the ladder (`rung`, 0 to 4) and whether it has been written by hand since (`sealed`). Keyed by player and word, not by list: a word that comes back keeps its place | `scripts/db/spelling.ts` |
 | `spelling_clips` | an mp3 of one word or sentence, made for one arcade when a list was saved. `key` is a hash of the voice and the text, so a word on forty lists is made and kept once; a clip no list says any more is deleted on the next save | `scripts/db/spelling.ts` |
@@ -270,6 +270,18 @@ that stands at the top. A Write it round is stored with no score and no
 right answers (`right_count` 0), so it counts toward no badge. A finished
 one is paid once a day: `finishedSince()` and `anyPaid()` look for one paid
 in the last twelve hours, inside the play's transaction.
+
+Review asks the words of a player's retired lists that are below the top
+and not on the list in use (`oldWordsOf()`: newest list first, each word
+once, at most `REVIEW_POOL`); `GET /api/spelling?player=` sends them as
+`review`, and a play of the mode `review` is judged against them. A play
+that takes a list's last word to the top marks the list (`fillLists()`
+sets `full_at`, never unset) and adds one `hive` row to the ledger for it,
+in the play's transaction. A list saved with every word already at the top
+is marked then, unpaid (`saveList()`), and migration `0012` marked the
+lists that stood so when it ran; how many lists a player has filled
+(`listsFilled()`) is the fact the Full Hive badge asks. The download of an
+arcade has each list's `filledAt`.
 
 ### Spelling lists are said when they are saved
 

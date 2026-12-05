@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
+import { badgeById, newBadges } from "../badges.ts";
+import { ticketLines } from "../tickets.ts";
 import { seeded } from "../deal.ts";
 import { GAMES } from "../games.ts";
 import { guestReply } from "../guest.ts";
@@ -10,7 +12,7 @@ import { RULES } from "../rules.ts";
 import { sayUrl, wordById } from "../sightwords/words.ts";
 import { LIST_MAX, RUNGS, TOP_RUNG, WORD_MAX, cleanWord, type Rung } from "./list.ts";
 import { askFor, blanksFor, roundPlan, testPlan, writePlan } from "./pick.ts";
-import { KIND_CODE, MADE_MAX, MIN_ANSWER_MS, ROUND_WORDS, SAMPLE_WORDS, WRITE_PAY, answerText, climb, climbed, kindAt, parseAnswer, pay, roundLength, sealedBy, settle, starsFor } from "./rules.ts";
+import { FULL_HIVE_BONUS, REVIEW_POOL, KIND_CODE, MADE_MAX, MIN_ANSWER_MS, ROUND_WORDS, SAMPLE_WORDS, WRITE_PAY, answerText, climb, climbed, kindAt, parseAnswer, pay, roundLength, sealedBy, settle, starsFor } from "./rules.ts";
 import { PACE, advance, lettersOf, madeOf, sealable, startSession, waited, type Session, type SessionEvent } from "./session.ts";
 
 const CONFIG = { level: "list", mode: "practice", skill: "hive" };
@@ -22,7 +24,7 @@ test("the game is listed, live, with rules; its ids are the ones stored on plays
   const game = GAMES.find((g) => g.id === "spelling-hive")!;
   assert.deepEqual([game.status, game.group], ["live", "reading"]);
   const rules = RULES["spelling-hive"];
-  assert.deepEqual([rules.levels.map((l) => l.id), rules.modes.map((m) => [m.id, m.board]), rules.skills.map((s) => s.id)], [["list"], [["practice", null], ["test", null], ["write", null]], ["hive"]]);
+  assert.deepEqual([rules.levels.map((l) => l.id), rules.modes.map((m) => [m.id, m.board]), rules.skills.map((s) => s.id)], [["list"], [["practice", null], ["test", null], ["write", null], ["review", null]], ["hive"]]);
   assert.deepEqual(KIND_CODE, { copy: "c", fill: "f", fix: "x", spell: "s", write: "w" });
   assert.equal(new Set(SAMPLE_WORDS).size, SAMPLE_WORDS.length);
   for (const w of SAMPLE_WORDS) {
@@ -416,4 +418,51 @@ test("a round played as fast as the screen allows still takes longer on the wall
     assert.ok(wall > claimed, `${wall} ms on the wall, ${claimed} ms claimed`);
   }
   assert.ok(PACE.right >= MIN_ANSWER_MS && PACE.wrong >= MIN_ANSWER_MS);
+});
+
+const REVIEW = { ...CONFIG, mode: "review" };
+
+test("Review: a round of the words from before, each on its own rung, judged against them and not the list in use; a guest has none", () => {
+  const old = WORDS.slice(0, 5).map((word, i) => ({ word, rung: i % 4 }));
+  const given = { words: [{ word: "night", rung: 0 }], old };
+  assert.ok(REVIEW_POOL >= ROUND_WORDS);
+  const answers = old.map((w) => ({ fact: w.word, given: answerText(kindAt(w.rung), w.word), ms: 2000 }));
+  const all = settle(REVIEW, answers, given);
+  assert.deepEqual([all.right, all.finished, all.stars, pay(REVIEW, all)], [5, true, 3, 1 + 1 + 1 + 2 + 1]);
+  assert.equal(settle(REVIEW, answers.slice(0, 4), given).finished, false, "five words from before is a round of five");
+  assert.deepEqual(climbed(Object.fromEntries(old.map((w) => [w.word, w.rung])), all.answers, "review"), { their: 1, there: 2, two: 3, friend: 4, because: 1 });
+  // The ladder's rules are Practice's: a miss steps down, a rung above its own is refused.
+  assert.equal(climb(2, "fix", false, "review"), 1);
+  refused(() => settle(REVIEW, [{ fact: "their", given: "s:their", ms: 1 }], given), /not that far up/);
+  // Not a word of the list in use, not a word from nowhere, and nothing without words from before.
+  refused(() => settle(REVIEW, [{ fact: "night", given: "c:night", ms: 1 }], given), /not a word on the list/);
+  for (const none of [undefined, { words: given.words }, { words: given.words, old: [] }]) refused(() => settle(REVIEW, [], none), /nothing to review/);
+  // And a word from before is not asked in Practice.
+  refused(() => settle(CONFIG, [{ fact: "their", given: "c:their", ms: 1 }], given), /not a word on the list/);
+
+  // The session plays them as Practice does, a word typed from hearing may be sealed, and what it plays is what settle() scores.
+  const { s: done, wall } = wholeRound(old, 4, (i) => i !== 1, 2000, "review");
+  const settled = settle(REVIEW, done.answers, given);
+  assert.deepEqual([settled.finished, settled.right, settled.wrong, settled.score, settled.timeMs], [true, 4, 1, done.tally.score, done.tally.ms]);
+  assert.ok(wall > settled.timeMs);
+  let s = advance(startSession([{ word: "friend", rung: 3 }], 1, "review"), { type: "next", now: 0, seed: 1 });
+  s = advance(make(s, "friend"), { type: "go", now: 2000 });
+  assert.equal(sealable(s), true);
+  assert.equal(settle(REVIEW, advance(s, { type: "seal" }).answers, { words: given.words, old: [{ word: "friend", rung: 3 }] }).right, 1);
+});
+
+test("a list filled is a ticket line of its own, between the stars and the badges; the Full Hive badge is for the first", () => {
+  const lines = ticketLines({ base: 8, personalBest: false, newStars: 1, badges: [{ id: "full-hive", tickets: 25 }], extra: [{ reason: "hive", amount: FULL_HIVE_BONUS }] });
+  assert.deepEqual(lines, [
+    { reason: "play", amount: 8 },
+    { reason: "star", amount: 20 },
+    { reason: "hive", amount: 25 },
+    { reason: "badge", amount: 25, badge: "full-hive" },
+  ]);
+  assert.deepEqual(ticketLines({ base: 8, personalBest: false, newStars: 0, badges: [] }), [{ reason: "play", amount: 8 }]);
+  const facts = { plays: 3, right: 20, bestCombo: 4, cleanSprints: 0, stars: {} };
+  const won = (f: object) => newBadges({ ...facts, ...f }, ["first-game"]).map((b) => b.id);
+  assert.deepEqual([won({}), won({ hives: 0 }), won({ hives: 1 }), won({ hives: 3 })], [[], [], ["full-hive"], ["full-hive"]]);
+  const badge = badgeById("full-hive")!;
+  assert.deepEqual([badge.tickets, badge.sprite, badge.palette], [25, "comb", "r4"]);
 });

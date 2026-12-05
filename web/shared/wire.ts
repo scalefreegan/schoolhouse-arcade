@@ -276,6 +276,8 @@ export interface SpellingList {
 /** GET /api/spelling?player=: the player's list in use, or null when a grown-up has not given them one. */
 export interface HiveReply {
   list: SpellingList | null;
+  /** For Review: the words of earlier lists not yet at the top of their ladders (and not on the list in use), newest list first. */
+  review: SpellingList["words"];
 }
 
 /** Where one of the arcade's spoken clips is fetched from. */

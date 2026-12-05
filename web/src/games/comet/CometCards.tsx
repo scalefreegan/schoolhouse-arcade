@@ -51,7 +51,7 @@ export function CometCards(props: GameProps) {
       {...props}
       game={GAME}
       setup={{ unranked: "No clock and no scores. Fifteen cards to warm up." }}
-      round={({ key, config, stats, onDone, onQuit }) => <RoundScreen key={key} level={levelById(config.level)!} mode={config.mode as Mode} skill={config.skill as Skill} stats={stats} onDone={onDone} onQuit={onQuit} />}
+      round={({ key, config, stats, onDone, onQuit }) => <RoundScreen key={key} player={props.player} level={levelById(config.level)!} mode={config.mode as Mode} skill={config.skill as Skill} stats={stats} onDone={onDone} onQuit={onQuit} />}
       missed={(answers) => <Missed answers={answers} />}
     />
   );

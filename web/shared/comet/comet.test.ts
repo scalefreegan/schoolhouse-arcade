@@ -5,7 +5,7 @@ import { GAMES } from "../games.ts";
 import { RULES } from "../rules.ts";
 import { NO_REPEAT, RETURN_AFTER, choicesFor, deal, factStats, missed, newDeck, seeded, weightOf } from "./deck.ts";
 import { LEVELS, answerOf, factsOf, levelById, parseFact } from "./facts.ts";
-import { BLITZ_MS, MIN_ANSWER_MS, cardLimit, cometRules, countedMs, multiplier, settle, startRound, starsFor, stepRound } from "./rules.ts";
+import { BLITZ_MS, MIN_ANSWER_MS, cardLimit, cometRules, countedMs, multiplier, settle, startRound, starsFor, stepRound, tailOf } from "./rules.ts";
 
 const level = (id: string) => levelById(id)!;
 const right = (fact: string, ms = 2500): AnswerInput => ({ fact, given: answerOf(parseFact(fact)!), ms });
@@ -37,6 +37,10 @@ test("the levels hold the facts the PRD says, and no answer is ever below zero o
 });
 
 // ---------- scoring ----------
+
+test("the comet's tail is a piece for each right answer in a row, up to the top multiplier's combo, and nothing for none", () => {
+  assert.deepEqual([0, 1, 2, 3, 14, 15, 16, 40, -1, NaN, 2.9].map(tailOf), [0, 1, 2, 3, 14, 15, 15, 15, 0, 0, 2]);
+});
 
 test("the combo multiplier steps up at 3, 6, 10 and 15 in a row", () => {
   assert.deepEqual([1, 2, 3, 5, 6, 9, 10, 14, 15, 40].map(multiplier), [1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);

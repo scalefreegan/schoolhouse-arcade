@@ -46,8 +46,8 @@ yellow. [`docs/PRD.md`](docs/PRD.md) has the whole design.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/round.png" alt="A Comet Cards round: the card 1 + 3 = ? beside four large answer buttons, with the score, the clock and a combo of eight" width="100%">
-      <br><sub><i>A Sprint round on Easy: one card, four answers, a combo building.</i></sub>
+      <img src="docs/screenshots/round.png" alt="A Comet Cards round: the score, the clock and a combo of eight; under the clock a strip of sky where the player's dragon rides a comet with a tail of eight yellow pieces; below, the card 0 + 1 = ? beside four large answer buttons" width="100%">
+      <br><sub><i>A Blitz round on Easy: one card, four answers, and a comet whose tail is the combo.</i></sub>
       <h3>Flashcards against the clock</h3>
       <p>Answer the card before the comet burns out. Easy offers four answers to pick from; Arcade has you type it. A wrong answer shows the right one and never takes away anything already earned, and cards a player has missed come round more often.</p>
     </td>

@@ -69,6 +69,18 @@ export function multiplier(combo: number): number {
   return combo >= 15 ? 5 : combo >= 10 ? 4 : combo >= 6 ? 3 : combo >= 3 ? 2 : 1;
 }
 
+/**
+ * How long the comet's tail is drawn for a combo: a piece for each right
+ * answer in a row, up to the combo that reaches the top multiplier. Only
+ * something to see (the sky on the round's screen): nothing is scored, paid
+ * or stored from it.
+ */
+export const TAIL_MAX = 15;
+export function tailOf(combo: number): number {
+  const n = Math.floor(combo);
+  return n >= 1 ? Math.min(TAIL_MAX, n) : 0;
+}
+
 /** A round as it stands after some answers. */
 export interface Round {
   right: number;

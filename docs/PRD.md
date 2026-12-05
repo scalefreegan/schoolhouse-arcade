@@ -173,6 +173,13 @@ end. It is only something to see: nothing is scored, paid or stored from
 it, and it is still when the device asks for reduced motion. A screen under
 688 px tall has no room for it and leaves it out.
 
+**The blast-off** (asked for 2026-12-05): when a round ends, however it
+ends, the comet leaves the sky and flies once round the whole screen and
+away, its tail the round's best combo. It is over inside `PACE.done`, so
+the results come no later; it takes no taps and is on every screen size.
+Where the device asks for reduced motion it is not drawn and the comet
+stays in the sky.
+
 ### Which card comes next
 
 Not uniform. A fact the player has missed recently is five times as likely

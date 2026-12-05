@@ -342,7 +342,8 @@ other rule here holds in both.
   any screen under 43rem tall leave it out. In Comet Cards' sky (`Sky.tsx`) the
   comet's tail is the combo (`tailOf()`), the stars go by faster with the
   multiplier, and a right answer's spark is over inside `PACE.right`; a
-  screen under 43rem tall leaves it out.
+  screen under 43rem tall leaves it out. When a round ends the comet flies
+  once round the whole screen and away (`BlastOff`), inside `PACE.done`.
 - **Letters to be read are lower case in `--font-letters`** (`.sm-letter`):
   the display face has no true small letters.
 - Each table is read and written by one module under `scripts/db/`, whose

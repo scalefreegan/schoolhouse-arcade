@@ -1747,6 +1747,43 @@ select.field {
   67% { transform: translate(calc(var(--px) * 7 * var(--dx)), calc(var(--px) * 7 * var(--dy))); opacity: 0.6; }
   100% { transform: translate(calc(var(--px) * 7 * var(--dx)), calc(var(--px) * 7 * var(--dy))); opacity: 0; }
 }
+/* The end of a round: the comet flies once round the whole screen and away.
+   Over everything, taking no taps, and done before the results come. */
+.cc-blast {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cc-fly {
+  position: absolute;
+  top: 0;
+  left: 0;
+  animation: cc-fly 1.05s steps(4) 1 both;
+}
+.cc-blast .cc-comet { position: static; }
+/* It has left the sky (where motion is reduced it stays there instead). */
+.cc-sky[data-away="true"] > .cc-comet { visibility: hidden; }
+.cc-blast .cc-tail > i {
+  background: var(--yellow);
+  box-shadow: 0 0 calc(var(--px) * 2) var(--yellow);
+}
+/* Out of the sky, down and back along the bottom (turned to face the way it
+   goes), up the left side, then off the top right. */
+@keyframes cc-fly {
+  0% { transform: translate(60vw, 20vh) scaleX(1); }
+  12% { transform: translate(78vw, 30vh) scaleX(1); }
+  24% { transform: translate(74vw, 58vh) scaleX(1); }
+  24.01% { transform: translate(74vw, 58vh) scaleX(-1); }
+  38% { transform: translate(44vw, 70vh) scaleX(-1); }
+  52% { transform: translate(12vw, 58vh) scaleX(-1); }
+  52.01% { transform: translate(12vw, 58vh) scaleX(1); }
+  64% { transform: translate(8vw, 34vh) scaleX(1); }
+  78% { transform: translate(34vw, 16vh) scaleX(1); }
+  90% { transform: translate(74vw, 4vh) scaleX(1); }
+  100% { transform: translate(120vw, -16vh) scaleX(1); }
+}
 /* A phone: a lower sky and a smaller rider. A screen this short has no room for it: the game comes first. */
 @media (max-width: 40rem) {
   .cc-sky { height: 4rem; }
@@ -1969,6 +2006,8 @@ select.field {
 @media (prefers-reduced-motion: reduce) {
   .hop, .blink, .starfield, .card[data-state="wrong"], .lamp[data-state="now"], .sm-belt[data-run="true"], .sm-choice[data-state="wrong"], .rt-choice[data-state="wrong"], .sw-choice[data-state="wrong"], .wf-tray .sm-tile[data-state="wrong"], .sw-strip, .sw-runner, .sw-trick[data-trick], .gm-drop, .cc-stars, .cc-rider[data-hop="true"], .sm-line-belt[data-run="true"], .sm-line-row[data-new="true"], .sm-line-mach[data-on="true"], .rt-box[data-on="true"], .rt-dancer[data-dance], .wf-home[data-arrive="true"], .wf-yard > span[data-new="true"] > svg, .wf-walker .sw-trick[data-trick] { animation: none; }
   .cc-burst > i { animation: none; opacity: 0; }
+  .cc-blast { display: none; }
+  .cc-sky[data-away="true"] > .cc-comet { visibility: visible; }
   .rt-notes > svg { animation: none; opacity: 0; }
   .wf-puff, .wf-smoke { animation: none; opacity: 0; }
   .wf-home[data-full="true"] .wf-smoke:first-child { opacity: 1; }

@@ -8,7 +8,7 @@ import type { Player } from "../../../shared/wire.ts";
 import { sfx } from "../../sound.ts";
 import { Sprite } from "../../sprites/Sprite.tsx";
 import { fmtClock, fmtScore, fmtStopwatch } from "../format.ts";
-import { Sky } from "./Sky.tsx";
+import { BlastOff, Sky } from "./Sky.tsx";
 
 // One round on screen, from "3, 2, 1" to the last card. What happens is
 // decided by the session (shared/comet/session.ts): this file sends it
@@ -173,7 +173,8 @@ export function RoundScreen({ level, mode, skill, stats, player, onDone, onQuit 
         </button>
       </div>
 
-      <Sky avatar={player.avatar} colour={player.colour} combo={s.round.combo} right={s.phase === "right"} seq={s.seq} flying={!!showCard && !s.wantPause} />
+      <Sky avatar={player.avatar} colour={player.colour} combo={s.round.combo} right={s.phase === "right"} seq={s.seq} flying={!!showCard && !s.wantPause} away={s.phase === "done"} />
+      {s.phase === "done" && <BlastOff avatar={player.avatar} colour={player.colour} bestCombo={s.round.bestCombo} />}
 
       <div className="mt-4 grid flex-1 content-center gap-4 md:grid-cols-2 md:items-center">
         <div className="relative">

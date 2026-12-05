@@ -1504,7 +1504,7 @@ select.field {
   100% { transform: translate(var(--px), calc(var(--px) * -6)); opacity: 0; }
 }
 @keyframes wf-arrive {
-  from { transform: translateX(calc(var(--px) * 24)); opacity: 0; }
+  from { transform: translateX(calc(var(--px) * 8)); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }
 }
 .wf-rooms {
@@ -1529,7 +1529,7 @@ select.field {
   width: var(--room);
   padding-left: var(--px);
 }
-.wf-grow { animation: wf-grow 0.45s steps(1) 1 both; transform-origin: bottom; }
+.wf-yard > span[data-new="true"] > svg { animation: wf-grow 0.45s steps(1) 1 both; transform-origin: bottom; }
 @keyframes wf-grow {
   0% { transform: scaleY(0.3); }
   40% { transform: scaleY(0.6); }
@@ -1546,7 +1546,7 @@ select.field {
 .wf-walker .sw-trick[data-trick="walk"] { animation: hop 0.25s steps(1) 2 both; }
 /* Its own jump and spin, lower than the runner's: the words in the rooms above stay clear. */
 .wf-walker .sw-trick[data-trick="jump"] { animation: wf-jump 0.6s steps(1) 1 both; }
-.wf-walker .sw-trick[data-trick="spin"] { animation: wf-spin 0.9s steps(1) 2 both; }
+.wf-walker .sw-trick[data-trick="spin"] { animation: wf-spin 0.9s steps(1) 1 both; }
 @keyframes wf-jump {
   0%, 100% { transform: translateY(0); }
   20%, 80% { transform: translateY(calc(var(--px) * -2)); }
@@ -1641,7 +1641,7 @@ select.field {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hop, .blink, .starfield, .card[data-state="wrong"], .lamp[data-state="now"], .sm-belt[data-run="true"], .sm-choice[data-state="wrong"], .rt-choice[data-state="wrong"], .sw-choice[data-state="wrong"], .wf-tray .sm-tile[data-state="wrong"], .sw-strip, .sw-runner, .sw-trick[data-trick], .gm-drop, .wf-home[data-arrive="true"], .wf-grow, .wf-walker .sw-trick[data-trick] { animation: none; }
+  .hop, .blink, .starfield, .card[data-state="wrong"], .lamp[data-state="now"], .sm-belt[data-run="true"], .sm-choice[data-state="wrong"], .rt-choice[data-state="wrong"], .sw-choice[data-state="wrong"], .wf-tray .sm-tile[data-state="wrong"], .sw-strip, .sw-runner, .sw-trick[data-trick], .gm-drop, .wf-home[data-arrive="true"], .wf-yard > span[data-new="true"] > svg, .wf-walker .sw-trick[data-trick] { animation: none; }
   .wf-puff, .wf-smoke { animation: none; opacity: 0; }
   .wf-home[data-full="true"] .wf-smoke:first-child { opacity: 1; }
   .wf-walker { transition: none; }

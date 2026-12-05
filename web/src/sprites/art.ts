@@ -2481,7 +2481,8 @@ export const ART = {
       "..ggg..",
       "...g...",
     ],
-    palettes: { default: { g: "#3fbf5a" } },
+    // Sage, not the green of a right answer: it marks a word that was shown.
+    palettes: { default: { g: "#6f9a7a" } },
   },
   door: {
     rows: [

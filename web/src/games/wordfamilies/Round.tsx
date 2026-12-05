@@ -241,7 +241,7 @@ export function RoundScreen({ level, skill, stats, player, onDone, onQuit }: { l
           <div className="wf-board" data-word={word.id}>
             <div className="wf-house" aria-label={`The ${family.id} family`}>
               {/* Made anew for each family (the key): the second house arrives. */}
-              <div key={family.id} className="wf-home" data-full={full} data-arrive={first > 0} style={{ "--at": spot } as CSSProperties}>
+              <div key={family.id} className="wf-home" data-full={full} data-arrive={first > 0 && s.answers.length === first} style={{ "--at": spot } as CSSProperties}>
                 <div className="wf-roof" aria-hidden>
                   <span className="wf-chimney">
                     {full ? (
@@ -276,7 +276,10 @@ export function RoundScreen({ level, skill, stats, player, onDone, onQuit }: { l
                 </ol>
                 <div className="wf-yard" aria-hidden>
                   {Array.from({ length: FAMILY_WORDS }, (_, i) => (
-                    <span key={i}>{first + i < s.answers.length && (rightAt(first + i) ? <Sprite id="flower" palette={FLOWERS[i % FLOWERS.length]} size={28} className="wf-grow" /> : <Sprite id="sprout" size={28} className="wf-grow" />)}</span>
+                    <span key={i} data-new={judged && first + i === s.answers.length - 1}>
+                      {/* Only the newest comes up; the others are there already (after a pause too). */}
+                      {first + i < s.answers.length && (rightAt(first + i) ? <Sprite id="flower" palette={FLOWERS[i % FLOWERS.length]} size={28} /> : <Sprite id="sprout" size={28} />)}
+                    </span>
                   ))}
                   <span className="wf-walker" data-turn={looksLeft(player.avatar, player.colour)}>
                     {/* A few steps to each new room, a jump for a word built, a spin when the house is full: once each (the key). */}

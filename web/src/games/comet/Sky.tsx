@@ -73,7 +73,7 @@ function Comet({ avatar, colour, tail, right = false, seq = 0 }: { avatar: strin
 /**
  * The end of a round: the comet leaves the sky and flies once round the
  * whole screen and away, its tail the round's best combo. Over inside
- * `PACE.done`, so the results come no later; it takes no taps; only
+ * `PACE.done`, which is as long as it is for this; it takes no taps; only
  * something to see. Not drawn where motion is to be reduced.
  */
 export const BlastOff = memo(function BlastOff({ avatar, colour, bestCombo }: { avatar: string; colour: string | null; bestCombo: number }) {

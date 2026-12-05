@@ -175,8 +175,10 @@ it, and it is still when the device asks for reduced motion. A screen under
 
 **The blast-off** (asked for 2026-12-05): when a round ends, however it
 ends, the comet leaves the sky and flies once round the whole screen and
-away, its tail the round's best combo. It is over inside `PACE.done`, so
-the results come no later; it takes no taps and is on every screen size.
+away, its tail the round's best combo. It takes about two seconds, and the
+pause before the results (`PACE.done`, 2.2 s, was 1.1 s) is that long so it
+can be watched: the one place a scene sets a wait, and after the last card,
+not between cards. It takes no taps and is on every screen size.
 Where the device asks for reduced motion it is not drawn and the comet
 stays in the sky.
 

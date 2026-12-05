@@ -1760,7 +1760,8 @@ select.field {
   position: absolute;
   top: 0;
   left: 0;
-  animation: cc-fly 1.05s steps(4) 1 both;
+  /* A little under PACE.done (shared/comet/session.ts): it is away before the results come. */
+  animation: cc-fly 2.1s steps(8) 1 both;
 }
 .cc-blast .cc-comet { position: static; }
 /* It has left the sky (where motion is reduced it stays there instead). */

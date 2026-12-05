@@ -343,7 +343,8 @@ other rule here holds in both.
   comet's tail is the combo (`tailOf()`), the stars go by faster with the
   multiplier, and a right answer's spark is over inside `PACE.right`; a
   screen under 43rem tall leaves it out. When a round ends the comet flies
-  once round the whole screen and away (`BlastOff`), inside `PACE.done`.
+  once round the whole screen and away (`BlastOff`), inside `PACE.done`,
+  which is as long as the flight: the one wait a scene sets, after the last card.
 - **Letters to be read are lower case in `--font-letters`** (`.sm-letter`):
   the display face has no true small letters.
 - Each table is read and written by one module under `scripts/db/`, whose

@@ -5,7 +5,7 @@ import { openLevels } from "../shared/play.ts";
 import { ADJUST_MAX, MAX_PRIZES, NOTE_MAX, cleanPrize, type PrizeFields } from "../shared/prizes.ts";
 import { RULES } from "../shared/rules.ts";
 import { MAX_PLAYERS } from "../shared/roster.ts";
-import type { AdjustRequest, GrownupPlayer, GrownupReply, LevelState, OpenLevelRequest, PinState, PlayerInput, RedeemReply, RedeemRequest, RosterReply, RosterRequest } from "../shared/wire.ts";
+import type { AdjustRequest, GrownupPlayer, GrownupReply, LevelState, OpenLevelRequest, PinState, PlayerInput, RedeemReply, RedeemRequest, RosterReply, RosterRequest, SaveSpellingRequest } from "../shared/wire.ts";
 import { renameArcade } from "../../scripts/db/arcades.ts";
 import { countPlayers, createPlayers, findPlayer, listPlayers, lockPlayer, retirePlayer, updatePlayer } from "../../scripts/db/players.ts";
 import { openLevel, opensIn, opensOf, starsIn, starsOf } from "../../scripts/db/plays.ts";
@@ -20,6 +20,7 @@ import { HttpError, isUuid, methodNotAllowed, pathSegments, readJsonBody, sendJs
 import { atThisMac } from "./origin.ts";
 import { changePin, mayChooseFirst, pinIsSet, requirePin, setFirstPin, type FirstPinBy } from "./pin.ts";
 import { lookFrom, nameFrom, patchFrom, toPlayer } from "./players.ts";
+import { grownupSpelling, saveSpelling } from "./spelling.ts";
 
 // /api/grownup: everything that costs real money or overrides the game, in
 // the request's arcade (arcade.ts), behind that arcade's PIN.
@@ -42,6 +43,8 @@ import { lookFrom, nameFrom, patchFrom, toPlayer } from "./players.ts";
 //   PATCH  /api/grownup/arcade          rename the arcade { name } (its owner, with sign-in on)
 //   POST   /api/grownup/delete          delete the arcade and every row of it { name }: its owner, sign-in on, its name typed exactly
 //   GET    /api/grownup/export          everything the arcade holds, as one JSON file (any of its grown-ups)
+//   GET    /api/grownup/spelling        every player's spelling list in use (spelling.ts)
+//   PUT    /api/grownup/spelling        give players a list { playerIds, words, fresh }: its new words are said first
 
 function prizeFrom(body: Partial<PrizeFields>): PrizeFields {
   const prize = cleanPrize(body);
@@ -219,6 +222,14 @@ export async function handleGrownup(req: IncomingMessage, res: ServerResponse): 
     const all = await exportArcade(db, arcade);
     if (!all) throw new HttpError(404, "no such arcade");
     return sendJson(res, 200, all);
+  }
+  if (what === "spelling" && id === undefined) {
+    // Spelling Hive's lists (spelling.ts). Behind the PIN: saving one has
+    // its new words said, which costs a little, and a list is what a child
+    // is paid for spelling.
+    if (req.method === "GET") return sendJson(res, 200, await grownupSpelling(db, arcade));
+    if (req.method !== "PUT") return methodNotAllowed(res, "GET, PUT");
+    return sendJson(res, 200, await saveSpelling(db, arcade, await readJsonBody<Partial<SaveSpellingRequest>>(req)));
   }
   if (what === "prizes" && id === undefined) {
     if (req.method !== "POST") return methodNotAllowed(res, "POST");

@@ -256,6 +256,40 @@ export interface GrownupReply {
   ledger: LedgerLine[];
 }
 
+/** A word of a spelling list as the screens get it (Spelling Hive). */
+export interface SpellingWord {
+  word: string;
+  sentence: string | null;
+  /** The clips that say them: `clipUrl()`. */
+  clip: string;
+  sentenceClip: string | null;
+  /** How far up the ladder the player has taken it (shared/spellinghive/list.ts RUNGS; TOP_RUNG is typed right from hearing it). */
+  rung: number;
+  /** Written by hand since. */
+  sealed: boolean;
+}
+export interface SpellingList {
+  startedAt: string;
+  words: SpellingWord[];
+}
+
+/** Where one of the arcade's spoken clips is fetched from. */
+export const clipUrl = (key: string): string => `/api/spelling/clip/${key}`;
+
+/** GET and PUT /api/grownup/spelling (needs the PIN): each player's list in use, by player id. */
+export interface GrownupSpellingReply {
+  lists: Record<string, SpellingList>;
+  /** This server can make speech. Without it a list cannot be saved. */
+  voice: boolean;
+}
+/** PUT /api/grownup/spelling (needs the PIN): the same list for each of these players. The first is the one whose list was typed; for the others their own list is kept as an old one. */
+export interface SaveSpellingRequest {
+  playerIds: string[];
+  words: { word: string; sentence?: string | null }[];
+  /** Start a new week: the list in use is kept as an old one. Otherwise it is put right in place. */
+  fresh: boolean;
+}
+
 /** POST /api/grownup/redeem (needs the PIN) */
 export interface RedeemRequest {
   playerId: string;

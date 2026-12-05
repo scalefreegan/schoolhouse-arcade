@@ -13,7 +13,7 @@
 // never change once live.
 
 import { sql } from "drizzle-orm";
-import { bigint, bigserial, boolean, index, integer, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, customType, index, integer, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 const tz = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -305,6 +305,88 @@ export const levelOpens = pgTable(
   },
   (t) => [primaryKey({ columns: [t.playerId, t.gameId, t.level] })],
 );
+
+/** Bytes (an mp3). */
+const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
+  dataType: () => "bytea",
+  // pg hands back a Buffer and PGlite a Uint8Array; either is bytes.
+  fromDriver: (value) => new Uint8Array(value),
+});
+
+// Spelling Hive. Row level security is turned on for these in their own migration, so that
+// it does not depend on a setting of the host: no policy is given, and only
+// the server's own role (the tables' owner) reads them.
+
+/**
+ * A player's spelling list for Spelling Hive: typed by a grown-up behind the
+ * PIN. A player has one list in use (`retired_at` null); starting a new
+ * week retires it, and it is kept (its words can be brought back for
+ * review).
+ */
+export const spellingLists = pgTable(
+  "spelling_lists",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    playerId: uuid("player_id")
+      .notNull()
+      .references(() => players.id, { onDelete: "cascade" }),
+    createdAt: tz("created_at").notNull().defaultNow(),
+    retiredAt: tz("retired_at"),
+  },
+  (t) => [index("spelling_lists_player").on(t.playerId, t.createdAt), uniqueIndex("spelling_lists_one_in_use").on(t.playerId).where(sql`${t.retiredAt} is null`)],
+).enableRLS();
+
+/** One word of a list, in the order typed (`position`), with the sentence
+ *  said with it, if any. `word` is its spelling, lower case (web/shared/spellinghive/list.ts). */
+export const spellingWords = pgTable(
+  "spelling_words",
+  {
+    listId: uuid("list_id")
+      .notNull()
+      .references(() => spellingLists.id, { onDelete: "cascade" }),
+    position: smallint("position").notNull(),
+    word: text("word").notNull(),
+    sentence: text("sentence"),
+    /** The clips that say the word and its sentence (spelling_clips.key, in the player's arcade). */
+    clip: text("clip").notNull(),
+    sentenceClip: text("sentence_clip"),
+  },
+  (t) => [primaryKey({ columns: [t.listId, t.word] })],
+).enableRLS();
+
+/** How far up the ladder a player has taken a word (0 copy .. 4 typed right
+ *  from hearing it), and whether it has been written by hand since (`sealed`).
+ *  Keyed by the word, not the list: a word that comes back keeps its place. */
+export const spellingProgress = pgTable(
+  "spelling_progress",
+  {
+    playerId: uuid("player_id")
+      .notNull()
+      .references(() => players.id, { onDelete: "cascade" }),
+    word: text("word").notNull(),
+    rung: smallint("rung").notNull().default(0),
+    sealed: boolean("sealed").notNull().default(false),
+    updatedAt: tz("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.word] })],
+).enableRLS();
+
+/** A spoken clip made for an arcade's spelling lists: an mp3 of one word or
+ *  one sentence. `key` is a hash of the voice and the text (web/server/speech.ts),
+ *  so the same word on forty players' lists is made and kept once. The text
+ *  itself is on the lists, not here. */
+export const spellingClips = pgTable(
+  "spelling_clips",
+  {
+    arcadeId: uuid("arcade_id")
+      .notNull()
+      .references(() => arcades.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    audio: bytea("audio").notNull(),
+    createdAt: tz("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.arcadeId, t.key] })],
+).enableRLS();
 
 /** The server's own few settings, shared by every arcade: today the key round
  *  clocks are signed with when ARCADE_CLOCK_SECRET is not set (web/server/clock.ts).

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair, type JWK } from "jose";
 import type { ErrorReply, MeReply } from "../shared/wire.ts";
 import { addMember, createArcade } from "../../scripts/db/arcades.ts";
-import { roundStartKey, type ArcadeExport } from "../../scripts/db/whole.ts";
+import { roundStartKey, speechKey, type ArcadeExport } from "../../scripts/db/whole.ts";
 import { freshDb } from "../../scripts/tests/testdb.mjs";
 import { wrap } from "./api.ts";
 import { configureAuth } from "./auth.ts";
@@ -25,7 +25,7 @@ const PIN = "4821";
 
 /** Columns that tie a row to an arcade, directly or through one of its rows.
  *  A table with any of them must be seeded below and emptied by a delete. */
-const LINKS = ["arcade_id", "player_id", "prize_id", "play_id", "redemption_id"];
+const LINKS = ["arcade_id", "player_id", "prize_id", "play_id", "redemption_id", "list_id"];
 
 /** Every table of ours, and which of them hang off an arcade. */
 async function tables(query: Query): Promise<{ all: string[]; linked: string[] }> {
@@ -70,7 +70,16 @@ async function fill(query: Query, arcade: string, names: string[]): Promise<stri
     const [{ id: red }] = (await query(`insert into redemptions (player_id, prize_id, prize_name, prize_icon, cost) values ($1, $2, $3, $4, $5) returning id`, [id, prize.id, prize.name, prize.icon, prize.cost])) as { id: number }[];
     await query(`insert into ticket_events (player_id, delta, reason, redemption_id) values ($1, $2, 'prize', $3)`, [id, -prize.cost, red]);
     await query(`insert into rate_windows (key, window_start, count) values ($1, now(), 3)`, [roundStartKey(id)]);
+    // Spelling Hive: a list kept from last week, the one in use, and a word taken up the ladder.
+    for (const retired of [true, false]) {
+      const [{ id: list }] = (await query(`insert into spelling_lists (player_id, created_at, retired_at) values ($1, ${retired ? "now() - interval '7 days', now()" : "now(), null"}) returning id::text as id`, [id])) as { id: string }[];
+      ids.push(list);
+      await query(`insert into spelling_words (list_id, position, word, sentence, clip, sentence_clip) values ($1, 0, 'their', 'Their dog is big.', 'k-their', 'k-sentence')`, [list]);
+    }
+    await query(`insert into spelling_progress (player_id, word, rung, sealed) values ($1, 'their', 3, false)`, [id]);
   }
+  await query(`insert into spelling_clips (arcade_id, key, audio) values ($1, 'k-their', '\\x4944')`, [arcade]);
+  await query(`insert into rate_windows (key, window_start, count) values ($1, now(), 5)`, [speechKey(arcade)]);
   await query(`insert into arcade_invites (arcade_id, token_hash, created_by, expires_at) values ($1, $2, $3, now() + interval '7 days')`, [arcade, `hash-${arcade}`, randomUUID()]);
   await query(`insert into pin_guards (arcade_id, fails) values ($1, 2)`, [arcade]);
   return ids;
@@ -130,6 +139,8 @@ test("any grown-up of an arcade downloads all it holds, and nothing of another's
       assert.deepEqual(p.plays.map((pl) => [pl.game, pl.score, pl.answers.length]), [["comet-cards", 40, 2]]);
       assert.deepEqual(p.plays[0].answers.map((a) => a.answered), [5, "ch-i-ck"], "a number or the text, as it was given");
       assert.deepEqual([p.stars.length, p.levelsOpenedByHand.length, p.badges.length, p.prizesHandedOver.length], [1, 1, 1, 1]);
+      assert.deepEqual(p.spellingLists.map((l) => [l.retiredAt === null, l.words]), [[false, [{ word: "their", sentence: "Their dog is big." }]], [true, [{ word: "their", sentence: "Their dog is big." }]]], "last week's list, retired, then the one in use");
+      assert.deepEqual(p.spellingWords.map((w) => [w.word, w.rung, w.writtenByHand]), [["their", 3, false]]);
     }
     const text = JSON.stringify(all);
     for (const id of [...mine, ...theirs]) assert.ok(!text.includes(id), "no id of ours, and nothing of the other arcade");

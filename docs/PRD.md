@@ -680,6 +680,95 @@ or go on, with the sound switched off. The results list the words missed,
 each to hear again. *Grown-ups → Sound check* lists the endings and the 68
 words last.
 
+## Spelling Hive
+
+Asked for and decided 2026-12-05. The one cabinet whose words are not the
+arcade's: a grown-up types the week's spelling list, and the game teaches
+those words. It is being built in five steps; what is live so far is
+marked.
+
+### The list (live)
+
+A grown-up types it in Grown-ups, Spelling, behind the PIN: 3 to 20 words
+for one player, each 2 to 12 lower-case letters (no capitals, spaces or
+apostrophes yet), each with an optional sentence of up to 80 characters
+("Their dog is big."). Words can be pasted in a lump; a sheet's numbering
+is dropped. The same list can be given to several players at once: a list
+is a player's own, so siblings may differ and a class can share.
+
+*Save changes* puts the list in use right in place. *Save as a new week*
+retires it and starts another; a retired list is kept, for review. A word's
+place on the ladder is kept by player and word, not by list, so a word that
+comes back has not been forgotten.
+
+Behind the PIN because saving costs a little (the voice) and because a
+list is what a child is paid for spelling.
+
+### The voice (live)
+
+A word is asked by voice, so every list must be sayable. When a list is
+saved, each word and sentence the arcade has not had said before is sent to
+the voice the other games were recorded with, and the list is kept only if
+all of them came back (`docs/DATA.md`). A word is said, then its sentence
+if it has one, then the word again, as a teacher gives a test; that is what
+tells there from their. Only what the grown-up typed is sent, so a list
+should hold no child's name. An arcade may have 400 new clips made in a
+day.
+
+Decided against: the device's own voice (robotic, and different on every
+device), a grown-up recording each word (a chore, and it would keep a
+voice), and asking the child to say the word (speech recognition is poor
+with six-year-olds, and on an iPad it sends the child's voice away).
+
+### The ladder (next)
+
+There is one Practice button. Every word climbs its own ladder, a rung for
+each time it is spelled right, and steps down one for a miss:
+
+1. **Copy it**: the word is shown and said; build it from letter tiles.
+2. **Fill it**: some letters are missing; tap them in.
+3. **Fix it**: the letters are scrambled; put them in order.
+4. **Spell it**: hear it, and type it with nothing shown. This is the test.
+
+A round mixes the list's words, each at its own rung, so an easy word is
+typed from hearing by Tuesday and a hard one is helped for longer. The
+server judges each answer against the player's own list and moves the
+rungs in the play's own transaction. Nothing is timed.
+
+### The hive (next)
+
+The scene: a honeycomb with a cell for each word, filling with honey as
+the word climbs, tended by the player's own character. A word typed right
+from hearing it has a full cell.
+
+### The Test (later)
+
+Any time: every word of the list by voice, typed. A word spelled right
+goes straight to the top; a miss shows the word and takes nothing away.
+Grown-ups shows each word's results.
+
+### Writing by hand (later)
+
+The browser cannot read a child's handwriting, so writing is never judged
+by the arcade: the child writes with a finger or a Pencil, the word appears
+beside it, and the child marks it. It appears three ways: after a miss (the
+right spelling is shown and written once underneath), as the last step of
+a word (writing it seals its cell with wax), and as a Write it round of its
+own that pays a small flat amount once a day. Nothing drawn is sent or
+kept.
+
+### Review, and a full hive (later)
+
+A Review round brings back words of earlier weeks that never reached the
+top. When every word of a list has honey, the player wins the Full Hive
+badge and a ticket bonus, once a list. The bonus rests on honey (typed
+right, judged by the server), not on wax (marked by the child).
+
+### A guest
+
+A guest has no list and nothing of theirs is sent, so a guest plays a
+sample list of words the other games already say.
+
 ## Tickets, badges, prizes
 
 **Tickets per play.** One per right answer on Easy, two on Arcade. Practice

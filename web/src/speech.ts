@@ -1,7 +1,9 @@
 // Spoken clips: real recorded-style speech, made ahead of time by
-// `npm run speech:build` and served as static files (web/public/speech/).
-// Nothing here calls out of the house; a clip is fetched from the Mac once,
-// decoded, and kept.
+// `npm run speech:build` and served as static files (web/public/speech/),
+// and, for a spelling list a grown-up typed, made by the server when the
+// list was saved and served by the arcade's own server. Nothing here calls
+// anywhere but the arcade's own server; a clip is fetched once, decoded,
+// and kept.
 //
 // Clips play through the same audio context as the arcade's beeps
 // (sound.ts), so the tap that wakes one wakes the other (a browser lets
@@ -12,6 +14,7 @@
 // is better than a dead screen. A game says which clips it cannot start a
 // round without (preload's `need`).
 
+import { apiFetch, isApi } from "./api/client.ts";
 import { audio } from "./sound.ts";
 
 /** How long one clip may take to arrive before it is given up on (ms). */
@@ -61,7 +64,10 @@ async function fetchClip(url: string): Promise<AudioBuffer> {
   try {
     // The time allowed covers the whole clip arriving, not only its first byte.
     const signal = AbortSignal.timeout(CLIP_WAIT_MS);
-    res = await fetch(url, { signal });
+    // A clip of the arcade's own (a spelling list's words, kept in the
+    // database) is asked for as every request to the server is, through
+    // the client's wall; every other clip is a static file.
+    res = isApi(url) ? await apiFetch(url, signal) : await fetch(url, { signal });
     if (!res.ok) throw new ClipError("missing", `${url}: the server answered ${res.status}`);
     // A server that has no such file may answer with a page instead (the dev server does).
     const type = res.headers.get("content-type") ?? "";

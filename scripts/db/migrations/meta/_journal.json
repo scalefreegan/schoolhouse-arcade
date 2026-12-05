@@ -78,6 +78,13 @@
       "when": 1796422199288,
       "tag": "0010_one_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796494552149,
+      "tag": "0011_spelling_lists",
+      "breakpoints": true
     }
   ]
 }

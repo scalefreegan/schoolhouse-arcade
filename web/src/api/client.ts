@@ -4,7 +4,7 @@ import type { PlayConfig } from "../../shared/play.ts";
 import type { ArcadeSummary, InvitePeek, JoinRequest, MadeInvite, MakeArcadeRequest, MembersReply, MeReply } from "../../shared/wire.ts";
 import { ARCADE_GONE_EVENT, SIGNED_OUT_EVENT, accessToken, authOn, storedArcadeId } from "../auth.ts";
 import type { PrizeFields } from "../../shared/prizes.ts";
-import type { AdjustRequest, BoardReply, CounterReply, ErrorReply, GrownupReply, LevelState, OpenLevelRequest, PinState, PlayReply, PlayRequest, Player, PlayerInput, PlayersReply, Prize, ProgressReply, RedeemReply, RosterReply, RosterRequest, RedeemRequest, RoundStartReply, RoundStartRequest } from "../../shared/wire.ts";
+import type { AdjustRequest, BoardReply, CounterReply, ErrorReply, GrownupReply, GrownupSpellingReply, LevelState, OpenLevelRequest, PinState, PlayReply, PlayRequest, Player, PlayerInput, PlayersReply, Prize, ProgressReply, RedeemReply, RosterReply, RosterRequest, RedeemRequest, RoundStartReply, RoundStartRequest, SaveSpellingRequest } from "../../shared/wire.ts";
 
 // The one fetch. Every call to the server goes through here, so an error is
 // always an ApiError carrying the server's own sentence.
@@ -25,6 +25,21 @@ async function signedIn(): Promise<Record<string, string>> {
   const token = await accessToken();
   const arcade = storedArcadeId();
   return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(arcade ? { [ARCADE_HEADER]: arcade } : {}) };
+}
+
+/** Whether an address is one of our own server's routes, not a static file. */
+export const isApi = (url: string): boolean => url.startsWith("/api/");
+
+/**
+ * A request for something that is not JSON: a spoken clip of the arcade's
+ * own (web/src/speech.ts; a spelling list's words are kept in the database).
+ * It asks the guest wall first and carries what api() carries. The reply is
+ * handed back as it came, whatever its status.
+ */
+export async function apiFetch(path: string, signal?: AbortSignal): Promise<Response> {
+  refuseIfGuest(path);
+  const who = await signedIn();
+  return fetch(path, { headers: { "X-Schoolhouse-Arcade": "1", ...who }, ...(signal ? { signal } : {}) });
 }
 
 export async function api<T>(path: string, body?: unknown, method?: string, headers?: Record<string, string>): Promise<T> {
@@ -87,6 +102,9 @@ export const changePrize = (pin: string, id: string, prize: PrizeFields) => api<
 export const removePrize = (pin: string, id: string) => api<{ ok: true }>(`/api/grownup/prizes/${id}`, undefined, "DELETE", withPin(pin));
 export const adjustTickets = (pin: string, req: AdjustRequest) => api<{ tickets: number }>("/api/grownup/tickets", req, "POST", withPin(pin));
 export const openLevelFor = (pin: string, req: OpenLevelRequest) => api<{ levels: LevelState[] }>("/api/grownup/levels", req, "POST", withPin(pin));
+/** Spelling Hive's lists: every player's list in use; and the same list given to some players (its new words are said as it is saved). */
+export const getSpelling = (pin: string) => api<GrownupSpellingReply>("/api/grownup/spelling", undefined, "GET", withPin(pin));
+export const saveSpelling = (pin: string, req: SaveSpellingRequest) => api<GrownupSpellingReply>("/api/grownup/spelling", req, "PUT", withPin(pin));
 export const changePlayerAsGrownup = (pin: string, id: string, input: PlayerInput) => api<Player>(`/api/grownup/players/${id}`, input, "PATCH", withPin(pin));
 export const addPlayers = (pin: string, players: PlayerInput[]) => api<RosterReply>("/api/grownup/players", { players } satisfies RosterRequest, "POST", withPin(pin));
 export const retirePlayer = (pin: string, id: string) => api<{ ok: true }>(`/api/grownup/players/${id}`, undefined, "DELETE", withPin(pin));

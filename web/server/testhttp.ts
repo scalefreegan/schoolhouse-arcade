@@ -20,7 +20,7 @@ export interface Sent<T = unknown> {
  *  test says otherwise. */
 export async function request<T = unknown>(handler: Handler, method: string, url = "/", body?: unknown, headers: Record<string, string> = {}, remoteAddress = "127.0.0.1"): Promise<Sent<T>> {
   const req = Object.assign(Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]), { method, url, headers, socket: { remoteAddress } }) as unknown as IncomingMessage;
-  const sent = { status: 0, text: "" };
+  const sent: { status: number; text: string; bytes?: Uint8Array } = { status: 0, text: "" };
   const res = {
     headersSent: false,
     writableEnded: false,
@@ -28,12 +28,14 @@ export async function request<T = unknown>(handler: Handler, method: string, url
       sent.status = code;
       return this;
     },
-    end(chunk?: string) {
-      sent.text = chunk ?? "";
+    end(chunk?: string | Uint8Array) {
+      if (typeof chunk === "string" || chunk === undefined) sent.text = chunk ?? "";
+      else sent.bytes = chunk;
     },
   } as unknown as ServerResponse;
   await handler(req, res);
-  return { status: sent.status, body: (sent.text ? JSON.parse(sent.text) : null) as T };
+  // A reply that is not JSON (a clip's bytes) is handed back as it was sent.
+  return { status: sent.status, body: (sent.bytes ?? (sent.text ? JSON.parse(sent.text) : null)) as T };
 }
 
 /** The clock (clock.ts) of a round (Comet Cards', unless `gameId` says) started long enough ago to

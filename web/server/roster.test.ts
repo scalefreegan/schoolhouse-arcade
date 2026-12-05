@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { MAX_PLAYERS, looksFor, rosterFrom } from "../shared/roster.ts";
-import type { ErrorReply, GrownupReply, Player, PlayersReply, RosterReply } from "../shared/wire.ts";
+import type { ErrorReply, GrownupReply, LevelState, Player, PlayersReply, RosterReply } from "../shared/wire.ts";
 import { createArcade, homeArcade } from "../../scripts/db/arcades.ts";
 import { freshDb } from "../../scripts/tests/testdb.mjs";
 import { wrap } from "./api.ts";
@@ -117,4 +117,33 @@ test("a roster needs the PIN, and only POST adds one", async (t) => {
   assert.equal((await request(grownup, "POST", "/players", body, { ...as(club, false), "x-grownup-pin": "0000" })).status, 401);
   assert.equal((await request(grownup, "GET", "/players", undefined, as(club))).status, 405);
   assert.deepEqual(await picker(club), []);
+});
+
+test("Grown-ups shows each arcade its own players' stars and opened levels, the same as opening a level answers", async (t) => {
+  const { home, club, as, add, query } = await arcade(t);
+  const one = async (a: string, name: string) => (await add(a, { players: [{ name, avatar: "rex" }] })).body.players[0].id;
+  const pip = await one(home, "Pip");
+  const max = await one(club, "Max");
+  await one(club, "Roo"); // no stars, nothing opened
+  const gone = await one(club, "Zed");
+  // Pip has three stars on the first level; Max one, and a level a grown-up opens by hand.
+  await query("insert into level_stars (player_id, game_id, level, stars) values ($1, 'comet-cards', 'add-5', 3), ($2, 'comet-cards', 'add-5', 1), ($3, 'comet-cards', 'add-5', 2)", [pip, max, gone]);
+  const opened = await request<{ levels: LevelState[] } & ErrorReply>(grownup, "POST", "/levels", { playerId: max, gameId: "comet-cards", level: "big-20" }, as(club));
+  assert.equal(opened.status, 201);
+  await query("update players set retired_at = now() where id = $1", [gone]);
+
+  const seen = async (a: string) => (await request<GrownupReply>(grownup, "GET", "/", undefined, as(a))).body.players;
+  const [homeSeen, clubSeen] = [await seen(home), await seen(club)];
+  assert.deepEqual(homeSeen.map((p) => p.name), ["Pip"]);
+  assert.deepEqual(clubSeen.map((p) => p.name), ["Max", "Roo"], "a retired player is not shown");
+  const level = (levels: LevelState[], id: string) => levels.find((l) => l.gameId === "comet-cards" && l.level === id)!;
+
+  // Read all at once, Max's levels are what opening one answered for him alone.
+  assert.deepEqual(clubSeen[0].levels, opened.body.levels);
+  assert.deepEqual([level(clubSeen[0].levels, "add-5").stars, level(clubSeen[0].levels, "big-20").open], [1, true]);
+  // Pip's stars are Pip's, and Max's opened level is not open for Pip or for Roo.
+  assert.deepEqual([level(homeSeen[0].levels, "add-5").stars, level(homeSeen[0].levels, "big-20").open], [3, false]);
+  assert.deepEqual([level(clubSeen[1].levels, "add-5").stars, level(clubSeen[1].levels, "big-20").open], [0, false]);
+  assert.ok(level(clubSeen[1].levels, "add-5").open, "the first level is open to someone who has not played");
+  assert.equal(clubSeen[1].levels.length, clubSeen[0].levels.length, "every level of every game, stars or none");
 });

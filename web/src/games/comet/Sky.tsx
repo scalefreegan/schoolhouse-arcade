@@ -20,7 +20,7 @@ const STARS = 9;
  * again on every frame of its clock, and the sky has nothing new to draw
  * until the round takes a step.
  */
-export const Sky = memo(function Sky({ avatar, colour, combo, right, seq, flying }: { avatar: string; /** The player's stored colour; null is the character's own look. */ colour: string | null; combo: number; /** A right answer is on show. */ right: boolean; /** The step of the round: a spark is made anew for each right answer. */ seq: number; /** Cards are being played: not the countdown, the pause or the end. */ flying: boolean }) {
+export const Sky = memo(function Sky({ avatar, colour, combo, right, seq, flying, away }: { avatar: string; /** The player's stored colour; null is the character's own look. */ colour: string | null; combo: number; /** A right answer is on show. */ right: boolean; /** The step of the round: a spark is made anew for each right answer. */ seq: number; /** Cards are being played: not the countdown, the pause or the end. */ flying: boolean; /** The round is over and the comet has left the sky (BlastOff). */ away: boolean }) {
   const tier = multiplier(Math.max(1, combo));
   // The stars are one motion, played faster or slower: a change of speed without a jump (as the runner's trail).
   const rate = flying ? RATES[tier - 1] : 0;
@@ -30,7 +30,7 @@ export const Sky = memo(function Sky({ avatar, colour, combo, right, seq, flying
   }); // after every draw of the sky (each step of the round): an animation made anew takes the speed at the next one
 
   return (
-    <div className="cc-sky" ref={sky} data-tier={tier} aria-hidden>
+    <div className="cc-sky" ref={sky} data-tier={tier} data-away={away} aria-hidden>
       {["cc-far", "cc-near"].map((layer) => (
         <div key={layer} className={`cc-stars ${layer}`} data-moves>
           {Array.from({ length: STARS * 2 }, (_, i) => (
@@ -38,27 +38,49 @@ export const Sky = memo(function Sky({ avatar, colour, combo, right, seq, flying
           ))}
         </div>
       ))}
-      <div className="cc-comet">
-        <span className="cc-tail">
-          {Array.from({ length: tailOf(combo) }, (_, i) => (
-            <i key={i} />
-          ))}
+      <Comet avatar={avatar} colour={colour} tail={tailOf(combo)} right={right} seq={seq} />
+    </div>
+  );
+});
+
+/** The comet and its rider: a tail of so many pieces, and for a right answer a hop and a spark, once each (the keys), shorter than the answer is shown. */
+function Comet({ avatar, colour, tail, right = false, seq = 0 }: { avatar: string; colour: string | null; tail: number; right?: boolean; seq?: number }) {
+  return (
+    <div className="cc-comet">
+      <span className="cc-tail">
+        {Array.from({ length: tail }, (_, i) => (
+          <i key={i} />
+        ))}
+      </span>
+      <span className="cc-head">
+        <span key={right ? seq : "still"} className="cc-rider" data-hop={right} data-turn={looksLeft(avatar, colour)}>
+          <AvatarSprite avatar={avatar} colour={colour} size={40} />
         </span>
-        <span className="cc-head">
-          {/* A right answer: a hop and a spark, once each (the key), and shorter than the answer is shown. */}
-          <span key={right ? seq : "still"} className="cc-rider" data-hop={right} data-turn={looksLeft(avatar, colour)}>
-            <AvatarSprite avatar={avatar} colour={colour} size={40} />
+        <b className="cc-core" />
+        {right && (
+          <span key={`spark-${seq}`} className="cc-burst">
+            <i />
+            <i />
+            <i />
+            <i />
           </span>
-          <b className="cc-core" />
-          {right && (
-            <span key={`spark-${seq}`} className="cc-burst">
-              <i />
-              <i />
-              <i />
-              <i />
-            </span>
-          )}
-        </span>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The end of a round: the comet leaves the sky and flies once round the
+ * whole screen and away, its tail the round's best combo. Over inside
+ * `PACE.done`, which is as long as it is for this; it takes no taps; only
+ * something to see. Not drawn where motion is to be reduced.
+ */
+export const BlastOff = memo(function BlastOff({ avatar, colour, bestCombo }: { avatar: string; colour: string | null; bestCombo: number }) {
+  return (
+    <div className="cc-blast" aria-hidden>
+      <div className="cc-fly">
+        <Comet avatar={avatar} colour={colour} tail={tailOf(bestCombo)} />
       </div>
     </div>
   );

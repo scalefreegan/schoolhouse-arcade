@@ -22,9 +22,10 @@ export const COUNT_FROM = 3;
  * (web/server/plays.ts) counts on that: a whole round always takes longer
  * than its cards say, so a play that claims more card time than has passed
  * was not played. A right answer is shown for longer than MIN_ANSWER_MS, so
- * that holds even for answers quicker than the floor.
+ * that holds even for answers quicker than the floor. The pause before the
+ * results is as long as the comet's blast-off takes (the screen's `cc-fly`).
  */
-export const PACE = { countStep: 650, go: 350, right: 380, wrong: 1900, done: 1100 } as const;
+export const PACE = { countStep: 650, go: 350, right: 380, wrong: 1900, done: 2200 } as const;
 
 export interface Session {
   mode: Mode;

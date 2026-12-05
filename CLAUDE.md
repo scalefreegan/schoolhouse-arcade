@@ -133,8 +133,8 @@ follows these, and replaces the Mac-only rules as it lands:
   a player's own rows are reached only through a player found in it.
   (Built: `arcadeOf()` returns Home with sign-in off, the signed-in
   grown-up's arcade with it on.)
-- **Only grown-ups sign in** (Supabase Auth: Google, Microsoft, email
-  link); the server checks the session on every route. Our tables hold a
+- **Only grown-ups sign in** (Supabase Auth: Google, or an emailed
+  code or link); the server checks the session on every route. Our tables hold a
   grown-up's user id, never an email or password. A child is a first name
   or nickname and a character, never an account. (Built: Google's button
   and an emailed code or link; sign-out is in Grown-ups, behind the PIN.

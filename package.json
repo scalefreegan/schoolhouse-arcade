@@ -15,6 +15,7 @@
     "db:check-migration": "node scripts/db/check-migration.mjs",
     "db:import-home": "node scripts/db/import-home.mjs",
     "db:setup": "node scripts/db/setup.mjs",
+    "db:keep-awake": "node scripts/db/keep-awake.mjs",
     "db:backup": "node scripts/db/backup-cli.mjs",
     "db:backup:plist": "node scripts/db/backup-cli.mjs --plist",
     "db:backup:status": "node scripts/db/backup-cli.mjs --status",

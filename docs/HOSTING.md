@@ -136,7 +136,20 @@ then `gh run watch`. Check now and then that it still runs:
 `npm run db:backup:status -- --hosted` (exits 1 when the newest good
 backup is over two days old).
 
-Both workflows give each secret only to the steps that use it, and pin
+## Keeping it awake
+
+Supabase pauses a Free project after about a week with no activity; a
+paused arcade shows an error to everyone until a grown-up opens the
+Supabase dashboard and presses Restore. `.github/workflows/keep-awake.yml`
+writes the time into one row (`settings.keep_awake`, `npm run
+db:keep-awake`) every Monday and Thursday through `PROD_DATABASE_URL`, so
+there is a write at most four days old even when nobody plays. By hand:
+`gh workflow run keep-awake.yml`. If it fails, GitHub emails; if GitHub
+has turned the schedules off (60 days without a commit), the backup's
+status check above says so, since both stop together. On a paid plan the
+project never pauses and this does no harm.
+
+All three workflows give each secret only to the steps that use it, and pin
 every action to a commit (the tag in a comment): bump them by hand.
 
 A nightly connection to the database may also keep Supabase's Free plan

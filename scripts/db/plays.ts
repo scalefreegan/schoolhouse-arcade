@@ -4,7 +4,7 @@
 //
 // Erasable TypeScript only, like schema.ts: `node --test` imports it as is.
 
-import { and, asc, desc, eq, gt, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import type { BadgeFacts } from "../../web/shared/badges.ts";
 import type { BoardKind, PlayConfig, Settled } from "../../web/shared/play.ts";
 import type { Db } from "./players.ts";
@@ -151,6 +151,30 @@ export async function bestsOf(db: Db, playerId: string, gameId: string): Promise
 export async function starsOf(db: Db, playerId: string, gameId: string): Promise<Record<string, number>> {
   const rows = await db.select({ level: levelStars.level, stars: levelStars.stars }).from(levelStars).where(and(eq(levelStars.playerId, playerId), eq(levelStars.gameId, gameId)));
   return Object.fromEntries(rows.map((r) => [r.level, r.stars]));
+}
+
+/** Every player of an arcade's stars at once: player id, then game id, then level. One query, however many players. */
+export async function starsIn(db: Db, arcadeId: string): Promise<Record<string, Record<string, Record<string, number>>>> {
+  const rows = await db
+    .select({ playerId: levelStars.playerId, gameId: levelStars.gameId, level: levelStars.level, stars: levelStars.stars })
+    .from(levelStars)
+    .innerJoin(players, eq(players.id, levelStars.playerId))
+    .where(and(eq(players.arcadeId, arcadeId), isNull(players.retiredAt)));
+  const out: Record<string, Record<string, Record<string, number>>> = {};
+  for (const r of rows) ((out[r.playerId] ??= {})[r.gameId] ??= {})[r.level] = r.stars;
+  return out;
+}
+
+/** Every level a grown-up opened by hand in an arcade: player id, then game id, then the levels. One query. */
+export async function opensIn(db: Db, arcadeId: string): Promise<Record<string, Record<string, string[]>>> {
+  const rows = await db
+    .select({ playerId: levelOpens.playerId, gameId: levelOpens.gameId, level: levelOpens.level })
+    .from(levelOpens)
+    .innerJoin(players, eq(players.id, levelOpens.playerId))
+    .where(and(eq(players.arcadeId, arcadeId), isNull(players.retiredAt)));
+  const out: Record<string, Record<string, string[]>> = {};
+  for (const r of rows) ((out[r.playerId] ??= {})[r.gameId] ??= []).push(r.level);
+  return out;
 }
 
 export interface RecentAnswer {

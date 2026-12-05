@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ARCADE_NAME_MAX, MEMBER_NAME_MAX, cleanArcadeName, cleanMemberName } from "../../shared/arcades.ts";
 import { BADGES, badgeById } from "../../shared/badges.ts";
+import { PLAYER_NAME_MAX } from "../../shared/avatars.ts";
+import { MAX_PLAYERS, looksFor, rosterFault, rosterFrom } from "../../shared/roster.ts";
 import { ADJUST_MAX, NOTE_MAX, PRIZE_COST_MAX, PRIZE_ICONS, PRIZE_NAME_MAX, cleanPrize, type PrizeFields } from "../../shared/prizes.ts";
 import type { GrownupPlayer, GrownupReply, LedgerLine, MadeInvite, MembersReply, PinState, Player, PlayerInput, Prize } from "../../shared/wire.ts";
-import { ApiError, addPrize, adjustTickets, cancelInvite, changePrize, deleteArcade, exportArcade, renameArcade, choosePin, getGrownup, getMembers, getPinState, handOver, makeInvite, openLevelFor, removeMember, removePrize, changePlayerAsGrownup, retirePlayer, setMyName } from "../api/client.ts";
+import { ApiError, addPlayers, addPrize, adjustTickets, cancelInvite, changePrize, deleteArcade, exportArcade, renameArcade, choosePin, getGrownup, getMembers, getPinState, handOver, makeInvite, openLevelFor, removeMember, removePrize, changePlayerAsGrownup, retirePlayer, setMyName } from "../api/client.ts";
 import { authOn, signOut, storeArcadeId } from "../auth.ts";
 import { go } from "../router.ts";
 import { useSigned, type Signed } from "../signed.ts";
@@ -156,6 +158,75 @@ function PlayerRow({ p, busy, onOpen, onChange, onChanged, onRetire }: { p: Grow
         </div>
       )}
     </li>
+  );
+}
+
+/**
+ * Add several players at once: a class, a club. A name on each line; each
+ * is given a look of their own (shared/roster.ts), shown before anything is
+ * added, and changed after by the player or a grown-up.
+ */
+function AddPlayers({ players, busy, onAdd }: { players: GrownupPlayer[]; busy: boolean; onAdd: (inputs: PlayerInput[]) => Promise<boolean> }) {
+  const [adding, setAdding] = useState(false);
+  const [text, setText] = useState("");
+  const roster = rosterFrom(text);
+  const looks = looksFor(roster.names.length, players);
+  const fault = text.trim() ? rosterFault(roster, players.length) : null;
+  const room = MAX_PLAYERS - players.length;
+
+  if (!adding) {
+    return (
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <button type="button" className="btn btn-cyan" disabled={room <= 0} onClick={() => setAdding(true)}>
+          Add players
+        </button>
+        <span className="text-dim">{room > 0 ? `A whole group at once. Room for ${room} more.` : `The arcade holds ${MAX_PLAYERS} players. Retire one to make room.`}</span>
+      </div>
+    );
+  }
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (fault || !roster.names.length || busy) return;
+    if (await onAdd(roster.names.map((name, i) => ({ name, ...looks[i] })))) {
+      setText("");
+      setAdding(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="panel panel-cyan mt-4">
+      <label className="block">
+        <span className="font-display text-sm text-cyan">Add players</span>
+        <span id="roster-hint" className="mt-2 block text-dim">
+          One on each line: a first name or a nickname, up to {PLAYER_NAME_MAX} letters. Each gets a character, which they can change. Room for {room} more.
+        </span>
+        <textarea className="field field-plain mt-3 block" rows={6} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" spellCheck={false} autoFocus aria-describedby="roster-hint" placeholder={"Pip\nMax\nRoo"} />
+      </label>
+      {fault && (
+        <p role="alert" className="mt-3 mb-0 text-cyan">
+          {fault}
+        </p>
+      )}
+      {roster.names.length > 0 && (
+        <ul className="m-0 mt-4 grid list-none grid-cols-2 gap-x-4 gap-y-2 p-0 sm:grid-cols-3 md:grid-cols-4" aria-label="Players to add">
+          {roster.names.map((name, i) => (
+            <li key={i} className="flex min-w-0 items-center gap-2">
+              <AvatarSprite avatar={looks[i].avatar} colour={looks[i].colour} size={32} />
+              <span className="font-display truncate text-xs text-magenta">{name}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-4 flex flex-wrap gap-3">
+        <button type="submit" className="btn" disabled={busy || fault !== null || roster.names.length === 0}>
+          {roster.names.length > 1 ? `Add ${roster.names.length} players` : roster.names.length === 1 ? "Add 1 player" : "Add players"}
+        </button>
+        <button type="button" className="btn btn-quiet" onClick={() => setAdding(false)}>
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -847,6 +918,7 @@ export function Grownups() {
           ) : (
             <p className="panel mt-1 text-dim">Nobody has joined the arcade yet.</p>
           )}
+          <AddPlayers players={data.players} busy={busy} onAdd={(inputs) => act((k) => addPlayers(k, inputs), inputs.length === 1 ? `${inputs[0].name} has joined.` : `${inputs.length} players have joined.`)} />
       </Section>
       <Section id="prizes" title="Prizes" open={open.includes("prizes")} onToggle={() => toggle("prizes")}>
           <ul className="m-0 mt-1 list-none p-0">

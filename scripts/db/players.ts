@@ -44,6 +44,25 @@ export async function createPlayer(db: Db, arcadeId: string, input: { name: stri
   return row;
 }
 
+/**
+ * Several players at once, all or none, in the order given: each joins a
+ * millisecond after the one before, since the picker is in joining order.
+ */
+export async function createPlayers(db: Db, arcadeId: string, inputs: { name: string; avatar: string; colour: string | null }[]): Promise<PlayerRow[]> {
+  if (!inputs.length) return [];
+  const rows = await db
+    .insert(players)
+    .values(inputs.map((input, i) => ({ ...input, arcadeId, createdAt: sql`now() + ${i} * interval '1 millisecond'` })))
+    .returning(columns);
+  return rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+}
+
+/** How many players are on the arcade's picker. */
+export async function countPlayers(db: Db, arcadeId: string): Promise<number> {
+  const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(players).where(and(eq(players.arcadeId, arcadeId), isNull(players.retiredAt)));
+  return row.n;
+}
+
 /** Change a player's name, or their character and its colour (together). Null when there is no such player. */
 export async function updatePlayer(db: Db, arcadeId: string, id: string, patch: { name?: string; look?: { avatar: string; colour: string | null } }): Promise<PlayerRow | null> {
   if (patch.name === undefined && patch.look === undefined) return findPlayer(db, arcadeId, id);

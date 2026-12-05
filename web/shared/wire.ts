@@ -36,6 +36,15 @@ export interface PlayerInput {
   colour?: string | null;
 }
 
+/** POST /api/grownup/players: several new players at once (shared/roster.ts),
+ *  each a name and a character in one of its colours. All are added or none. */
+export interface RosterRequest {
+  players: PlayerInput[];
+}
+export interface RosterReply {
+  players: Player[];
+}
+
 /** POST /api/plays: one finished round. The server scores it from the answers. */
 export interface PlayRequest extends PlayConfig {
   playerId: string;

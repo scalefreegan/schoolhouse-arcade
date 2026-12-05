@@ -17,6 +17,7 @@ schema or the artwork.
 ```
 web/shared/games.ts      the cabinets on the floor (id, title, group, status), the floor's groups (Math, Reading), the support address
 web/shared/avatars.ts    the characters a player can be, their colours, the old ids, and what a legal name is
+web/shared/roster.ts     a group added at once: MAX_PLAYERS (40 an arcade), names from a typed list (rosterFrom()), a look for each (looksFor())
 web/shared/wire.ts       request and reply types shared by server and client
 web/shared/arcades.ts    what an arcade may be (kinds, a legal name, how many a grown-up owns), the X-Arcade-Id header
 web/shared/play.ts       what every game shares: a play, an answer (a number or text), GameRules, Settled, openLevels()
@@ -208,6 +209,11 @@ other rule here holds in both.
   Mac (`atThisMac()` in `web/server/origin.ts`: Host and socket address both
   loopback) with sign-in off, only from the arcade's owner with it on
   (`mayChooseFirst()` in `pin.ts`), and never replaces one that exists.
+- **A group joins at once, behind the PIN** (`POST /api/grownup/players`,
+  `web/shared/roster.ts`): a name on each line, each given a look nobody in
+  the arcade has; all are added or none, never past `MAX_PLAYERS`. Grown-ups
+  reads every player's stars in two queries (`starsIn()`, `opensIn()`), so a
+  full arcade costs what a small one does.
 - **Tickets are a ledger** (`ticket_events`): rows are added, never updated
   or deleted. Whatever reads a balance and then pays or spends against it
   does so in one transaction that takes `lockPlayer()` first. The one

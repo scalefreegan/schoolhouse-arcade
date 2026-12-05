@@ -1632,6 +1632,130 @@ select.field {
   .sw-choice { min-height: 4.5rem; font-size: 1.625rem; }
 }
 
+/* ---------- Comet Cards: the sky ---------- */
+
+/* Under the clock: the player's character on a comet, its tail the combo.
+   Only something to see. */
+.cc-sky {
+  position: relative;
+  flex: none;
+  height: 4.5rem;
+  margin-top: calc(var(--px) * 3);
+  overflow: hidden;
+  background: var(--tube);
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--line),
+    0 var(--px) 0 0 var(--line);
+}
+/* Stars going by: two layers, each drawn twice over and slid half its width. */
+.cc-stars {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 200%;
+  display: flex;
+  animation: sw-slide 24s steps(192) infinite;
+}
+.cc-stars > i {
+  position: relative;
+  flex: 1 0 0;
+}
+.cc-stars > i::before {
+  content: "";
+  position: absolute;
+  left: 30%;
+  top: 18%;
+  width: var(--px);
+  height: var(--px);
+  background: var(--line);
+}
+.cc-stars > i:nth-child(3n + 1)::before { top: 62%; left: 70%; }
+.cc-stars > i:nth-child(3n + 2)::before { top: 38%; left: 10%; }
+.cc-near { animation-duration: 12s; }
+.cc-near > i::before { top: 74%; left: 55%; background: var(--dim); }
+.cc-near > i:nth-child(3n + 1)::before { top: 12%; left: 20%; }
+.cc-near > i:nth-child(3n + 2)::before { top: 48%; left: 85%; }
+.cc-comet {
+  position: absolute;
+  right: 14%;
+  bottom: calc(var(--px) * 2);
+  display: flex;
+  align-items: flex-end;
+}
+/* The tail: a piece for each right answer in a row, thinner the further back. */
+.cc-tail {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: var(--px);
+  height: calc(var(--px) * 7);
+  margin-right: var(--px);
+}
+.cc-tail > i {
+  width: calc(var(--px) * 4);
+  height: calc(var(--px) * 6);
+  background: var(--dim);
+}
+.cc-tail > i:nth-child(n + 4) { height: calc(var(--px) * 5); }
+.cc-tail > i:nth-child(n + 8) { height: calc(var(--px) * 3); }
+.cc-tail > i:nth-child(n + 12) { height: calc(var(--px) * 2); }
+/* Once the combo multiplies it is a thing won (yellow), and brighter with each step. */
+.cc-sky:not([data-tier="1"]) .cc-tail > i { background: var(--yellow); }
+.cc-sky[data-tier="3"] .cc-tail > i,
+.cc-sky[data-tier="4"] .cc-tail > i,
+.cc-sky[data-tier="5"] .cc-tail > i { box-shadow: 0 0 calc(var(--px) * 2) var(--yellow); }
+.cc-head {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.cc-rider {
+  display: block;
+  margin-bottom: calc(var(--px) * -3);
+}
+.cc-rider[data-turn="true"] > svg { transform: scaleX(-1); }
+.cc-rider[data-hop="true"] { animation: cc-hop 0.3s steps(1) 1 both; }
+@keyframes cc-hop {
+  0% { transform: translateY(calc(var(--px) * -2)); }
+  50%, 100% { transform: translateY(0); }
+}
+.cc-core {
+  width: calc(var(--px) * 7);
+  height: calc(var(--px) * 7);
+  background: var(--yellow);
+  box-shadow:
+    inset 0 0 0 var(--px) var(--fg),
+    0 0 calc(var(--px) * 3) var(--yellow);
+}
+/* A right answer: four sparks off the comet, gone before the next card. */
+.cc-burst > i {
+  position: absolute;
+  right: calc(var(--px) * 3);
+  bottom: calc(var(--px) * 3);
+  width: calc(var(--px) * 2);
+  height: calc(var(--px) * 2);
+  background: var(--yellow);
+  animation: cc-spark 0.35s steps(1) 1 both;
+}
+.cc-burst > i:nth-child(1) { --dx: 1; --dy: -1; }
+.cc-burst > i:nth-child(2) { --dx: 1; --dy: 1; }
+.cc-burst > i:nth-child(3) { --dx: -1; --dy: -1; }
+.cc-burst > i:nth-child(4) { --dx: 1.5; --dy: 0; }
+@keyframes cc-spark {
+  0% { transform: translate(calc(var(--px) * 3 * var(--dx)), calc(var(--px) * 3 * var(--dy))); opacity: 1; }
+  34% { transform: translate(calc(var(--px) * 5 * var(--dx)), calc(var(--px) * 5 * var(--dy))); opacity: 1; }
+  67% { transform: translate(calc(var(--px) * 7 * var(--dx)), calc(var(--px) * 7 * var(--dy))); opacity: 0.6; }
+  100% { transform: translate(calc(var(--px) * 7 * var(--dx)), calc(var(--px) * 7 * var(--dy))); opacity: 0; }
+}
+/* A phone: a lower sky and a smaller rider. A screen this short has no room for it: the game comes first. */
+@media (max-width: 40rem) {
+  .cc-sky { height: 4rem; }
+  .cc-rider > svg { width: 2rem; height: 2rem; }
+}
+@media (max-height: 43rem) {
+  .cc-sky { display: none; }
+}
+
 /* ---------- Word Families ---------- */
 
 .wf-board {
@@ -1843,7 +1967,8 @@ select.field {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hop, .blink, .starfield, .card[data-state="wrong"], .lamp[data-state="now"], .sm-belt[data-run="true"], .sm-choice[data-state="wrong"], .rt-choice[data-state="wrong"], .sw-choice[data-state="wrong"], .wf-tray .sm-tile[data-state="wrong"], .sw-strip, .sw-runner, .sw-trick[data-trick], .gm-drop, .sm-line-belt[data-run="true"], .sm-line-row[data-new="true"], .sm-line-mach[data-on="true"], .rt-box[data-on="true"], .rt-dancer[data-dance], .wf-home[data-arrive="true"], .wf-yard > span[data-new="true"] > svg, .wf-walker .sw-trick[data-trick] { animation: none; }
+  .hop, .blink, .starfield, .card[data-state="wrong"], .lamp[data-state="now"], .sm-belt[data-run="true"], .sm-choice[data-state="wrong"], .rt-choice[data-state="wrong"], .sw-choice[data-state="wrong"], .wf-tray .sm-tile[data-state="wrong"], .sw-strip, .sw-runner, .sw-trick[data-trick], .gm-drop, .cc-stars, .cc-rider[data-hop="true"], .sm-line-belt[data-run="true"], .sm-line-row[data-new="true"], .sm-line-mach[data-on="true"], .rt-box[data-on="true"], .rt-dancer[data-dance], .wf-home[data-arrive="true"], .wf-yard > span[data-new="true"] > svg, .wf-walker .sw-trick[data-trick] { animation: none; }
+  .cc-burst > i { animation: none; opacity: 0; }
   .rt-notes > svg { animation: none; opacity: 0; }
   .wf-puff, .wf-smoke { animation: none; opacity: 0; }
   .wf-home[data-full="true"] .wf-smoke:first-child { opacity: 1; }

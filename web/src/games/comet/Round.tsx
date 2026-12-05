@@ -4,9 +4,11 @@ import { parseFact, type Level } from "../../../shared/comet/facts.ts";
 import { BLITZ_MS, PRACTICE_CARDS, SPRINT_CARDS, SURVIVAL_LIVES, cardLimit, multiplier, roundTime, type Mode, type Skill } from "../../../shared/comet/rules.ts";
 import { PACE, advance, cardAnswer, startSession, waited } from "../../../shared/comet/session.ts";
 import type { AnswerInput } from "../../../shared/play.ts";
+import type { Player } from "../../../shared/wire.ts";
 import { sfx } from "../../sound.ts";
 import { Sprite } from "../../sprites/Sprite.tsx";
 import { fmtClock, fmtScore, fmtStopwatch } from "../format.ts";
+import { Sky } from "./Sky.tsx";
 
 // One round on screen, from "3, 2, 1" to the last card. What happens is
 // decided by the session (shared/comet/session.ts): this file sends it
@@ -17,7 +19,7 @@ import { fmtClock, fmtScore, fmtStopwatch } from "../format.ts";
 
 const PAD = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "back", "0", "ok"];
 
-export function RoundScreen({ level, mode, skill, stats, onDone, onQuit }: { level: Level; mode: Mode; skill: Skill; stats: Record<string, FactStat>; onDone: (answers: AnswerInput[]) => void; onQuit: () => void }) {
+export function RoundScreen({ level, mode, skill, stats, player, onDone, onQuit }: { level: Level; mode: Mode; skill: Skill; stats: Record<string, FactStat>; player: Player; onDone: (answers: AnswerInput[]) => void; onQuit: () => void }) {
   const [s, send] = useReducer(advance, null, () => startSession(level, mode, skill, stats));
   // The clock the screen draws from, moved once a frame.
   const [now, setNow] = useState(0);
@@ -170,6 +172,8 @@ export function RoundScreen({ level, mode, skill, stats, onDone, onQuit }: { lev
           II
         </button>
       </div>
+
+      <Sky avatar={player.avatar} colour={player.colour} combo={s.round.combo} right={s.phase === "right"} seq={s.seq} flying={!!showCard && !s.wantPause} />
 
       <div className="mt-4 grid flex-1 content-center gap-4 md:grid-cols-2 md:items-center">
         <div className="relative">

@@ -158,6 +158,21 @@ The server replays the answers through the same rules
 (`web/shared/comet/rules.ts`) and stores what it computes; the score the
 browser showed is never trusted.
 
+### The sky
+
+Decided 2026-12-05, a scene for every cabinet. Under the clock is a strip
+of sky: the player's own character rides a comet. The comet's tail is the
+combo, a piece for each right answer in a row up to fifteen (`tailOf()`),
+dim until the combo multiplies and yellow from then on, brighter at x3 and
+over. The stars go by faster as the multiplier steps up. A right answer is
+a hop and four sparks, over in a third of a second: a right card is only
+shown for `PACE.right`, and the sky holds nothing up. A miss ends the combo,
+so the tail is gone and the stars slow; the comet flies on and the score
+keeps what it has. The stars stop for the countdown, the pause box and the
+end. It is only something to see: nothing is scored, paid or stored from
+it, and it is still when the device asks for reduced motion. A screen under
+688 px tall has no room for it and leaves it out.
+
 ### Which card comes next
 
 Not uniform. A fact the player has missed recently is five times as likely

@@ -31,7 +31,7 @@ web/shared/tickets.ts    what a play pays: the arcade's bonuses, the reasons on 
 web/shared/badges.ts     every badge and the pure test for whether it is earned
 web/shared/prizes.ts     what a prize may be (pictures, limits), what a PIN is
 web/shared/comet/facts.ts    Comet Cards: a fact ("7+5"), the five levels and what each holds
-web/shared/comet/rules.ts    modes, scoring, stars, and settle(): a play scored from its answers
+web/shared/comet/rules.ts    modes, scoring, stars, tailOf() (the sky), and settle(): a play scored from its answers
 web/shared/comet/deck.ts     which card comes next (weighted by the player's misses), Easy's four choices
 web/shared/comet/session.ts  a round as events: countdown, deal, key, clock, pause (the screen's reducer); PACE
 web/shared/soundmachine/words.ts    Sound Machine: the sounds, the tiles, every word and its level, the clip names
@@ -82,7 +82,7 @@ web/src/arcade/          the shell: Attract (title), Players, Lobby (the floor),
 web/src/games/index.ts   each live cabinet's screen, by game id
 web/src/games/Cabinet.tsx  any cabinet's flow: set up, the server's clock, the round, saving, results
 web/src/games/           Setup, Results, Scores, format: the screens every cabinet shares
-web/src/games/comet/     Comet Cards: CometCards (what it hands Cabinet), Round
+web/src/games/comet/     Comet Cards: CometCards (what it hands Cabinet), Round, Sky (the scene: the player's character on a comet, its tail the combo)
 web/src/games/soundmachine/  Sound Machine: SoundMachine (what it hands Cabinet), Round, Gems (Split's tray and tally), Line (the scene: the belt the round's words roll out on)
 web/src/games/rhymetime/     Rhyme Time: RhymeTime (what it hands Cabinet), Round (the stage, the pictures, and Written: a word with its ending lit)
 web/src/games/sightwords/    Sight Word Sprint: SightWordSprint (what it hands Cabinet), Round (the words and the trail)
@@ -325,7 +325,8 @@ other rule here holds in both.
   skill. It will not start with the sound off. A word another game says is
   said with that game's clip; only its endings and own words are made for it.
 - **A cabinet's scene is only something to see** (Sight Word Sprint's
-  runner, Word Families' house, Rhyme Time's stage, Sound Machine's line): the player's own character, drawn from the
+  runner, Word Families' house, Rhyme Time's stage, Sound Machine's line,
+  Comet Cards' sky): the player's own character, drawn from the
   session's state and never kept in it. Nothing is scored, paid or stored
   from a scene; a miss takes nothing away from it; it adds no wait (it moves
   inside the answer's `PACE`); it is still under `prefers-reduced-motion`.
@@ -338,7 +339,10 @@ other rule here holds in both.
   (`Line.tsx`) each word rolls out on a belt as its picture, or its outline
   if it was missed (in Read as a book, never the picture: a picture there is
   a choice in a later question); Build has it over the picture, and a phone's Build and
-  any screen under 43rem tall leave it out.
+  any screen under 43rem tall leave it out. In Comet Cards' sky (`Sky.tsx`) the
+  comet's tail is the combo (`tailOf()`), the stars go by faster with the
+  multiplier, and a right answer's spark is over inside `PACE.right`; a
+  screen under 43rem tall leaves it out.
 - **Letters to be read are lower case in `--font-letters`** (`.sm-letter`):
   the display face has no true small letters.
 - Each table is read and written by one module under `scripts/db/`, whose

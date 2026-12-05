@@ -72,7 +72,7 @@ async function fill(query: Query, arcade: string, names: string[]): Promise<stri
     await query(`insert into rate_windows (key, window_start, count) values ($1, now(), 3)`, [roundStartKey(id)]);
     // Spelling Hive: a list kept from last week, the one in use, and a word taken up the ladder.
     for (const retired of [true, false]) {
-      const [{ id: list }] = (await query(`insert into spelling_lists (player_id, retired_at) values ($1, ${retired ? "now()" : "null"}) returning id::text as id`, [id])) as { id: string }[];
+      const [{ id: list }] = (await query(`insert into spelling_lists (player_id, created_at, retired_at) values ($1, ${retired ? "now() - interval '7 days', now()" : "now(), null"}) returning id::text as id`, [id])) as { id: string }[];
       ids.push(list);
       await query(`insert into spelling_words (list_id, position, word, sentence, clip, sentence_clip) values ($1, 0, 'their', 'Their dog is big.', 'k-their', 'k-sentence')`, [list]);
     }
@@ -139,7 +139,7 @@ test("any grown-up of an arcade downloads all it holds, and nothing of another's
       assert.deepEqual(p.plays.map((pl) => [pl.game, pl.score, pl.answers.length]), [["comet-cards", 40, 2]]);
       assert.deepEqual(p.plays[0].answers.map((a) => a.answered), [5, "ch-i-ck"], "a number or the text, as it was given");
       assert.deepEqual([p.stars.length, p.levelsOpenedByHand.length, p.badges.length, p.prizesHandedOver.length], [1, 1, 1, 1]);
-      assert.deepEqual(p.spellingLists.map((l) => [l.retiredAt === null, l.words]), [[false, [{ word: "their", sentence: "Their dog is big." }]], [true, [{ word: "their", sentence: "Their dog is big." }]]], "last week's list and the one in use");
+      assert.deepEqual(p.spellingLists.map((l) => [l.retiredAt === null, l.words]), [[false, [{ word: "their", sentence: "Their dog is big." }]], [true, [{ word: "their", sentence: "Their dog is big." }]]], "last week's list, retired, then the one in use");
       assert.deepEqual(p.spellingWords.map((w) => [w.word, w.rung, w.writtenByHand]), [["their", 3, false]]);
     }
     const text = JSON.stringify(all);

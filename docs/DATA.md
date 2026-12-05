@@ -33,7 +33,7 @@ uses, which is why an id never changes once live. Mirrors Lean Into It's `docs/D
 | `badges_earned` | a badge a player holds | `scripts/db/badges.ts` |
 | `prizes` | a prize on an arcade's shelf (`arcade_id`; a removed one is retired, not deleted) | `scripts/db/prizes.ts` |
 | `redemptions` | a prize handed over, with its name and price on the day | `scripts/db/prizes.ts` |
-| `settings` | one of the server's own settings, shared by every arcade: today the key round clocks are signed with when `ARCADE_CLOCK_SECRET` is not set | `scripts/db/settings.ts` |
+| `settings` | one of the server's own settings, shared by every arcade: the key round clocks are signed with when `ARCADE_CLOCK_SECRET` is not set, and `keep_awake`: the time of the last twice-weekly write that keeps a Free Supabase project from pausing (`docs/HOSTING.md`) | `scripts/db/settings.ts`; `keep_awake` by `scripts/db/keep-awake.mjs` |
 | `pin_guards` | an arcade's wrong PIN tries in a row, and until when its PIN is locked (migration `0008`; in the database so every server instance sees it) | `scripts/db/limits.ts` |
 | `rate_windows` | how many times one thing happened in one window of time: today rounds a player started in a minute (old windows are deleted as new ones are counted) | `scripts/db/limits.ts` |
 

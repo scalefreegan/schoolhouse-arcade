@@ -554,6 +554,19 @@ the game's cyan; one built right has a yellow frame. When the fifth word
 comes the house is the second family's, and empty again. It is for the
 round only: nothing is stored from it.
 
+**The house is lived in** (decided 2026-12-05, the first of a scene for
+every cabinet, after Sight Word Sprint's runner). It has a roof and a
+chimney, and a garden with a plot before each room. The player's own
+character walks the garden to the room of the word being asked and jumps
+when the word is built. A word built grows a flower in its plot; a word
+shown grows a sprout, so a miss still leaves something and takes nothing
+away. The chimney puffs for each word built, and when all four rooms are
+full the roof lights yellow, the chimney smokes and the character spins.
+Then the second family's house arrives. It is only something to see:
+nothing is scored, paid or stored from it, it adds no wait (it moves inside
+the time an answer is already shown), and it is still when the device asks
+for reduced motion.
+
 A tile makes one sound, Sound Machine's: the vowels are short, c is hard,
 th is the quiet one. The tray never holds two tiles of one sound (c and k):
 it has k before e and i (kick) and c before a, o and u (cat), as spelling

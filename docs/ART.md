@@ -102,9 +102,12 @@ drawn looking left goes in that list.
 
 ## Word Families' drawings
 
-Two. `house` is its cabinet on the floor, the small house beside the
-family's rooms in a round and, in `gold`, the Family Champion badge; `door`
-is the Open Door badge. The words are written, never drawn.
+Four. `house` is its cabinet on the floor and, in `gold`, the Family
+Champion badge; `door` is the Open Door badge. `flower` (a palette for each
+of a house's four rooms) and `sprout` grow in the garden of a round's house:
+a flower for a word built, a sprout for one shown. The house itself (roof,
+chimney, smoke) is drawn by the stylesheet. The words are written, never
+drawn.
 
 ## Replacing a drawing with made art
 

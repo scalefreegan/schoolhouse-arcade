@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useReducer, useRef, useState, type CSSProperties } from "react";
 import type { FactStat } from "../../../shared/deal.ts";
 import type { AnswerInput } from "../../../shared/play.ts";
 import type { Skill } from "../../../shared/wordfamilies/rules.ts";
@@ -6,7 +6,9 @@ import { PACE, SAY_DELAY_MS, advance, revealDone, startSession } from "../../../
 import { FAMILY_WORDS, ROUND_WORDS, familyById, onsetUrl, rimeUrl, sayUrl, type FamilyLevel, type FamilyWord } from "../../../shared/wordfamilies/words.ts";
 import { sfx } from "../../sound.ts";
 import { hush, say } from "../../speech.ts";
-import { Sprite } from "../../sprites/Sprite.tsx";
+import type { Player } from "../../../shared/wire.ts";
+import { looksLeft } from "../../sprites/facing.ts";
+import { AvatarSprite, Sprite } from "../../sprites/Sprite.tsx";
 import { useArcade } from "../../state.tsx";
 import { fmtScore } from "../format.ts";
 import { SoundOff } from "../NeedsSound.tsx";
@@ -17,6 +19,13 @@ import { SoundOff } from "../NeedsSound.tsx";
 // the ending, the word), times what follows, and draws. It hands back the
 // answers; the server judges them again and its numbers are the ones kept.
 // There is no clock the player sees.
+//
+// The family's house is the round's scene, and only something to see: the
+// player's character walks the garden to the room of the word being asked
+// and jumps when it is built; a flower comes up for a word built and a
+// sprout for one shown; the chimney puffs, and smokes once all four rooms
+// are full. Then the next family's house comes. Nothing is scored, paid or
+// stored from it, and a miss takes nothing away.
 
 const seed = () => Math.floor(Math.random() * 2 ** 32);
 
@@ -25,10 +34,13 @@ const SOUND_GAP_MS = 260;
 /** An answer is sounded out this long after it goes up: the right or wrong beep first. */
 const REVEAL_DELAY_MS = 380;
 
+/** The garden's flowers, one colour to a room. */
+const FLOWERS = ["pink", "blue", "gold", "violet"];
+
 /** What is lit as an answer is sounded out: the first tile, the ending, then the whole word. */
 type Lit = "onset" | "rime" | "word" | "hear" | null;
 
-export function RoundScreen({ level, skill, stats, onDone, onQuit }: { level: FamilyLevel; skill: Skill; stats: Record<string, FactStat>; onDone: (answers: AnswerInput[]) => void; onQuit: () => void }) {
+export function RoundScreen({ level, skill, stats, player, onDone, onQuit }: { level: FamilyLevel; skill: Skill; stats: Record<string, FactStat>; player: Player; onDone: (answers: AnswerInput[]) => void; onQuit: () => void }) {
   const [s, send] = useReducer(advance, null, () => startSession(level, skill, stats, seed()));
   const { muted } = useArcade();
   // Remembered with the step of the round they belong to (s.seq), so neither outlives its word.
@@ -196,6 +208,10 @@ export function RoundScreen({ level, skill, stats, onDone, onQuit }: { level: Fa
   const at = judged ? s.answers.length - 1 : s.answers.length;
   const first = Math.floor(Math.min(at, ROUND_WORDS - 1) / FAMILY_WORDS) * FAMILY_WORDS;
   const family = word ? familyById(word.family)! : null;
+  /** The room the character stands by: the word being asked, or just answered. */
+  const spot = Math.min(at, ROUND_WORDS - 1) - first;
+  /** All four of the family's words are in: the house is full. */
+  const full = s.answers.length >= first + FAMILY_WORDS;
 
   return (
     <main className="screen sm-round">
@@ -224,22 +240,54 @@ export function RoundScreen({ level, skill, stats, onDone, onQuit }: { level: Fa
         ) : (
           <div className="wf-board" data-word={word.id}>
             <div className="wf-house" aria-label={`The ${family.id} family`}>
-              <Sprite id="house" size={48} />
-              <ol className="wf-rooms">
-                {Array.from({ length: FAMILY_WORDS }, (_, i) => {
-                  const w = first + i < s.answers.length ? s.words[first + i] : null;
-                  return (
-                    <li key={`${family.id}-${i}`} data-state={w ? (rightAt(first + i) ? "built" : "shown") : "empty"} aria-label={w ? w.id : undefined}>
-                      {w && (
-                        <span className="sm-letter">
-                          {w.onset}
-                          <span className="text-cyan">{family.id}</span>
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
+              {/* Made anew for each family (the key): the second house arrives. */}
+              <div key={family.id} className="wf-home" data-full={full} data-arrive={first > 0} style={{ "--at": spot } as CSSProperties}>
+                <div className="wf-roof" aria-hidden>
+                  <span className="wf-chimney">
+                    {full ? (
+                      <>
+                        <i className="wf-smoke" />
+                        <i className="wf-smoke" />
+                        <i className="wf-smoke" />
+                      </>
+                    ) : (
+                      s.phase === "right" && <i key={s.seq} className="wf-puff" />
+                    )}
+                  </span>
+                  <b />
+                  <b />
+                  <b />
+                  <b />
+                </div>
+                <ol className="wf-rooms">
+                  {Array.from({ length: FAMILY_WORDS }, (_, i) => {
+                    const w = first + i < s.answers.length ? s.words[first + i] : null;
+                    return (
+                      <li key={i} data-state={w ? (rightAt(first + i) ? "built" : "shown") : "empty"} aria-label={w ? w.id : undefined}>
+                        {w && (
+                          <span className="sm-letter">
+                            {w.onset}
+                            <span className="text-cyan">{family.id}</span>
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+                <div className="wf-yard" aria-hidden>
+                  {Array.from({ length: FAMILY_WORDS }, (_, i) => (
+                    <span key={i}>{first + i < s.answers.length && (rightAt(first + i) ? <Sprite id="flower" palette={FLOWERS[i % FLOWERS.length]} size={28} className="wf-grow" /> : <Sprite id="sprout" size={28} className="wf-grow" />)}</span>
+                  ))}
+                  <span className="wf-walker" data-turn={looksLeft(player.avatar, player.colour)}>
+                    {/* A few steps to each new room, a jump for a word built, a spin when the house is full: once each (the key). */}
+                    <span key={s.phase === "right" ? `right-${s.seq}` : s.phase === "ask" ? `walk-${at}` : "still"} className="sw-trick" data-trick={s.phase === "right" ? (full ? "spin" : "jump") : s.phase === "ask" ? "walk" : undefined}>
+                      <span className="sw-face">
+                        <AvatarSprite avatar={player.avatar} colour={player.colour} size={40} />
+                      </span>
+                    </span>
+                  </span>
+                </div>
+              </div>
             </div>
 
             <div className="wf-row">

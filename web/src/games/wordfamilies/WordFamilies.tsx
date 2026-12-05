@@ -73,7 +73,7 @@ export function WordFamilies(props: GameProps) {
       prepare={prepare}
       blocked={muted}
       setup={{ levelFace: (l) => <span className="sm-letter text-base">{l.blurb}</span>, ...(muted ? { notice: <NeedsSound /> } : {}) }}
-      round={({ key, config, stats, onDone, onQuit }) => <RoundScreen key={key} level={levelById(config.level)!} skill={config.skill as Skill} stats={stats} onDone={onDone} onQuit={onQuit} />}
+      round={({ key, config, stats, onDone, onQuit }) => <RoundScreen key={key} player={props.player} level={levelById(config.level)!} skill={config.skill as Skill} stats={stats} onDone={onDone} onQuit={onQuit} />}
       missed={(answers) => <Missed answers={answers} />}
     />
   );

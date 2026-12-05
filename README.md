@@ -100,7 +100,7 @@ yellow. [`docs/PRD.md`](docs/PRD.md) has the whole design.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/word-families.png" alt="A Word Families round: a small house with four rooms holding pat, mat and cat, a speaker button, a green box with the letter c before the ending at, and a tray of four tiles" width="100%">
+      <img src="docs/screenshots/word-families.png" alt="A Word Families round: a house with a stepped roof and chimney over four rooms holding fat, cat and bat, a flower in the garden under each, the player's dragon jumping beside them, a speaker button, a green box with the letter b before the ending at, and a tray of four tiles" width="100%">
       <br><sub><i>The -at family, three rooms in.</i></sub>
       <h3>Word Families</h3>
       <p>One ending makes many words: cat, bat, hat, mat. The ending stays on the screen, a word is said, and you add the tile it starts with. The answer is sounded out the way a teacher does it (c, at, cat) and the word moves into the family's house. Four words of one family, then four of another. No clock.</p>

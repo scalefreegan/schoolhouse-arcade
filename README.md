@@ -25,9 +25,9 @@
 
 ## Features
 
-An arcade for a first-grader, played on a tablet over home Wi-Fi and served
-from a Mac. The look is an early-80s tube: black glass, scanlines, cyan,
-magenta and yellow. [`docs/PRD.md`](docs/PRD.md) has the whole design.
+An arcade for a first-grader, played in a browser on a tablet or a phone.
+The look is an early-80s tube: black glass, scanlines, cyan, magenta and
+yellow. [`docs/PRD.md`](docs/PRD.md) has the whole design.
 
 <table>
   <tr>
@@ -150,6 +150,9 @@ Screen* opens it full screen.
 
 The server answers only this machine, private network addresses and `.local`
 names. `ARCADE_LOCAL_ONLY=1 npm run dev` keeps it to this machine.
+
+The arcade itself is hosted (the link at the top); what follows is for
+running your own copy at home.
 
 **Over Tailscale.** The Mac's Tailscale address (`http://100.x.y.z:38900`)
 works as it is. For an https name as well, serve the app on **another** port

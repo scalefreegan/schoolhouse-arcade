@@ -463,21 +463,24 @@ and `npm run db:migrate` (with that `DATABASE_URL`) adds them. With
 `--no-owner` the tables belong to whoever ran `pg_restore`, so restore as
 the role the app connects as.
 
-### Daily backup on the Mac (retired as of 2026-12-04)
+### Daily backup on the Mac (retired 2026-12-04)
 
-The Mac's local backup job (`macos/com.schoolhousearcade.db-backup.plist.template`,
-running at 03:30 daily) is **no longer used**. As of 2026-12-04, all real data lives
-in Supabase, and the hosted arcade's backups are managed by `.github/workflows/backup.yml`
-(10:30 UTC nightly). The Mac's database is kept as a **safety copy only** and is not 
-backed up.
+The family plays on the hosted arcade now, and its backups are the nightly
+`.github/workflows/backup.yml` ("Backups of the hosted arcade", above). The
+Mac's own daily job (`macos/com.schoolhousearcade.db-backup.plist.template`,
+03:30 local time) was unloaded and its plist removed from
+`~/Library/LaunchAgents`. The Mac's database and the dumps already in
+`backups/` are left as they were, as a safety copy; nothing adds to them.
 
-The plist has been unloaded from launchd. The template remains in the repo for reference
-only. If you need to restart the Mac's backup job for any reason, see the git history
-for how it was configured.
+`npm run db:backup` still works by hand on a development database, and
+`npm run db:backup:plist -- <path>` still writes the plist from the
+template, should a local job ever be wanted again:
 
-**Before:** `npm run db:backup:plist -- <path>` would fill in node, this checkout and 
-your home, then load it. That capability is documented below for reference but is not 
-needed for the hosted arcade.
+```sh
+npm run db:backup:plist -- ~/Library/LaunchAgents/com.schoolhousearcade.db-backup.plist
+launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/com.schoolhousearcade.db-backup.plist
+# to stop it: launchctl bootout "gui/$(id -u)/com.schoolhousearcade.db-backup"
+```
 
 ## Tests
 

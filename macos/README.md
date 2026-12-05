@@ -1,5 +1,8 @@
 # Schoolhouse Arcade.app
 
+**Retired 2026-12-04.** The arcade is hosted now (`docs/HOSTING.md`); this
+launcher is kept for reference and still builds a local copy's Dock app.
+
 A Dock app that wraps the Schoolhouse Arcade dev server. Click the icon and
 the arcade opens in Chrome at http://localhost:38900; quit the Dock icon and
 the server stops, if the app started it. Ported from Lean Into It, which

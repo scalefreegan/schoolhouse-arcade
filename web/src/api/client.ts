@@ -4,7 +4,7 @@ import type { PlayConfig } from "../../shared/play.ts";
 import type { ArcadeSummary, InvitePeek, JoinRequest, MadeInvite, MakeArcadeRequest, MembersReply, MeReply } from "../../shared/wire.ts";
 import { ARCADE_GONE_EVENT, SIGNED_OUT_EVENT, accessToken, authOn, storedArcadeId } from "../auth.ts";
 import type { PrizeFields } from "../../shared/prizes.ts";
-import type { AdjustRequest, BoardReply, CounterReply, ErrorReply, GrownupReply, LevelState, OpenLevelRequest, PinState, PlayReply, PlayRequest, Player, PlayerInput, PlayersReply, Prize, ProgressReply, RedeemReply, RedeemRequest, RoundStartReply, RoundStartRequest } from "../../shared/wire.ts";
+import type { AdjustRequest, BoardReply, CounterReply, ErrorReply, GrownupReply, LevelState, OpenLevelRequest, PinState, PlayReply, PlayRequest, Player, PlayerInput, PlayersReply, Prize, ProgressReply, RedeemReply, RosterReply, RosterRequest, RedeemRequest, RoundStartReply, RoundStartRequest } from "../../shared/wire.ts";
 
 // The one fetch. Every call to the server goes through here, so an error is
 // always an ApiError carrying the server's own sentence.
@@ -88,6 +88,7 @@ export const removePrize = (pin: string, id: string) => api<{ ok: true }>(`/api/
 export const adjustTickets = (pin: string, req: AdjustRequest) => api<{ tickets: number }>("/api/grownup/tickets", req, "POST", withPin(pin));
 export const openLevelFor = (pin: string, req: OpenLevelRequest) => api<{ levels: LevelState[] }>("/api/grownup/levels", req, "POST", withPin(pin));
 export const changePlayerAsGrownup = (pin: string, id: string, input: PlayerInput) => api<Player>(`/api/grownup/players/${id}`, input, "PATCH", withPin(pin));
+export const addPlayers = (pin: string, players: PlayerInput[]) => api<RosterReply>("/api/grownup/players", { players } satisfies RosterRequest, "POST", withPin(pin));
 export const retirePlayer = (pin: string, id: string) => api<{ ok: true }>(`/api/grownup/players/${id}`, undefined, "DELETE", withPin(pin));
 
 // More grown-ups. Inviting, listing and removing are the owner's, behind the

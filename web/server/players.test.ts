@@ -105,7 +105,7 @@ test("the picker is capped, and says so", async (t) => {
   for (let i = 0; i < MAX_PLAYERS; i++) assert.equal((await request(players, "POST", "/", { name: `P${i}`, avatar: "zib" }, APP)).status, 201);
   const sent = await request<ErrorReply>(players, "POST", "/", { name: "Extra", avatar: "zib" }, APP);
   assert.equal(sent.status, 409);
-  assert.match(sent.body.error, /12 players/);
+  assert.match(sent.body.error, new RegExp(`${MAX_PLAYERS} players`));
 });
 
 test("a body that is not JSON, or not an object, is a 400", async (t) => {

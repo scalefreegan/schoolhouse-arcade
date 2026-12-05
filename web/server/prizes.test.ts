@@ -253,6 +253,7 @@ const behindThePin = (playerId: string, prizeId: string): [string, string, unkno
   ["DELETE", `/prizes/${prizeId}`],
   ["POST", "/tickets", { playerId, delta: 9999 }],
   ["POST", "/levels", { playerId, gameId: "comet-cards", level: "big-20" }],
+  ["POST", "/players", { players: [{ name: "Sneak", avatar: "rex" }] }],
   ["DELETE", `/players/${playerId}`],
   ["PATCH", `/players/${playerId}`, { name: "Hacked" }],
   ["PATCH", "/arcade", { name: "Renamed" }],

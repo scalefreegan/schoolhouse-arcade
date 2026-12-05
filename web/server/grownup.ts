@@ -4,10 +4,11 @@ import { gameById } from "../shared/games.ts";
 import { openLevels } from "../shared/play.ts";
 import { ADJUST_MAX, MAX_PRIZES, NOTE_MAX, cleanPrize, type PrizeFields } from "../shared/prizes.ts";
 import { RULES } from "../shared/rules.ts";
-import type { AdjustRequest, GrownupPlayer, GrownupReply, LevelState, OpenLevelRequest, PinState, PlayerInput, RedeemReply, RedeemRequest } from "../shared/wire.ts";
+import { MAX_PLAYERS } from "../shared/roster.ts";
+import type { AdjustRequest, GrownupPlayer, GrownupReply, LevelState, OpenLevelRequest, PinState, PlayerInput, RedeemReply, RedeemRequest, RosterReply, RosterRequest } from "../shared/wire.ts";
 import { renameArcade } from "../../scripts/db/arcades.ts";
-import { findPlayer, listPlayers, lockPlayer, retirePlayer, updatePlayer } from "../../scripts/db/players.ts";
-import { openLevel, opensOf, starsOf } from "../../scripts/db/plays.ts";
+import { countPlayers, createPlayers, findPlayer, listPlayers, lockPlayer, retirePlayer, updatePlayer } from "../../scripts/db/players.ts";
+import { openLevel, opensIn, opensOf, starsIn, starsOf } from "../../scripts/db/plays.ts";
 import { PrizeRefused, createPrize, handOverPrize, listPrizes, recentHandOvers, retirePrize, updatePrize } from "../../scripts/db/prizes.ts";
 import { addTickets, balanceOf, balances, recentLedger } from "../../scripts/db/tickets.ts";
 import { deleteArcade, exportArcade } from "../../scripts/db/whole.ts";
@@ -18,7 +19,7 @@ import { hosted, rawDb, type Db } from "./db.ts";
 import { HttpError, isUuid, methodNotAllowed, pathSegments, readJsonBody, sendJson } from "./http.ts";
 import { atThisMac } from "./origin.ts";
 import { changePin, mayChooseFirst, pinIsSet, requirePin, setFirstPin, type FirstPinBy } from "./pin.ts";
-import { patchFrom, toPlayer } from "./players.ts";
+import { lookFrom, nameFrom, patchFrom, toPlayer } from "./players.ts";
 
 // /api/grownup: everything that costs real money or overrides the game, in
 // the request's arcade (arcade.ts), behind that arcade's PIN.
@@ -35,6 +36,7 @@ import { patchFrom, toPlayer } from "./players.ts";
 //   DELETE /api/grownup/prizes/<id>    take one off the shelf
 //   POST   /api/grownup/tickets        add or take away tickets, with a note
 //   POST   /api/grownup/levels         open a level early
+//   POST   /api/grownup/players        add several players at once { players: [{ name, avatar, colour? }] }: all or none
 //   DELETE /api/grownup/players/<id>   retire a player
 //   PATCH  /api/grownup/players/<id>   rename a player, or change their character { name?, avatar?, colour? }
 //   PATCH  /api/grownup/arcade          rename the arcade { name } (its owner, with sign-in on)
@@ -52,26 +54,66 @@ async function playerIn(db: Db, arcadeId: string, id: unknown): Promise<string> 
   return id;
 }
 
-async function levelsOf(db: Db, playerId: string): Promise<LevelState[]> {
+/** Every level of every game for one player, from their stars and the levels opened by hand (each by game id). */
+function levelStates(stars: Record<string, Record<string, number>>, opens: Record<string, string[]>): LevelState[] {
   const out: LevelState[] = [];
   for (const [gameId, rules] of Object.entries(RULES)) {
-    const stars = await starsOf(db, playerId, gameId);
-    const open = openLevels(rules.levels, stars, await opensOf(db, playerId, gameId));
-    for (const l of rules.levels) out.push({ gameId, game: gameById(gameId)?.title ?? gameId, level: l.id, title: l.title, stars: stars[l.id] ?? 0, open: open.includes(l.id) });
+    const mine = stars[gameId] ?? {};
+    const open = openLevels(rules.levels, mine, opens[gameId] ?? []);
+    for (const l of rules.levels) out.push({ gameId, game: gameById(gameId)?.title ?? gameId, level: l.id, title: l.title, stars: mine[l.id] ?? 0, open: open.includes(l.id) });
   }
   return out;
 }
 
+async function levelsOf(db: Db, playerId: string): Promise<LevelState[]> {
+  const stars: Record<string, Record<string, number>> = {};
+  const opens: Record<string, string[]> = {};
+  for (const gameId of Object.keys(RULES)) {
+    stars[gameId] = await starsOf(db, playerId, gameId);
+    opens[gameId] = await opensOf(db, playerId, gameId);
+  }
+  return levelStates(stars, opens);
+}
+
 async function everything(db: Db, arcadeId: string): Promise<GrownupReply> {
   const tickets = await balances(db, arcadeId);
-  const players: GrownupPlayer[] = [];
-  for (const p of await listPlayers(db, arcadeId)) players.push({ ...toPlayer(p), tickets: tickets[p.id] ?? 0, levels: await levelsOf(db, p.id) });
+  // The whole arcade's stars and opened levels in two queries: a group of
+  // forty is not four hundred.
+  const stars = await starsIn(db, arcadeId);
+  const opens = await opensIn(db, arcadeId);
+  const players: GrownupPlayer[] = (await listPlayers(db, arcadeId)).map((p) => ({ ...toPlayer(p), tickets: tickets[p.id] ?? 0, levels: levelStates(stars[p.id] ?? {}, opens[p.id] ?? {}) }));
   return {
     players,
     prizes: (await listPrizes(db, arcadeId)).map(toPrize),
     handed: (await recentHandOvers(db, arcadeId)).map((h) => ({ ...toWon(h), playerId: h.playerId, player: h.player })),
     ledger: (await recentLedger(db, arcadeId)).map((l) => ({ id: l.id, playerId: l.playerId, name: l.name, delta: l.delta, reason: l.reason, note: l.note, at: l.at.toISOString() })),
   };
+}
+
+/**
+ * Several players at once: a class, a club. Each is checked as one player is
+ * (a legal name, one of today's characters in one of its colours); one that
+ * is not refuses them all, naming which. All are added or none, and never
+ * past what an arcade holds.
+ */
+async function roster(db: Db, arcadeId: string, body: Partial<RosterRequest>): Promise<RosterReply> {
+  const sent = body.players;
+  if (!Array.isArray(sent) || sent.length === 0) throw new HttpError(400, "Send the players to add.");
+  if (sent.length > MAX_PLAYERS) throw new HttpError(400, `Add up to ${MAX_PLAYERS} players at once.`);
+  const inputs = sent.map((one, i) => {
+    if (typeof one !== "object" || one === null) throw new HttpError(400, `Player ${i + 1}: a name and a character.`);
+    try {
+      return { name: nameFrom(one), ...lookFrom(one, true) };
+    } catch (e) {
+      if (e instanceof HttpError) throw new HttpError(400, `Player ${i + 1}: ${e.message}`);
+      throw e;
+    }
+  });
+  return db.transaction(async (tx) => {
+    const room = MAX_PLAYERS - (await countPlayers(tx, arcadeId));
+    if (inputs.length > room) throw new HttpError(409, room > 0 ? `The arcade holds ${MAX_PLAYERS} players: there is room for ${room} more.` : `The arcade holds ${MAX_PLAYERS} players. Retire one to make room.`);
+    return { players: (await createPlayers(tx, arcadeId, inputs)).map(toPlayer) };
+  });
 }
 
 async function redeem(db: Db, arcadeId: string, body: Partial<RedeemRequest>): Promise<RedeemReply> {
@@ -194,6 +236,10 @@ export async function handleGrownup(req: IncomingMessage, res: ServerResponse): 
     const row = await updatePrize(db, arcade, id, prizeFrom(await readJsonBody(req)));
     if (!row) throw new HttpError(404, "no such prize");
     return sendJson(res, 200, toPrize(row));
+  }
+  if (what === "players" && id === undefined) {
+    if (req.method !== "POST") return methodNotAllowed(res, "POST");
+    return sendJson(res, 201, await roster(db, arcade, await readJsonBody<Partial<RosterRequest>>(req)));
   }
   if (what === "players" && id !== undefined) {
     if (req.method === "PATCH") {

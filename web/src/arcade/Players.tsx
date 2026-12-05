@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { CHARACTERS, COLOUR_NAMES, PLAYER_NAME_MAX, cleanPlayerName, lookOf } from "../../shared/avatars.ts";
+import { MAX_PLAYERS } from "../../shared/roster.ts";
 import type { Player, PlayerInput } from "../../shared/wire.ts";
 import { ApiError, addPlayer, changePlayer } from "../api/client.ts";
 import { go } from "../router.ts";
@@ -231,7 +232,7 @@ export function Players() {
                 <span className="font-display text-sm text-magenta">{p.name}</span>
               </button>
             ))}
-            {mode === "pick" && (
+            {mode === "pick" && players.length < MAX_PLAYERS && (
               <button
                 type="button"
                 className="panel pick flex flex-col items-center justify-center gap-3 py-6"

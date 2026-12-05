@@ -100,7 +100,9 @@ test("what each rung shows: the word can always be made from it, with only as mu
 });
 
 test("settle judges what was made against the word, for any rung, and refuses what could not be a round of this list", () => {
-  const given = { words: WORDS };
+  // Each word stands where it is asked: their on copy, because on fill, friend on fix, the rest at the top.
+  const stands: Record<string, number> = { their: 0, because: 1, friend: 2 };
+  const given = { words: WORDS.map((word) => ({ word, rung: stands[word] ?? TOP_RUNG })) };
   const answers: AnswerInput[] = [
     { fact: "their", given: "c:their", ms: 3000 },
     { fact: "there", given: "s:there", ms: 200 },
@@ -122,11 +124,18 @@ test("settle judges what was made against the word, for any rung, and refuses wh
   assert.deepEqual([settle(CONFIG, [], given).finished, settle(CONFIG, [], given).score], [false, 0]);
 
   // A short list is a short round, and is finished when all of it is asked.
-  const short = settle(CONFIG, answers.slice(0, 3), { words: ["their", "there", "two"] });
+  const three = { words: ["their", "there", "two"].map((word) => ({ word, rung: 3 })) };
+  const short = settle(CONFIG, answers.slice(0, 3), three);
   assert.deepEqual([short.finished, short.stars], [true, 1]);
   assert.deepEqual([starsFor(8, 8), starsFor(7, 8), starsFor(5, 8), starsFor(4, 8), starsFor(3, 3), starsFor(2, 3), starsFor(1, 3), starsFor(0, 0)], [3, 2, 1, 0, 3, 1, 0, 0]);
 
-  refused(() => settle(CONFIG, [{ fact: "night", given: "s:night", ms: 1 }], { words: ["their", "there", "two"] }), /not a word on the list/);
+  refused(() => settle(CONFIG, [{ fact: "night", given: "s:night", ms: 1 }], three), /not a word on the list/);
+  // The rung is the server's to say: a word may be asked on the rung it stands on or a lower one, never a higher.
+  const low = { words: [{ word: "their", rung: 1 }, { word: "there", rung: 0 }, { word: "two", rung: 2 }] };
+  for (const [fact, kind] of [["their", "x"], ["their", "s"], ["there", "f"], ["two", "s"]]) refused(() => settle(CONFIG, [{ fact, given: `${kind}:${fact}`, ms: 1 }], low), /not that far up its ladder/);
+  const under = settle(CONFIG, [{ fact: "their", given: "c:their", ms: 1 }, { fact: "there", given: "c:there", ms: 1 }, { fact: "two", given: "x:two", ms: 1 }], low);
+  assert.deepEqual([under.right, pay(CONFIG, under)], [3, 3]);
+  assert.deepEqual(climbed({ their: 1, there: 0, two: 2 }, under.answers), { their: 1, there: 1, two: 3 }, "a word copied from a rung up stays where it was");
   refused(() => settle(CONFIG, [answers[0], answers[0]], given), /once in a round/);
   refused(() => settle(CONFIG, [...answers, { fact: "could", given: "s:could", ms: 1 }], given), /not a round/);
   refused(() => settle(CONFIG, [{ fact: "their", given: 5, ms: 1 }], given), /how the word was asked/);
@@ -139,11 +148,12 @@ test("settle judges what was made against the word, for any rung, and refuses wh
   for (const none of [{ words: [] }, {}, null]) refused(() => settle(CONFIG, [], none), /no spelling list/);
 });
 
-test("a guest plays the sample list, scored in the browser: nothing is handed to settle, and the words are the arcade's own", () => {
+test("a guest plays the sample list, scored in the browser: nothing is handed to settle, the words are the arcade's own, and any rung may be asked", () => {
   const answers = SAMPLE_WORDS.map((w) => ({ fact: w, given: answerText("copy", w), ms: 2000 }));
   const { reply, stars } = guestReply(RULES["spelling-hive"], CONFIG, answers, {});
   assert.deepEqual([reply.right, reply.finished, reply.starsAfter, stars.list], [SAMPLE_WORDS.length, true, 3, 3]);
   refused(() => settle(CONFIG, [{ fact: "friend", given: "s:friend", ms: 1 }]), /not a word on the list/);
+  assert.equal(settle(CONFIG, [{ fact: "said", given: "s:said", ms: 1 }]).right, 1);
 });
 
 /** Make `made` on the word up now, by its tiles or its keys. */
@@ -257,7 +267,7 @@ test("what the screen plays is what the server scores: a whole round's answers s
   for (let seed = 1; seed <= 30; seed++) {
     const list = WORDS.map((word, i) => ({ word, rung: (i + seed) % (TOP_RUNG + 1) }));
     const { s } = wholeRound(list, seed, (i) => (i + seed) % 3 !== 0);
-    const settled = settle(CONFIG, s.answers, { words: WORDS });
+    const settled = settle(CONFIG, s.answers, { words: list });
     assert.equal(settled.finished, true);
     assert.deepEqual([settled.score, settled.right, settled.wrong, settled.bestCombo, settled.timeMs], [s.tally.score, s.tally.right, s.tally.wrong, s.tally.bestStreak, s.tally.ms]);
     // And the hive on the screen moves as the server moves it.
@@ -269,8 +279,9 @@ test("what the screen plays is what the server scores: a whole round's answers s
 
 test("a round played as fast as the screen allows still takes longer on the wall than its words claim (the server's clock check)", () => {
   for (const right of [true, false]) {
-    const { s, wall } = wholeRound(WORDS.map((word) => ({ word, rung: 3 })), 5, () => right, 0);
-    const claimed = settle(CONFIG, s.answers, { words: WORDS }).timeMs;
+    const list = WORDS.map((word) => ({ word, rung: 3 }));
+    const { s, wall } = wholeRound(list, 5, () => right, 0);
+    const claimed = settle(CONFIG, s.answers, { words: list }).timeMs;
     assert.equal(claimed, ROUND_WORDS * MIN_ANSWER_MS);
     assert.ok(wall > claimed, `${wall} ms on the wall, ${claimed} ms claimed`);
   }

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useReducer, useRef, useState, type CSSProperties } from "react";
 import type { AnswerInput } from "../../../shared/play.ts";
-import { climb } from "../../../shared/spellinghive/rules.ts";
+import { MADE_MAX, climb } from "../../../shared/spellinghive/rules.ts";
 import { PACE, SAY_DELAY_MS, advance, lettersOf, madeOf, revealDone, startSession } from "../../../shared/spellinghive/session.ts";
 import type { Player } from "../../../shared/wire.ts";
 import { sfx } from "../../sound.ts";
@@ -211,12 +211,12 @@ export function RoundScreen({ list, player, onDone, onQuit }: { list: HiveWord[]
   /** The cell the character stands by: the word being asked, or just answered. */
   const spot = Math.min(judged ? s.answers.length - 1 : s.answers.length, total - 1);
   const letters = lettersOf(s);
-  /** The places to draw: the word spelled right once judged; else what is made so far (typed letters and one more place). */
+  /** The places to draw: the word spelled right once judged; else what is made so far (typed letters and, while there is room, one more place). */
   const places: { letter: string | null; from: "fixed" | "made" | "none"; at: number }[] =
     ask && judged
       ? [...ask.word].map((letter, at) => ({ letter, from: "fixed", at }))
       : ask && typing
-        ? [...letters, null].slice(0, Math.max(letters.length + 1, 1)).map((letter, at) => ({ letter, from: letter ? "made" : "none", at }))
+        ? [...letters, null].slice(0, MADE_MAX).map((letter, at) => ({ letter, from: letter ? "made" : "none", at }))
         : (ask?.fixed ?? []).map((shown, at) => ({ letter: letters[at] ?? null, from: shown !== null ? "fixed" : letters[at] ? "made" : "none", at }));
 
   return (

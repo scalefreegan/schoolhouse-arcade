@@ -746,9 +746,11 @@ is the word, or it is not) and moves the rungs in the play's own
 transaction: right is the rung above the one it was asked on, never down;
 typed right from hearing is the top from anywhere; a miss is one rung
 down. A step down is the one thing a miss costs here, and it was chosen:
-tickets, stars and badges are never taken back. The rung an answer says it
-was asked on is taken as sent, because no rung pays for more than it
-shows.
+tickets, stars and badges are never taken back. The rung is the server's
+to say: a word asked above the rung it stands on is refused, since the
+rung decides the pay and the climb (a lower one is let be). A list changed
+by a grown-up while a round of it is being played costs that round: it is
+judged against the list in use when it arrives, and says so.
 
 Nothing is timed. A right answer pays 1 ticket with help on the screen and
 2 typed from hearing; stars are for a whole round (all right three, nearly

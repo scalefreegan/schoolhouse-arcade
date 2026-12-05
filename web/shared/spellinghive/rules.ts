@@ -11,7 +11,8 @@
 // judged against the sample list below.
 //
 // An answer is `<kind>:<what was made>`: `c:their`, `s:thier`. The kind is
-// the rung it was asked on (copy, fill, fix, spell); what was made is the
+// the rung it was asked on (copy, fill, fix, spell), which may not be above
+// the rung the word stands on; what was made is the
 // letters the child put together, whichever way that rung has them do it.
 // Every kind is judged the same way: it is right when what was made is the
 // word (`fact`). It is stored as text (`answers.given_text`).
@@ -117,7 +118,7 @@ export function climbed(rungs: Record<string, number>, answers: { fact: string; 
 
 /** What settle() is handed: the words of the list the play is judged against. */
 export interface HiveGiven {
-  words: string[];
+  words: { word: string; rung: number }[];
 }
 
 /**
@@ -132,11 +133,12 @@ function configOf(config: PlayConfig): void {
   if (!SKILLS.some((s) => s.id === config.skill)) throw new RuleError(`Spelling Hive has no skill "${config.skill}".`);
 }
 
-function givenOf(given: unknown): string[] {
-  if (given === undefined) return SAMPLE_WORDS;
+/** The list a play is judged against: each word and where it stands, or null where that is not known (a guest's). */
+function givenOf(given: unknown): Map<string, number | null> {
+  if (given === undefined) return new Map(SAMPLE_WORDS.map((w) => [w, null]));
   const words = (given as HiveGiven | null)?.words;
   if (!Array.isArray(words) || !words.length) throw new RuleError("There is no spelling list to play. A grown-up adds one.");
-  return words;
+  return new Map(words.map((w) => [w.word, w.rung]));
 }
 
 /** Stars a finished round of `asked` words earns: all right, nearly all, most. */
@@ -152,29 +154,33 @@ export function starsFor(right: number, asked: number): number {
  * was played on. Refused: a word the list does not hold, or one word twice;
  * more words than a round asks; an answer that is not a kind and letters; a
  * time that cannot be. A time under MIN_ANSWER_MS is counted as
- * MIN_ANSWER_MS. The kind is taken as sent: it is not checked against where
- * the word stands, because no kind pays for more than it shows (a word
- * copied is only ever moved to the rung above copying, climb()), and a
- * screen that fell behind another device must still be able to save.
+ * MIN_ANSWER_MS. And a word asked on a rung above the one it stands on:
+ * the rung decides what a right answer pays and how far the word climbs,
+ * so it is the server's to say, not the screen's. A rung below is let be
+ * (it pays no more, and climb() never lowers a word for a right answer).
+ * Rungs move only with a play, and the round clock refuses a round if
+ * another of the player's was stored since it started, so an honest screen
+ * is never above where the server has the word.
  */
 export function settle(config: PlayConfig, inputs: AnswerInput[], given?: unknown): Settled {
   configOf(config);
   const listed = givenOf(given);
-  const asks = roundLength(listed.length);
+  const asks = roundLength(listed.size);
   if (!Array.isArray(inputs) || inputs.length > asks) throw new RuleError("That is not a round of Spelling Hive.");
-  const own = new Set(listed);
   const asked = new Set<string>();
   const answers: JudgedAnswer[] = [];
   let tally = startTally();
   for (const input of inputs) {
     const fact = typeof input?.fact === "string" ? input.fact : "";
-    if (!own.has(fact)) throw new RuleError(`"${String(input?.fact).slice(0, 20)}" is not a word on the list.`);
+    const stood = listed.get(fact);
+    if (stood === undefined) throw new RuleError(`"${String(input?.fact).slice(0, 20)}" is not a word on the list. If the list was changed, start a new round.`);
     if (asked.has(fact)) throw new RuleError(`"${fact}" comes up once in a round.`);
     asked.add(fact);
     if (!Number.isFinite(input.ms) || input.ms < 0 || input.ms > MAX_ANSWER_MS) throw new RuleError("An answer's time is out of range.");
     const text = input.given;
     const read = typeof text === "string" && text.length <= MADE_MAX + 2 ? parseAnswer(text) : null;
     if (!read) throw new RuleError("An answer must be how the word was asked and the letters made.");
+    if (stood !== null && RUNGS.indexOf(read.kind) > RUNGS.indexOf(kindAt(stood))) throw new RuleError(`"${fact}" is not that far up its ladder yet.`);
     const ms = countedMs(input.ms);
     const correct = read.made === fact;
     answers.push({ fact, given: text as string, ms, correct });

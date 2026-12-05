@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnswerInput } from "../../../shared/play.ts";
 import { climbed, parseAnswer, spellingHiveRules } from "../../../shared/spellinghive/rules.ts";
 import { ApiError, getHive } from "../../api/client.ts";
-import { useGuest } from "../../guest.ts";
+import { setGuestRungs, useGuest } from "../../guest.ts";
 import { preload, say } from "../../speech.ts";
 import { Sprite } from "../../sprites/Sprite.tsx";
 import { useArcade } from "../../state.tsx";
@@ -57,13 +57,16 @@ function Missed({ answers, words }: { answers: AnswerInput[]; words: HiveWord[] 
  * server's clock, saving, results); this supplies the round and the words,
  * which are the player's own list: read when the cabinet opens and again
  * before every round, with the clips that say them. A guest has the sample
- * list, and their hive is this visit's. A word is asked by voice, so a
+ * list, and their hive is kept for the visit (guest.ts). A word is asked by voice, so a
  * round will not start in silence, nor without a list.
  */
 export function SpellingHive(props: GameProps) {
   const { muted } = useArcade();
-  const guest = useGuest() !== null;
-  const [held, setHeld] = useState<Held>(() => (guest ? { at: "ready", words: guestHive({}) } : { at: "loading" }));
+  const visitor = useGuest();
+  const guest = visitor !== null;
+  /** A player's hive, as last read. A guest's is this visit's (guest.ts), and is read from nowhere. */
+  const [asRead, setHeld] = useState<Held>({ at: "loading" });
+  const held: Held = useMemo(() => (visitor ? { at: "ready", words: guestHive(visitor.rungs) } : asRead), [visitor, asRead]);
   /** The words the round being started is played on. */
   const playing = useRef<HiveWord[]>([]);
 
@@ -95,13 +98,20 @@ export function SpellingHive(props: GameProps) {
     playing.current = words;
   }, [guest, held, read]);
 
-  /** A round played moves its words on the screen as the server will (the same rule); the next read has the server's own. */
-  const moved = (answers: AnswerInput[]) =>
-    setHeld((h) => {
-      if (h.at !== "ready" || !h.words) return h;
-      const now = climbed(Object.fromEntries(h.words.map((w) => [w.word, w.rung])), answers);
-      return { at: "ready", words: h.words.map((w) => ({ ...w, rung: now[w.word] ?? w.rung })) };
-    });
+  /**
+   * A round saved moves its words on the screen as the server did (the same
+   * rule), at once; a player's hive is then read again for the server's
+   * own. A guest's is kept for the visit.
+   */
+  const moved = useCallback(
+    (answers: AnswerInput[]) => {
+      const now = climbed(Object.fromEntries(playing.current.map((w) => [w.word, w.rung])), answers);
+      if (guest) return setGuestRungs(now);
+      setHeld((h) => (h.at === "ready" && h.words ? { at: "ready", words: h.words.map((w) => ({ ...w, rung: now[w.word] ?? w.rung })) } : h));
+      load();
+    },
+    [guest, load],
+  );
 
   const words = held.at === "ready" ? held.words : null;
   const notice = muted ? (
@@ -125,19 +135,17 @@ export function SpellingHive(props: GameProps) {
       game={GAME}
       prepare={prepare}
       blocked={muted || !words}
-      setup={{ ...(notice ? { notice } : {}), aside: { title: "My hive", body: words ? <Comb words={words} /> : <p className="m-0 text-center text-dim">No words yet.</p> } }}
+      setup={{ hideSingles: true, ...(notice ? { notice } : {}), aside: { title: "My hive", body: words ? <Comb words={words} /> : <p className="m-0 text-center text-dim">No words yet.</p> } }}
       round={({ key, onDone, onQuit }) => (
         <RoundScreen
           key={key}
           player={props.player}
           list={playing.current}
-          onDone={(answers) => {
-            moved(answers);
-            onDone(answers);
-          }}
+          onDone={onDone}
           onQuit={onQuit}
         />
       )}
+      onSaved={moved}
       missed={(answers) => <Missed answers={answers} words={playing.current} />}
     />
   );

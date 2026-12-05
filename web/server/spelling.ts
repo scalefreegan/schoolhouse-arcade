@@ -103,13 +103,16 @@ export async function saveSpelling(db: Db, arcadeId: string, body: Partial<SaveS
  * the play is judged; and, in the play's own transaction, each word asked
  * moved on its ladder (shared/spellinghive/rules.ts climbed()). The rungs
  * are read again there, under the player's lock, so two rounds cannot both
- * climb from the same place.
+ * climb from the same place. The list is the one in use when the play is
+ * posted: a round whose list was changed under it is refused (one round
+ * lost, and the sentence says why), never judged against words that are
+ * no longer the player's.
  */
 export const spellingPlay: PlayExtra = {
   async given(db, playerId): Promise<HiveGiven> {
     const list = await listOf(db, playerId);
     if (!list) throw new HttpError(409, "There is no spelling list to play. A grown-up adds one.", "no_list");
-    return { words: list.words.map((w) => w.word) };
+    return { words: list.words.map((w) => ({ word: w.word, rung: w.rung })) };
   },
   async after(tx, playerId, settled) {
     const list = await listOf(tx, playerId);

@@ -21,6 +21,8 @@ export interface SetupExtras {
   unranked?: string;
   /** Something the player must see to before starting (the game needs sound, and it is off). Start waits for it. */
   notice?: ReactNode;
+  /** A row with one choice is left out (Spelling Hive has one level, one game and one skill). */
+  hideSingles?: boolean;
   /** What stands beside the choices in place of the high scores (Spelling Hive: the hive), for a guest too. */
   aside?: { title: string; body: ReactNode };
 }
@@ -30,13 +32,14 @@ export interface SetupExtras {
  * locked level is shown dark with what opens it. The table for the chosen
  * set-up sits beside the choices, so there is always a score to beat.
  */
-export function Setup({ game, progress, config, onChange, onStart, onExit, levelFace, unranked, notice, aside }: { game: CabinetGame; progress: ProgressReply; config: PlayConfig; onChange: (c: PlayConfig) => void; onStart: () => void; onExit: () => void } & SetupExtras) {
+export function Setup({ game, progress, config, onChange, onStart, onExit, levelFace, unranked, notice, aside, hideSingles }: { game: CabinetGame; progress: ProgressReply; config: PlayConfig; onChange: (c: PlayConfig) => void; onStart: () => void; onExit: () => void } & SetupExtras) {
   const [board, setBoard] = useState<BoardReply | null>(null);
   const { levels, modes, skills } = game.rules;
   const mode = modes.find((m) => m.id === config.mode)!;
   const best = progress.bests.find((b) => b.level === config.level && b.mode === config.mode && b.skill === config.skill);
   // A guest has no high scores: nothing of theirs is kept, and nothing is asked.
   const guest = useGuest() !== null;
+  const show = (choices: unknown[]) => !hideSingles || choices.length > 1;
   /** No table is shown: none is asked for. */
   const noBoard = guest || !!aside;
 
@@ -68,9 +71,9 @@ export function Setup({ game, progress, config, onChange, onStart, onExit, level
         {game.title}
       </h1>
 
-      {/* A choice of one is no choice: its row is left out. */}
-      {levels.length > 1 && <h2 className="font-display mt-5 mb-0 text-xs text-dim">Level</h2>}
-      <div hidden={levels.length < 2} className={`mt-1 grid grid-cols-2 gap-3 ${COLUMNS[levels.length] ?? ""}`} role="group" aria-label="Level">
+      {/* A choice of one is no choice: a game may leave its row out. */}
+      {show(levels) && <h2 className="font-display mt-5 mb-0 text-xs text-dim">Level</h2>}
+      <div hidden={!show(levels)} className={`mt-1 grid grid-cols-2 gap-3 ${COLUMNS[levels.length] ?? ""}`} role="group" aria-label="Level">
         {levels.map((l, i) => {
           const open = progress.open.includes(l.id);
           return (
@@ -100,8 +103,8 @@ export function Setup({ game, progress, config, onChange, onStart, onExit, level
 
       <div className="mt-4 grid gap-x-6 gap-y-4 lg:grid-cols-[3fr_2fr]">
         <div>
-          {modes.length > 1 && <h2 className="font-display m-0 text-xs text-dim">Game</h2>}
-          <div hidden={modes.length < 2} className={`mt-1 grid grid-cols-2 gap-3 ${COLUMNS[modes.length] ?? ""}`} role="group" aria-label="Game">
+          {show(modes) && <h2 className="font-display m-0 text-xs text-dim">Game</h2>}
+          <div hidden={!show(modes)} className={`mt-1 grid grid-cols-2 gap-3 ${COLUMNS[modes.length] ?? ""}`} role="group" aria-label="Game">
             {modes.map((m) => (
               <button key={m.id} type="button" className="panel pick flex flex-col items-center gap-1" aria-pressed={config.mode === m.id} onClick={() => pick({ mode: m.id })}>
                 <span className="font-display text-xs text-cyan">{m.title}</span>
@@ -110,8 +113,8 @@ export function Setup({ game, progress, config, onChange, onStart, onExit, level
             ))}
           </div>
 
-          {skills.length > 1 && <h2 className="font-display mt-4 mb-0 text-xs text-dim">Skill</h2>}
-          <div hidden={skills.length < 2} className="mt-1 grid grid-cols-2 gap-3" role="group" aria-label="Skill">
+          {show(skills) && <h2 className="font-display mt-4 mb-0 text-xs text-dim">Skill</h2>}
+          <div hidden={!show(skills)} className="mt-1 grid grid-cols-2 gap-3" role="group" aria-label="Skill">
             {skills.map((s) => (
               <button key={s.id} type="button" className="panel pick flex flex-col items-center gap-1" aria-pressed={config.skill === s.id} onClick={() => pick({ skill: s.id })}>
                 <span className="font-display text-xs text-cyan">{s.title}</span>

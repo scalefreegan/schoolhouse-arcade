@@ -352,7 +352,8 @@ other rule here holds in both.
   not on the list, or twice in a round, is refused. Each word asked moves on
   its ladder in the play's own transaction (`spellingPlay.after()`,
   `climb()`), read again under the player's lock: a round sent twice climbs
-  once. The rung is taken as sent and never pays for more than it shows. A
+  once. The rung is the server's to say: a word asked on a rung above the
+  one it stands on is refused (it decides the pay and the climb). A
   step down for a miss is the ladder's rule, and the only thing here a miss
   costs. It will not start with the sound off, nor without a list.
 - **A cabinet's scene is only something to see** (Sight Word Sprint's

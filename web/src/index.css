@@ -1749,7 +1749,7 @@ select.field {
 }
 /* A phone: a lower sky and a smaller rider. A screen this short has no room for it: the game comes first. */
 @media (max-width: 40rem) {
-  .cc-sky { height: 3.5rem; }
+  .cc-sky { height: 4rem; }
   .cc-rider > svg { width: 2rem; height: 2rem; }
 }
 @media (max-height: 43rem) {

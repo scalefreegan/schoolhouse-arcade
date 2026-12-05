@@ -173,7 +173,7 @@ export function RoundScreen({ level, mode, skill, stats, player, onDone, onQuit 
         </button>
       </div>
 
-      <Sky player={player} combo={s.round.combo} right={s.phase === "right"} seq={s.seq} flying={!!showCard && !s.wantPause} />
+      <Sky avatar={player.avatar} colour={player.colour} combo={s.round.combo} right={s.phase === "right"} seq={s.seq} flying={!!showCard && !s.wantPause} />
 
       <div className="mt-4 grid flex-1 content-center gap-4 md:grid-cols-2 md:items-center">
         <div className="relative">

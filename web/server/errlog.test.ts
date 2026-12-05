@@ -72,6 +72,34 @@ test("any other error keeps its name, code and a short message; causes are follo
   assert.deepEqual([errorLine({}, undefined, "r").method, errorLine({}, undefined, "r").path], ["?", "/"]);
 });
 
+test("a value on lines of its own, shaped like a stack frame, is still not logged: the stack is read after the message", async (t) => {
+  const fresh = await freshDb();
+  t.after(fresh.close);
+  const arcade = (await homeArcade(fresh.db))!;
+  const sly = `x\n    at ${SECRET} (file:///app/secret.ts:1:2)`;
+  const e = await createPlayer(fresh.db, arcade, { name: sly, avatar: null as unknown as string, colour: null }).then(() => assert.fail("should fail"), (err: unknown) => err);
+  assert.ok(String((e as Error).stack).includes(SECRET), "the stack does hold it");
+  const line = errorLine({ method: "POST", url: "/players" }, e, "r");
+  assert.ok(!JSON.stringify(line).includes(SECRET), JSON.stringify(line));
+  assert.ok(line.errors.some((p) => p.stack?.length), "and the real frames are still there");
+  // The same for an error made by hand whose stack does not repeat its message.
+  const odd = Object.assign(new Error("m"), { stack: `Error: other\nat ${SECRET}\n    at real (file:///app/a.ts:3:4)\n    at file:///app/b.ts:5:6` });
+  assert.deepEqual(errorLine({}, odd, "r").errors[0].stack, ["at real (file:///app/a.ts:3:4)", "at file:///app/b.ts:5:6"]);
+});
+
+test("errorLine never throws, whatever was thrown: an error whose properties throw when read is logged as unreadable", () => {
+  const trap = new Proxy({}, { get: () => { throw new Error("no"); }, has: () => { throw new Error("no"); } });
+  const getter = { get name(): string { throw new Error("no"); } };
+  const cause = { name: "Outer", get cause(): unknown { throw new Error("no"); } };
+  for (const thrown of [trap, getter, cause]) {
+    const line = errorLine({ method: "GET", url: "/x?y=1" }, thrown, "r");
+    assert.deepEqual([line.ref, line.path, line.errors.at(-1)?.name], ["r", "/x", "unreadable"]);
+    assert.doesNotThrow(() => JSON.stringify(line));
+  }
+  const badReq = { get method(): string { throw new Error("no"); }, url: "/x" };
+  assert.deepEqual([errorLine(badReq, new Error("e"), "r").method, errorLine(badReq, new Error("e"), "r").path], ["?", "/"]);
+});
+
 test("pathOnly drops the query string and the fragment; a reference is eight hex digits, new each time", () => {
   assert.equal(pathOnly("/api/counter?player=1234"), "/api/counter");
   assert.equal(pathOnly("/api/me/invite?token=abc#x"), "/api/me/invite");
@@ -106,7 +134,15 @@ test("wrap() logs a thrown error once, by path, and answers 500 with the referen
   assert.match(sent.body.error, new RegExp(`\\(ref ${line.ref}\\)$`));
   assert.ok(!sent.body.error.includes(SECRET));
 
+  // Something thrown that cannot even be read still gets its 500 and its line.
+  const trap = new Proxy({}, { get: () => { throw new Error("no"); }, has: () => { throw new Error("no"); }, getPrototypeOf: () => Object.prototype });
+  const odd = await request<ErrorReply>(wrap(() => { throw trap; }), "GET", "/players", undefined, APP);
+  assert.equal(odd.status, 500);
+  assert.match(odd.body.error, /\(ref [0-9a-f]{8}\)$/);
+  assert.equal(logged.mock.callCount(), 2);
+  logged.mock.resetCalls();
+
   const refused = await request<ErrorReply>(wrap(() => { throw new HttpError(409, "No room."); }), "POST", "/players", {}, APP);
   assert.deepEqual([refused.status, refused.body.error], [409, "No room."]);
-  assert.equal(logged.mock.callCount(), 1, "a refusal we meant is not an error to log");
+  assert.equal(logged.mock.callCount(), 0, "a refusal we meant is not an error to log");
 });

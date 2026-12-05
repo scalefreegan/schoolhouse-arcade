@@ -69,13 +69,20 @@ function databaseMessage(message: string): string {
   return cut(message.replace(/: ".*$/s, ': "…"').replace(/\(.*$/s, "(…)"), MAX_TEXT);
 }
 
-/** The frames of a stack ("at fn (file:line:col)"), never its first line: that is the message again. */
-function frames(stack: unknown): string[] | undefined {
+/**
+ * The frames of a stack ("at fn (file:line:col)"), never the lines before
+ * them: a stack begins with the message, and a failed query's message is its
+ * values, on as many lines as they have. So the message is cut off first,
+ * and of what is left only lines shaped like a frame are kept.
+ */
+function frames(stack: unknown, message: unknown): string[] | undefined {
   if (typeof stack !== "string") return undefined;
+  const from = typeof message === "string" && message && stack.includes(message) ? stack.lastIndexOf(message) + message.length : 0;
   const at = stack
+    .slice(from)
     .split("\n")
     .map((l) => l.trim())
-    .filter((l) => l.startsWith("at "))
+    .filter((l) => /^at .*(:\d+:\d+\)?|\(<anonymous>\)|\(native\))$/.test(l))
     .slice(0, MAX_FRAMES)
     .map((l) => cut(l, MAX_TEXT));
   return at.length ? at : undefined;
@@ -107,23 +114,40 @@ function part(e: unknown): ErrorPart {
   }
   const syscall = text(o.syscall);
   if (syscall) out.syscall = cut(syscall, 40);
-  const stack = frames(o.stack);
+  const stack = frames(o.stack, o.message);
   if (stack) out.stack = stack;
   return out;
 }
 
-/** The line for one request that ended in something thrown. */
+/**
+ * The line for one request that ended in something thrown. Never throws
+ * itself, whatever was thrown (an object whose properties throw when read):
+ * this runs where the reply is still to be sent, and what cannot be read is
+ * logged as that.
+ */
 export function errorLine(req: { method?: string; url?: string }, e: unknown, ref: string, status = 500, now = new Date()): ErrorLine {
   const errors: ErrorPart[] = [];
-  let next: unknown = e;
-  const seen = new Set<unknown>();
-  while (next !== undefined && next !== null && errors.length < MAX_CAUSES && !seen.has(next)) {
-    seen.add(next);
-    errors.push(part(next));
-    next = typeof next === "object" ? (next as { cause?: unknown }).cause : undefined;
+  try {
+    let next: unknown = e;
+    const seen = new Set<unknown>();
+    while (next !== undefined && next !== null && errors.length < MAX_CAUSES && !seen.has(next)) {
+      seen.add(next);
+      errors.push(part(next));
+      next = typeof next === "object" ? (next as { cause?: unknown }).cause : undefined;
+    }
+    if (!errors.length) errors.push({ name: e === null ? "null" : "undefined" });
+  } catch {
+    errors.push({ name: "unreadable" });
   }
-  if (!errors.length) errors.push({ name: String(e) === "null" ? "null" : "undefined" });
-  return { at: now.toISOString(), ref, method: cut(req.method ?? "?", 10), path: pathOnly(req.url), status, errors };
+  let method = "?";
+  let path = "/";
+  try {
+    method = cut(String(req.method ?? "?"), 10);
+    path = pathOnly(req.url);
+  } catch {
+    /* as above */
+  }
+  return { at: now.toISOString(), ref, method, path, status, errors };
 }
 
 /** Write the line where the host collects it (stderr). Never throws: logging must not turn one failure into two. */

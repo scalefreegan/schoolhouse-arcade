@@ -12,7 +12,7 @@ which Vercel deploys as it is:
 | Path | What |
 |---|---|
 | `static/` | the built app (`web/dist`): `index.html`, `assets/` (hashed, cached a year), `speech/` (cached a day) |
-| `functions/api.func/` | one Node function, `web/server/vercel.ts` bundled by esbuild into `index.mjs`, Node 22 |
+| `functions/api.func/` | one Node function, `web/server/vercel.ts` bundled by esbuild into `index.mjs`, Node 26 |
 | `config.json` | the routes: every `/api` path to the function before any file; then files; then any other path gets `index.html` |
 
 The function serves the same `apiDispatch()` (`web/server/api.ts`) as the

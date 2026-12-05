@@ -720,26 +720,53 @@ device), a grown-up recording each word (a chore, and it would keep a
 voice), and asking the child to say the word (speech recognition is poor
 with six-year-olds, and on an iPad it sends the child's voice away).
 
-### The ladder (next)
+### The ladder (live)
 
 There is one Practice button. Every word climbs its own ladder, a rung for
 each time it is spelled right, and steps down one for a miss:
 
-1. **Copy it**: the word is shown and said; build it from letter tiles.
-2. **Fill it**: some letters are missing; tap them in.
-3. **Fix it**: the letters are scrambled; put them in order.
-4. **Spell it**: hear it, and type it with nothing shown. This is the test.
+1. **Copy it**: the word is shown and said; build it from letter tiles
+   (its own letters and two more).
+2. **Fill it**: some letters are missing (one, two or three, by the word's
+   length); tap them in from the missing ones and two more.
+3. **Fix it**: the word's own letters are mixed up; put them in order.
+4. **Spell it**: hear it, and type it with nothing shown, on a keyboard
+   laid out as keyboards are. This is the test.
 
-A round mixes the list's words, each at its own rung, so an easy word is
-typed from hearing by Tuesday and a hard one is helped for longer. The
-server judges each answer against the player's own list and moves the
-rungs in the play's own transaction. Nothing is timed.
+A round is up to eight of the list's words (all of a shorter list), each
+at its own rung, so an easy word is typed from hearing by Tuesday and a
+hard one is helped for longer. A word still climbing is asked before one
+at the top; a hive that is full is still played, every word typed. One try
+a word: tiles go to the first empty place and a tap takes one back, then
+OK. After a miss the word is shown spelled right, with what was made under
+it, and said.
 
-### The hive (next)
+The server judges each answer against the player's own list (what was made
+is the word, or it is not) and moves the rungs in the play's own
+transaction: right is the rung above the one it was asked on, never down;
+typed right from hearing is the top from anywhere; a miss is one rung
+down. A step down is the one thing a miss costs here, and it was chosen:
+tickets, stars and badges are never taken back. The rung is the server's
+to say: a word asked above the rung it stands on is refused, since the
+rung decides the pay and the climb (a lower one is let be). A list changed
+by a grown-up while a round of it is being played costs that round: it is
+judged against the list in use when it arrives, and says so.
 
-The scene: a honeycomb with a cell for each word, filling with honey as
-the word climbs, tended by the player's own character. A word typed right
-from hearing it has a full cell.
+Nothing is timed. A right answer pays 1 ticket with help on the screen and
+2 typed from hearing; stars are for a whole round (all right three, nearly
+all two, most one). There is no high score table: no two players have the
+same words.
+
+### The hive (live)
+
+The scene: a comb with a cell for each word, a band of honey for each rung
+climbed, tended by the player's own character. A word typed right from
+hearing it has a full cell. The set-up screen shows the whole list as a
+comb, each word under its cell; a round shows its own words' cells along
+the top (left out on a short screen). Only something to see.
+
+With no list the cabinet says to ask a grown-up, and does not start. It
+needs sound.
 
 ### The Test (later)
 
@@ -767,7 +794,8 @@ right, judged by the server), not on wax (marked by the child).
 ### A guest
 
 A guest has no list and nothing of theirs is sent, so a guest plays a
-sample list of words the other games already say.
+sample list of eight words Sight Word Sprint already says; their hive is
+that visit's.
 
 ## Tickets, badges, prizes
 

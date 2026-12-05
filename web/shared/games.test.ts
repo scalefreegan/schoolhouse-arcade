@@ -21,7 +21,7 @@ test("the floor is Math, then Reading; Comet Cards is the math game", () => {
   );
   assert.deepEqual(
     gamesIn("reading").map((g) => g.id),
-    ["sound-machine", "rhyme-time", "sight-word-sprint", "word-families"],
+    ["sound-machine", "rhyme-time", "sight-word-sprint", "word-families", "spelling-hive"],
   );
 });
 

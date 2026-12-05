@@ -4,6 +4,7 @@ import { CometCards } from "./comet/CometCards.tsx";
 import { RhymeTime } from "./rhymetime/RhymeTime.tsx";
 import { SightWordSprint } from "./sightwords/SightWordSprint.tsx";
 import { SoundMachine } from "./soundmachine/SoundMachine.tsx";
+import { SpellingHive } from "./spellinghive/SpellingHive.tsx";
 import { WordFamilies } from "./wordfamilies/WordFamilies.tsx";
 
 // The screen for each live cabinet, keyed by the game's id in
@@ -22,4 +23,5 @@ export const GAME_SCREENS: Record<string, ComponentType<GameProps>> = {
   "rhyme-time": RhymeTime,
   "sight-word-sprint": SightWordSprint,
   "word-families": WordFamilies,
+  "spelling-hive": SpellingHive,
 };

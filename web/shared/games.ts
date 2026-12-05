@@ -80,6 +80,15 @@ export const GAMES: GameInfo[] = [
     sprite: "house",
     status: "live",
   },
+  {
+    id: "spelling-hive",
+    title: "Spelling Hive",
+    group: "reading",
+    pitch: "Spell your own words and fill the hive",
+    teaches: "This week's spelling list, typed in by a grown-up",
+    sprite: "hive",
+    status: "live",
+  },
 ];
 
 export function gameById(id: string): GameInfo | undefined {

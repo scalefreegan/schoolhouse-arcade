@@ -4,7 +4,7 @@ import type { PlayConfig } from "../../shared/play.ts";
 import type { ArcadeSummary, InvitePeek, JoinRequest, MadeInvite, MakeArcadeRequest, MembersReply, MeReply } from "../../shared/wire.ts";
 import { ARCADE_GONE_EVENT, SIGNED_OUT_EVENT, accessToken, authOn, storedArcadeId } from "../auth.ts";
 import type { PrizeFields } from "../../shared/prizes.ts";
-import type { AdjustRequest, BoardReply, CounterReply, ErrorReply, GrownupReply, GrownupSpellingReply, LevelState, OpenLevelRequest, PinState, PlayReply, PlayRequest, Player, PlayerInput, PlayersReply, Prize, ProgressReply, RedeemReply, RosterReply, RosterRequest, RedeemRequest, RoundStartReply, RoundStartRequest, SaveSpellingRequest } from "../../shared/wire.ts";
+import type { AdjustRequest, BoardReply, CounterReply, ErrorReply, GrownupReply, GrownupSpellingReply, HiveReply, LevelState, OpenLevelRequest, PinState, PlayReply, PlayRequest, Player, PlayerInput, PlayersReply, Prize, ProgressReply, RedeemReply, RosterReply, RosterRequest, RedeemRequest, RoundStartReply, RoundStartRequest, SaveSpellingRequest } from "../../shared/wire.ts";
 
 // The one fetch. Every call to the server goes through here, so an error is
 // always an ApiError carrying the server's own sentence.
@@ -84,6 +84,9 @@ export const startRound = (req: RoundStartRequest) => api<RoundStartReply>("/api
 export const postPlay = (req: PlayRequest) => api<PlayReply>("/api/plays", req);
 export const getBoard = (gameId: string, c: PlayConfig) => api<BoardReply>(`/api/plays/board?${q({ game: gameId, level: c.level, mode: c.mode, skill: c.skill })}`);
 export const getProgress = (playerId: string, gameId: string) => api<ProgressReply>(`/api/plays/progress?${q({ player: playerId, game: gameId })}`);
+
+/** A player's spelling list in use, each word with its place on the ladder (Spelling Hive). */
+export const getHive = (playerId: string) => api<HiveReply>(`/api/spelling?${q({ player: playerId })}`);
 
 /** The Prize Counter as one player sees it: tickets, the shelf, badges, prizes won. */
 export const getCounter = (playerId: string) => api<CounterReply>(`/api/counter?${q({ player: playerId })}`);

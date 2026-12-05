@@ -273,6 +273,11 @@ export interface SpellingList {
   words: SpellingWord[];
 }
 
+/** GET /api/spelling?player=: the player's list in use, or null when a grown-up has not given them one. */
+export interface HiveReply {
+  list: SpellingList | null;
+}
+
 /** Where one of the arcade's spoken clips is fetched from. */
 export const clipUrl = (key: string): string => `/api/spelling/clip/${key}`;
 

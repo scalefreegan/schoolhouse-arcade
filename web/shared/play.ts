@@ -65,8 +65,11 @@ export interface GameRules {
   levels: Choice[];
   modes: (Choice & { board: BoardKind | null })[];
   skills: Choice[];
-  /** Judge and score a play. Throws RuleError for a set-up or an answer that cannot be. */
-  settle(config: PlayConfig, answers: AnswerInput[]): Settled;
+  /** Judge and score a play. Throws RuleError for a set-up or an answer that cannot be.
+   *  `given` is what a game whose questions are not the arcade's own is judged
+   *  against (Spelling Hive: the player's list); the server reads it for the
+   *  player, and every other game ignores it. */
+  settle(config: PlayConfig, answers: AnswerInput[], given?: unknown): Settled;
   /** The tickets a settled play is worth on its own, before the arcade's bonuses (shared/tickets.ts). */
   pay(config: PlayConfig, settled: Settled): number;
 }

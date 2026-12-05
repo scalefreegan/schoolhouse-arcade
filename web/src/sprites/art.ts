@@ -2521,6 +2521,59 @@ export const ART = {
       default: { k: "#6b4420", d: "#c8823c", y: "#ffd23f", b: "#a8642c", g: "#3fbf5a" },
     },
   },
+  // Spelling Hive: the cabinet's hive, and a cell of the comb. A cell's
+  // palette is how full it is: r0 (empty) to r4 (full), a band of honey for
+  // each rung its word has climbed.
+  hive: {
+    rows: [
+      "................",
+      "......hhhh......",
+      ".....hhhhhh.....",
+      "....dddddddd....",
+      "...hhhhhhhhhh...",
+      "...hhhhhhhhhh...",
+      "..dddddddddddd..",
+      "..hhhhhhhhhhhh..",
+      "..hhhhhhhhhhhh..",
+      ".dddddddddddddd.",
+      ".hhhhhhkkhhhhhh.",
+      ".hhhhhkkkkhhhhh.",
+      ".dddddkkkkddddd.",
+      ".hhhhhkkkkhhhhh.",
+      "bbbbbbbbbbbbbbbb",
+      "................",
+    ],
+    palettes: {
+      default: { h: "#ffb52e", d: "#c98a1a", k: INK, b: "#a8703a" },
+    },
+  },
+  comb: {
+    rows: [
+      ".......oo.......",
+      ".....ooddoo.....",
+      "...ooddddddoo...",
+      ".ooddddddddddoo.",
+      ".oddddddddddddo.",
+      ".occcccccccccco.",
+      ".occcccccccccco.",
+      ".occcccccccccco.",
+      ".obbbbbbbbbbbbo.",
+      ".obbbbbbbbbbbbo.",
+      ".obbbbbbbbbbbbo.",
+      ".oaaaaaaaaaaaao.",
+      ".ooaaaaaaaaaaoo.",
+      "...ooaaaaaaoo...",
+      ".....ooaaoo.....",
+      ".......oo.......",
+    ],
+    palettes: {
+      r0: { o: "#c98a1a", a: "#241640", b: "#241640", c: "#241640", d: "#241640" },
+      r1: { o: "#c98a1a", a: "#ffd96a", b: "#241640", c: "#241640", d: "#241640" },
+      r2: { o: "#c98a1a", a: "#ffb52e", b: "#ffd96a", c: "#241640", d: "#241640" },
+      r3: { o: "#c98a1a", a: "#ffb52e", b: "#ffb52e", c: "#ffd96a", d: "#241640" },
+      r4: { o: "#c98a1a", a: "#ffb52e", b: "#ffb52e", c: "#ffb52e", d: "#ffd96a" },
+    },
+  },
   pine: {
     rows: [
       ".......gg.......",

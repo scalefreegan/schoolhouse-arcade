@@ -1,0 +1,366 @@
+import { useEffect, useEffectEvent, useReducer, useRef, useState, type CSSProperties } from "react";
+import type { AnswerInput } from "../../../shared/play.ts";
+import { MADE_MAX, climb } from "../../../shared/spellinghive/rules.ts";
+import { PACE, SAY_DELAY_MS, advance, lettersOf, madeOf, revealDone, startSession } from "../../../shared/spellinghive/session.ts";
+import type { Player } from "../../../shared/wire.ts";
+import { sfx } from "../../sound.ts";
+import { hush, say } from "../../speech.ts";
+import { looksLeft } from "../../sprites/facing.ts";
+import { AvatarSprite, Sprite } from "../../sprites/Sprite.tsx";
+import { useArcade } from "../../state.tsx";
+import { fmtScore } from "../format.ts";
+import { SoundOff } from "../NeedsSound.tsx";
+import { Cell } from "./Hive.tsx";
+import type { HiveWord } from "./words.ts";
+
+// One round: some of the list's words, each asked on the rung it stands on.
+// What happens is decided by the session (shared/spellinghive/session.ts):
+// this file sends it events (a tile tapped, a key pressed, OK), says the
+// word, times what follows, and draws. It hands back the answers; the
+// server judges them again and its numbers are the ones kept. There is no
+// clock the player sees.
+//
+//   copy   the word is written above; its letters, and two more, are tiles
+//   fill   some letters stand in their places; the missing ones are tiles
+//   fix    the word's own letters, mixed up, are tiles
+//   spell  nothing to see: the word is heard and typed
+//
+// The comb along the top is the round's scene, and only something to see: a
+// cell for each word, as full as its rung, the player's character by the
+// one being asked. Nothing is scored, paid or stored from it.
+
+const seed = () => Math.floor(Math.random() * 2 ** 32);
+
+/** An answer is said this long after it goes up: the right or wrong beep first. */
+const REVEAL_DELAY_MS = 380;
+
+const KEYS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
+
+export function RoundScreen({ list, player, onDone, onQuit }: { list: HiveWord[]; player: Player; onDone: (answers: AnswerInput[]) => void; onQuit: () => void }) {
+  const [s, send] = useReducer(advance, null, () => startSession(list, seed()));
+  const { muted } = useArcade();
+  /** The hear button glows while the word is said; remembered with its step (s.seq), so it does not outlive its word. */
+  const [litAt, setLitAt] = useState(-1);
+  const lit = litAt === s.seq;
+  /** A missed word has been up long enough, and said, to move on from. */
+  const [goAt, setGoAt] = useState(-1);
+  const mayGo = goAt === s.seq;
+
+  const next = () => send({ type: "next", now: performance.now(), seed: seed() });
+  const clips = (word: string) => list.find((w) => w.word === word);
+
+  /** Say the word as it is asked (with its sentence, if it has one), or only the word. */
+  const sayWord = (word: string, whole = true) => {
+    const seq = s.seq;
+    const w = clips(word);
+    if (!w) return Promise.resolve();
+    return say(whole ? w.say : [w.clip], { gap: 300, onEach: () => setLitAt(seq), onStop: () => setLitAt((at) => (at === seq ? -1 : at)) });
+  };
+
+  // The pause box (and the sound-off box, which pauses) stops the voice at
+  // once, whatever is up. `boxUp` is for what a reveal does later: it says
+  // nothing new while the box is open.
+  const boxUp = useRef(false);
+  useEffect(() => {
+    boxUp.current = s.wantPause;
+    if (s.wantPause) hush();
+  }, [s.wantPause]);
+
+  // What follows each change of phase: a sound now, the next thing later.
+  const follow = useEffectEvent(() => {
+    const timers: number[] = [];
+    const later = (fn: () => void, ms: number) => timers.push(window.setTimeout(fn, ms));
+    const word = s.ask?.word;
+    switch (s.phase) {
+      case "start":
+        later(next, 250);
+        break;
+      case "ask":
+        // A new word (or the same one after a pause): whatever was being
+        // said stops, then the word is said, once the screen has settled.
+        hush();
+        if (word) later(() => void sayWord(word), SAY_DELAY_MS);
+        break;
+      case "right":
+      case "wrong": {
+        const right = s.phase === "right";
+        if (right) sfx.right(Math.min(4, s.tally.streak - 1));
+        else sfx.wrong();
+        // The word stands spelled right and is said. A right answer then
+        // moves on by itself; a wrong one lights the arrow. Neither waits
+        // past REVEAL_WAIT_MS for a clip that will not come, nor moves
+        // sooner than the session lets.
+        const seq = s.seq;
+        const shownAt = s.shownAt;
+        let said = !word;
+        const done = () => (said = true);
+        later(() => {
+          if (!word || boxUp.current) done();
+          else void sayWord(word, false).then(done, done);
+        }, REVEAL_DELAY_MS);
+        later(
+          () =>
+            timers.push(
+              window.setInterval(() => {
+                if (!revealDone({ said, shownAt, now: performance.now() })) return;
+                if (right) next();
+                else setGoAt(seq);
+              }, 100),
+            ),
+          PACE[s.phase] + 30,
+        );
+        break;
+      }
+      case "paused":
+        hush();
+        break;
+      case "done":
+        hush();
+        sfx.over();
+        later(() => onDone(s.answers), PACE.done);
+        break;
+    }
+    return () => {
+      for (const t of timers) {
+        window.clearTimeout(t);
+        window.clearInterval(t);
+      }
+    };
+  });
+  useEffect(() => follow(), [s.seq]);
+  // The sound switched off in the middle of a round: the round waits (the
+  // word is asked by voice) and the screen says so.
+  useEffect(() => {
+    if (muted) send({ type: "pause", now: performance.now() });
+  }, [muted]);
+  // Leaving the cabinet stops it talking.
+  useEffect(() => hush, []);
+
+  const ask = s.ask;
+  const judged = s.phase === "right" || s.phase === "wrong";
+  const made = madeOf(s);
+  const typing = ask?.kind === "spell";
+  const tap = () => sfx.tap();
+  const place = (tile: number) => {
+    tap();
+    send({ type: "place", tile });
+  };
+  const key = (letter: string) => {
+    tap();
+    send({ type: "key", letter });
+  };
+  const go = () => {
+    if (s.phase !== "ask" || made === null) return;
+    hush();
+    send({ type: "go", now: performance.now() });
+  };
+
+  /** The player is moving by keyboard: a Tab since the last tap or click. */
+  const byKeys = useRef(false);
+  const onKey = useEffectEvent((ev: KeyboardEvent) => {
+    // A held key repeating is not a new press, nor a press of whatever has
+    // focus: Enter held would press a button last tapped again on every repeat.
+    if (ev.repeat) {
+      if (ev.key === "Enter" && !(byKeys.current && ev.target instanceof HTMLButtonElement && !ev.target.disabled)) ev.preventDefault();
+      return;
+    }
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    // While the sound-off box is up the round is not there to play: its keys are the box's own.
+    if (muted) return;
+    if (ev.key === "Tab") byKeys.current = true;
+    // Moving by keyboard, Enter on a button is that button's own press.
+    if (ev.key === "Enter" && byKeys.current && ev.target instanceof HTMLButtonElement && !ev.target.disabled) return;
+    const letter = ev.key.length === 1 ? ev.key.toLowerCase() : "";
+    if (ev.key === "Escape") send({ type: "toggle", now: performance.now() });
+    else if (ev.key === "Enter" && s.phase === "wrong" && mayGo && !s.wantPause) next();
+    else if (ev.key === "Enter" && s.phase === "ask") go();
+    else if (ev.key === "Backspace" && s.phase === "ask") send({ type: "back" });
+    else if (s.phase === "ask" && ask && /^[a-z]$/.test(letter)) {
+      // A letter typed: the keyboard's own, or the first tile still in the tray that holds it.
+      if (typing) send({ type: "key", letter });
+      else {
+        const tile = ask.tray.findIndex((t, i) => t === letter && !s.placed.includes(i));
+        if (tile >= 0) send({ type: "place", tile });
+      }
+    } else return;
+    ev.preventDefault();
+  });
+  useEffect(() => {
+    const down = (ev: KeyboardEvent) => onKey(ev);
+    const point = () => (byKeys.current = false);
+    const hide = () => {
+      if (document.hidden) send({ type: "pause", now: performance.now() });
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("pointerdown", point, true);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("pointerdown", point, true);
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, []);
+
+  // ---------- drawing ----------
+
+  const state = s.phase === "right" ? "right" : s.phase === "wrong" ? "wrong" : "ask";
+  const total = s.plan.length;
+  const rightAt = (i: number) => String(s.answers[i]?.given).split(":")[1] === s.plan[i].word;
+  /** Where each of the round's words stands now: where it stood, or where its answer took it. */
+  const rungAt = (i: number) => (i < s.answers.length ? climb(s.plan[i].rung, s.plan[i].kind, rightAt(i)) : s.plan[i].rung);
+  /** The cell the character stands by: the word being asked, or just answered. */
+  const spot = Math.min(judged ? s.answers.length - 1 : s.answers.length, total - 1);
+  const letters = lettersOf(s);
+  /** The places to draw: the word spelled right once judged; else what is made so far (typed letters and, while there is room, one more place). */
+  const places: { letter: string | null; from: "fixed" | "made" | "none"; at: number }[] =
+    ask && judged
+      ? [...ask.word].map((letter, at) => ({ letter, from: "fixed", at }))
+      : ask && typing
+        ? [...letters, null].slice(0, MADE_MAX).map((letter, at) => ({ letter, from: letter ? "made" : "none", at }))
+        : (ask?.fixed ?? []).map((shown, at) => ({ letter: letters[at] ?? null, from: shown !== null ? "fixed" : letters[at] ? "made" : "none", at }));
+
+  return (
+    <main className="screen sm-round">
+      <header className="flex items-center justify-between gap-3">
+        <p className="readout m-0 text-left">
+          Score
+          <b className="glow text-magenta">{fmtScore(s.tally.score)}</b>
+        </p>
+        <ol className="m-0 flex list-none gap-1 p-0 sm:gap-2" aria-label={`Word ${Math.min(s.answers.length + (judged ? 0 : 1), total)} of ${total}`}>
+          {s.plan.map((_, i) => {
+            const done = i < s.answers.length;
+            const good = done && rightAt(i);
+            return <li key={i} className="lamp" data-state={done ? (good ? "right" : "wrong") : i === s.answers.length && !judged && s.phase !== "done" ? "now" : "off"} aria-label={done ? `${i + 1}: ${good ? "right" : "missed"}` : undefined} />;
+          })}
+        </ol>
+        <button type="button" className="btn btn-quiet" onClick={() => send({ type: "pause", now: performance.now() })} aria-label="Pause">
+          II
+        </button>
+      </header>
+
+      <section className="machine mt-3 flex-1" data-state={state} aria-live="polite">
+        {s.phase === "done" ? (
+          <p className="font-display glow m-auto text-center text-2xl text-yellow">Done!</p>
+        ) : !ask || s.phase === "paused" || s.phase === "start" ? (
+          <p className="font-display m-auto text-center text-base text-dim">{s.phase === "paused" ? "Paused" : " "}</p>
+        ) : (
+          <div className="sh-board" data-word={ask.word} data-kind={ask.kind}>
+            <div className="sh-scene" aria-hidden style={{ "--at": spot, "--cells": total } as CSSProperties}>
+              <ol className="sh-cells">
+                {s.plan.map((_, i) => (
+                  <li key={i} data-new={judged && i === s.answers.length - 1 && rightAt(i)}>
+                    <Cell rung={rungAt(i)} size={36} />
+                  </li>
+                ))}
+              </ol>
+              <span className="sh-keeper" data-turn={looksLeft(player.avatar, player.colour)}>
+                <span key={s.phase === "right" ? `right-${s.seq}` : "still"} className="sw-trick" data-trick={s.phase === "right" ? "jump" : undefined}>
+                  <span className="sw-face">
+                    <AvatarSprite avatar={player.avatar} colour={player.colour} size={36} />
+                  </span>
+                </span>
+              </span>
+            </div>
+
+            <div className="sh-top">
+              <button type="button" className="btn btn-cyan sw-hear" data-lit={lit} aria-label="Hear the word" onClick={() => void sayWord(ask.word)}>
+                <Sprite id="speaker" palette="ink" size={48} />
+              </button>
+              {/* Copy it: the word is there to look at. The game's own writing (cyan). */}
+              {ask.kind === "copy" && !judged && (
+                <p className="sh-model sm-letter m-0" aria-label={`The word is ${ask.word}`}>
+                  {ask.word}
+                </p>
+              )}
+            </div>
+
+            <div className="sh-places" style={{ "--n": Math.max(places.length, 3) } as CSSProperties} role="group" aria-label={judged ? ask.word : "The word so far"}>
+              {places.map((p) =>
+                !judged && p.from === "made" && !typing ? (
+                  <button key={p.at} type="button" className="sh-box" data-state="made" aria-label={`Take ${p.letter} back`} onClick={() => send({ type: "take", place: p.at })}>
+                    {p.letter}
+                  </button>
+                ) : (
+                  <span key={p.at} className="sh-box" data-state={judged ? "right" : p.from}>
+                    {p.letter ?? ""}
+                  </span>
+                ),
+              )}
+            </div>
+            {/* After a miss: what was made, under the word spelled right. */}
+            <p className="sm-tried m-0 text-dim" aria-label={s.phase === "wrong" && s.last ? `You made ${s.last.made}` : undefined}>
+              {s.phase === "wrong" && s.last ? s.last.made : " "}
+            </p>
+
+            {!judged &&
+              (typing ? (
+                <div className="sh-keys" role="group" aria-label="Letters">
+                  {KEYS.map((row) => (
+                    <div key={row}>
+                      {[...row].map((k) => (
+                        <button key={k} type="button" className="sh-key" aria-label={`The letter ${k}`} onClick={() => key(k)}>
+                          {k}
+                        </button>
+                      ))}
+                      {row === KEYS[2] && (
+                        <button type="button" className="sh-key sh-key-wide" aria-label="Rub out" disabled={!s.typed} onClick={() => send({ type: "back" })}>
+                          <Sprite id="arrow" size={28} className="sh-flip" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="sm-tray sh-tray" role="group" aria-label="Letters">
+                  {ask.tray.map((tile, i) => (
+                    <button key={`${s.answers.length}-${i}`} type="button" className="sm-tile" disabled={s.placed.includes(i)} aria-label={`The letter ${tile}`} onClick={() => place(i)}>
+                      {tile}
+                    </button>
+                  ))}
+                </div>
+              ))}
+
+            <div className="sm-after">
+              {s.phase === "ask" && (
+                <button type="button" className="btn btn-lg sm-go" disabled={made === null} onClick={go}>
+                  OK
+                </button>
+              )}
+              {s.phase === "right" && s.last && (
+                <p key={s.seq} className="font-display glow m-0 text-xl text-yellow">
+                  +{s.last.gained}
+                </p>
+              )}
+              {s.phase === "wrong" && (
+                <button type="button" className="btn btn-lg sm-next" disabled={!mayGo} aria-label="Next word" onClick={next} autoFocus>
+                  <Sprite id="arrow" size={40} />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {muted ? (
+        <SoundOff onQuit={onQuit} onResume={() => send({ type: "resume", now: performance.now() })} />
+      ) : (
+        s.wantPause && (
+          <div className="fixed inset-0 z-40 flex items-center justify-center bg-tube/90 p-4" role="dialog" aria-modal="true" aria-label="Paused">
+            <div className="panel panel-cyan max-w-md text-center">
+              <p className="font-display glow m-0 text-base text-cyan">Paused</p>
+              <p className="mt-4">Stop now and this round will not count.</p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <button type="button" className="btn btn-quiet" onClick={onQuit}>
+                  Stop the round
+                </button>
+                <button type="button" className="btn" onClick={() => send({ type: "resume", now: performance.now() })} autoFocus>
+                  Keep playing
+                </button>
+              </div>
+            </div>
+          </div>
+        )
+      )}
+    </main>
+  );
+}

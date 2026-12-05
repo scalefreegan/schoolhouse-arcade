@@ -1,0 +1,289 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { test } from "node:test";
+import { seeded } from "../deal.ts";
+import { GAMES } from "../games.ts";
+import { guestReply } from "../guest.ts";
+import type { AnswerInput } from "../play.ts";
+import { RuleError } from "../play.ts";
+import { RULES } from "../rules.ts";
+import { sayUrl, wordById } from "../sightwords/words.ts";
+import { LIST_MAX, RUNGS, TOP_RUNG, WORD_MAX, cleanWord, type Rung } from "./list.ts";
+import { askFor, blanksFor, roundPlan } from "./pick.ts";
+import { KIND_CODE, MADE_MAX, MIN_ANSWER_MS, ROUND_WORDS, SAMPLE_WORDS, answerText, climb, climbed, kindAt, parseAnswer, pay, roundLength, settle, starsFor } from "./rules.ts";
+import { PACE, advance, lettersOf, madeOf, startSession, waited, type Session, type SessionEvent } from "./session.ts";
+
+const CONFIG = { level: "list", mode: "practice", skill: "hive" };
+const WORDS = ["their", "there", "two", "friend", "because", "said", "people", "would", "could", "night"];
+const refused = (fn: () => unknown, what: RegExp) => assert.throws(fn, (e) => e instanceof RuleError && what.test(e.message));
+const play = (s: Session, ...events: SessionEvent[]) => events.reduce(advance, s);
+
+test("the game is listed, live, with rules; its ids are the ones stored on plays; a guest's words are ones the arcade already says", () => {
+  const game = GAMES.find((g) => g.id === "spelling-hive")!;
+  assert.deepEqual([game.status, game.group], ["live", "reading"]);
+  const rules = RULES["spelling-hive"];
+  assert.deepEqual([rules.levels.map((l) => l.id), rules.modes.map((m) => [m.id, m.board]), rules.skills.map((s) => s.id)], [["list"], [["practice", null]], ["hive"]]);
+  assert.deepEqual(KIND_CODE, { copy: "c", fill: "f", fix: "x", spell: "s" });
+  assert.equal(new Set(SAMPLE_WORDS).size, SAMPLE_WORDS.length);
+  for (const w of SAMPLE_WORDS) {
+    assert.equal(cleanWord(w), w);
+    assert.ok(fs.existsSync(new URL(`../../public${sayUrl(wordById(w)!)}`, import.meta.url)), `${w} has a clip`);
+  }
+});
+
+test("an answer is written as its rung and the letters made, and read back the same; anything else is not an answer", () => {
+  for (const kind of RUNGS) assert.deepEqual(parseAnswer(answerText(kind, "thier")), { kind, made: "thier" });
+  for (const bad of ["", "s", "s:", ":their", "q:their", "s:Their", "s:the ir", "s:their:x", `s:${"a".repeat(MADE_MAX + 1)}`, "spell:their"]) assert.equal(parseAnswer(bad), null, bad);
+});
+
+test("the ladder: a right answer is a rung up from where it was asked and never down; a miss is one rung down, never under the floor", () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 9, -1].map(kindAt), ["copy", "fill", "fix", "spell", "spell", "spell", "copy"]);
+  assert.deepEqual(RUNGS.map((kind, i) => climb(i, kind, true)), [1, 2, 3, TOP_RUNG]);
+  assert.equal(climb(TOP_RUNG, "spell", true), TOP_RUNG);
+  assert.equal(climb(3, "copy", true), 3, "a word copied on a screen that fell behind keeps what it had");
+  assert.equal(climb(0, "spell", true), TOP_RUNG, "typed right from hearing it is the top, from anywhere");
+  assert.deepEqual([4, 3, 1, 0].map((r) => climb(r, "spell", false)), [3, 2, 0, 0]);
+  const now = climbed({ their: 2, two: 4 }, [
+    { fact: "their", given: "x:their" },
+    { fact: "two", given: "s:too" },
+    { fact: "new", given: "c:new" },
+    { fact: "odd", given: 7 },
+  ]);
+  assert.deepEqual(now, { their: 3, two: 3, new: 1 });
+});
+
+test("a round is up to eight of the list's words, none twice, each on its own rung; a word still climbing comes before one at the top", () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const list = WORDS.map((word, i) => ({ word, rung: i % (TOP_RUNG + 1) }));
+    const plan = roundPlan(list, seeded(seed));
+    assert.equal(plan.length, ROUND_WORDS);
+    assert.equal(new Set(plan.map((p) => p.word)).size, ROUND_WORDS);
+    for (const p of plan) assert.equal(p.kind, kindAt(list.find((w) => w.word === p.word)!.rung));
+    // Ten words, two at the top: all eight still climbing are asked.
+    assert.ok(plan.every((p) => list.find((w) => w.word === p.word)!.rung < TOP_RUNG));
+  }
+  assert.equal(roundPlan(WORDS.slice(0, 3).map((word) => ({ word, rung: 0 })), seeded(1)).length, 3, "a short list is asked whole");
+  const done = roundPlan(WORDS.map((word) => ({ word, rung: TOP_RUNG })), seeded(2));
+  assert.deepEqual([done.length, new Set(done.map((p) => p.kind)).size, done[0].kind], [ROUND_WORDS, 1, "spell"], "a full hive is still played");
+  assert.deepEqual([roundLength(3), roundLength(8), roundLength(LIST_MAX)], [3, 8, 8]);
+  const orders = new Set(Array.from({ length: 12 }, (_, seed) => roundPlan(WORDS.map((word) => ({ word, rung: 0 })), seeded(seed)).map((p) => p.word).join(" ")));
+  assert.ok(orders.size > 6, "and no two rounds are the same mix");
+});
+
+test("what each rung shows: the word can always be made from it, with only as much help as the rung gives", () => {
+  const longest = "a".repeat(WORD_MAX);
+  for (const word of [...WORDS, "at", "see", "eee", "banana", longest]) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const letters = [...word].sort().join("");
+      const copy = askFor(word, "copy", seeded(seed));
+      assert.ok(copy.fixed.every((c) => c === null));
+      assert.equal(copy.tray.length, word.length + 2);
+      assert.equal([...copy.tray].sort().join("").length, word.length + 2);
+      for (const c of new Set(word)) assert.ok(copy.tray.filter((t) => t === c).length === [...word].filter((x) => x === c).length, `copy ${word}: only the word's own ${c}s`);
+
+      const fill = askFor(word, "fill", seeded(seed));
+      const holes = fill.fixed.filter((c) => c === null).length;
+      assert.equal(holes, blanksFor(word.length));
+      assert.ok(holes >= 1 && holes < word.length, `fill ${word}: something shown, something missing`);
+      fill.fixed.forEach((c, i) => assert.ok(c === null || c === word[i]));
+      const missing = [...word].filter((_, i) => fill.fixed[i] === null);
+      assert.equal(fill.tray.length, holes + 2);
+      for (const c of missing) assert.ok(fill.tray.includes(c));
+
+      const fix = askFor(word, "fix", seeded(seed));
+      assert.equal([...fix.tray].sort().join(""), letters);
+      if (new Set(word).size > 1) assert.notEqual(fix.tray.join(""), word, `fix ${word}: never handed over in order`);
+
+      assert.deepEqual(askFor(word, "spell", seeded(seed)), { fixed: [...word].map(() => null), tray: [] });
+    }
+  }
+});
+
+test("settle judges what was made against the word, for any rung, and refuses what could not be a round of this list", () => {
+  // Each word stands where it is asked: their on copy, because on fill, friend on fix, the rest at the top.
+  const stands: Record<string, number> = { their: 0, because: 1, friend: 2 };
+  const given = { words: WORDS.map((word) => ({ word, rung: stands[word] ?? TOP_RUNG })) };
+  const answers: AnswerInput[] = [
+    { fact: "their", given: "c:their", ms: 3000 },
+    { fact: "there", given: "s:there", ms: 200 },
+    { fact: "two", given: "s:too", ms: 4000 },
+    { fact: "friend", given: "x:friend", ms: 2500.4 },
+    { fact: "because", given: "f:because", ms: 5000 },
+    { fact: "said", given: "s:said", ms: 5000 },
+    { fact: "people", given: "s:people", ms: 5000 },
+    { fact: "would", given: "s:would", ms: 5000 },
+  ];
+  const all = settle(CONFIG, answers, given);
+  assert.deepEqual([all.right, all.wrong, all.finished, all.stars, all.bestCombo, all.board], [7, 1, true, 2, 5, null]);
+  assert.equal(all.score, 100 + 120 + (100 + 120 + 140 + 160 + 180));
+  assert.deepEqual(all.answers.map((a) => a.ms), [3000, MIN_ANSWER_MS, 4000, 2500, 5000, 5000, 5000, 5000]);
+  assert.equal(all.timeMs, 30500);
+  assert.equal(pay(CONFIG, all), 1 + 2 + 1 + 1 + 2 + 2 + 2, "one for a word made with help, two for one typed from hearing it");
+  const some = settle(CONFIG, answers.slice(0, 3), given);
+  assert.deepEqual([some.finished, some.stars, some.right], [false, 0, 2]);
+  assert.deepEqual([settle(CONFIG, [], given).finished, settle(CONFIG, [], given).score], [false, 0]);
+
+  // A short list is a short round, and is finished when all of it is asked.
+  const three = { words: ["their", "there", "two"].map((word) => ({ word, rung: 3 })) };
+  const short = settle(CONFIG, answers.slice(0, 3), three);
+  assert.deepEqual([short.finished, short.stars], [true, 1]);
+  assert.deepEqual([starsFor(8, 8), starsFor(7, 8), starsFor(5, 8), starsFor(4, 8), starsFor(3, 3), starsFor(2, 3), starsFor(1, 3), starsFor(0, 0)], [3, 2, 1, 0, 3, 1, 0, 0]);
+
+  refused(() => settle(CONFIG, [{ fact: "night", given: "s:night", ms: 1 }], three), /not a word on the list/);
+  // The rung is the server's to say: a word may be asked on the rung it stands on or a lower one, never a higher.
+  const low = { words: [{ word: "their", rung: 1 }, { word: "there", rung: 0 }, { word: "two", rung: 2 }] };
+  for (const [fact, kind] of [["their", "x"], ["their", "s"], ["there", "f"], ["two", "s"]]) refused(() => settle(CONFIG, [{ fact, given: `${kind}:${fact}`, ms: 1 }], low), /not that far up its ladder/);
+  const under = settle(CONFIG, [{ fact: "their", given: "c:their", ms: 1 }, { fact: "there", given: "c:there", ms: 1 }, { fact: "two", given: "x:two", ms: 1 }], low);
+  assert.deepEqual([under.right, pay(CONFIG, under)], [3, 3]);
+  assert.deepEqual(climbed({ their: 1, there: 0, two: 2 }, under.answers), { their: 1, there: 1, two: 3 }, "a word copied from a rung up stays where it was");
+  refused(() => settle(CONFIG, [answers[0], answers[0]], given), /once in a round/);
+  refused(() => settle(CONFIG, [...answers, { fact: "could", given: "s:could", ms: 1 }], given), /not a round/);
+  refused(() => settle(CONFIG, [{ fact: "their", given: 5, ms: 1 }], given), /how the word was asked/);
+  refused(() => settle(CONFIG, [{ fact: "their", given: "their", ms: 1 }], given), /how the word was asked/);
+  refused(() => settle(CONFIG, [{ fact: "their", given: `s:${"a".repeat(40)}`, ms: 1 }], given), /how the word was asked/);
+  for (const ms of [-1, Number.NaN, 11 * 60_000]) refused(() => settle(CONFIG, [{ fact: "their", given: "s:their", ms }], given), /time is out of range/);
+  refused(() => settle({ ...CONFIG, level: "a" }, [], given), /no level/);
+  refused(() => settle({ ...CONFIG, mode: "test" }, [], given), /no game/);
+  refused(() => settle({ ...CONFIG, skill: "easy" }, [], given), /no skill/);
+  for (const none of [{ words: [] }, {}, null]) refused(() => settle(CONFIG, [], none), /no spelling list/);
+});
+
+test("a guest plays the sample list, scored in the browser: nothing is handed to settle, the words are the arcade's own, and any rung may be asked", () => {
+  const answers = SAMPLE_WORDS.map((w) => ({ fact: w, given: answerText("copy", w), ms: 2000 }));
+  const { reply, stars } = guestReply(RULES["spelling-hive"], CONFIG, answers, {});
+  assert.deepEqual([reply.right, reply.finished, reply.starsAfter, stars.list], [SAMPLE_WORDS.length, true, 3, 3]);
+  refused(() => settle(CONFIG, [{ fact: "friend", given: "s:friend", ms: 1 }]), /not a word on the list/);
+  assert.equal(settle(CONFIG, [{ fact: "said", given: "s:said", ms: 1 }]).right, 1);
+});
+
+/** Make `made` on the word up now, by its tiles or its keys. */
+function make(s: Session, made: string): Session {
+  const ask = s.ask!;
+  if (ask.kind === "spell") return [...made].reduce((at, letter) => advance(at, { type: "key", letter }), s);
+  let at = s;
+  ask.fixed.forEach((shown, i) => {
+    if (shown !== null) return;
+    const tile = ask.tray.findIndex((t, n) => t === made[i] && !at.placed.includes(n));
+    at = advance(at, { type: "place", tile: tile >= 0 ? tile : ask.tray.findIndex((_, n) => !at.placed.includes(n)) });
+  });
+  return at;
+}
+
+test("a round, event by event: a word comes, tiles go to the first empty place and come back, OK waits for a whole word, and the next waits for the answer's time on show", () => {
+  const list = [
+    { word: "their", rung: 0 },
+    { word: "there", rung: 1 },
+    { word: "two", rung: 2 },
+    { word: "said", rung: 3 },
+  ];
+  let s = startSession(list, 7);
+  assert.deepEqual([s.phase, s.plan.length, s.ask], ["start", 4, null]);
+  assert.deepEqual(s.plan.map((p) => [p.kind, p.rung]).sort(), [["copy", 0], ["fill", 1], ["fix", 2], ["spell", 3]].sort());
+  let now = 1000;
+  for (let i = 0; i < list.length; i++) {
+    s = advance(s, { type: "next", now, seed: i + 1 });
+    assert.equal(s.phase, "ask");
+    const ask = s.ask!;
+    assert.equal(madeOf(s), null, "nothing made yet");
+    assert.equal(advance(s, { type: "go", now }), s, "OK does nothing until a word is made");
+    if (ask.kind === "spell") {
+      assert.equal(advance(s, { type: "place", tile: 0 }), s);
+      assert.equal(advance(s, { type: "key", letter: "A" }), s);
+      s = play(s, { type: "key", letter: "z" }, { type: "back" });
+      assert.equal(s.typed, "");
+      assert.equal(advance(s, { type: "back" }), s);
+    } else {
+      assert.equal(advance(s, { type: "key", letter: "a" }), s);
+      const first = ask.fixed.findIndex((c) => c === null);
+      const put = advance(s, { type: "place", tile: 0 });
+      assert.equal(lettersOf(put)[first], ask.tray[0], "the first empty place");
+      assert.equal(advance(put, { type: "place", tile: 0 }), put, "a tile is placed once");
+      assert.deepEqual(advance(put, { type: "take", place: first }).placed, s.placed);
+      assert.deepEqual(advance(put, { type: "back" }).placed, s.placed);
+      assert.equal(advance(s, { type: "take", place: first }), s);
+      assert.equal(advance(s, { type: "place", tile: 99 }), s);
+    }
+    // The second word is missed; the others are made right.
+    const wrong = i === 1;
+    s = make(s, wrong ? [...ask.word].reverse().join("") : ask.word);
+    if (!wrong) assert.equal(madeOf(s), ask.word);
+    now += 2500;
+    s = advance(s, { type: "go", now });
+    assert.equal(s.phase, wrong && madeOf(s) !== ask.word ? "wrong" : "right");
+    const pace = PACE[s.phase as "right" | "wrong"];
+    assert.equal(advance(s, { type: "next", now: now + pace - 1, seed: 9 }), s, "not before the answer has had its time");
+    assert.equal(advance(s, { type: "place", tile: 1 }), s);
+    assert.equal(advance(s, { type: "go", now }), s);
+    now += pace;
+  }
+  s = advance(s, { type: "next", now, seed: 9 });
+  assert.equal(s.phase, "done");
+  assert.equal(s.answers.length, 4);
+  assert.ok(s.answers.every((a) => a.ms === 2500));
+  assert.equal(advance(s, { type: "next", now: now + 5000, seed: 1 }), s);
+});
+
+test("pausing stops the word's time; a pause while an answer is shown holds the next word behind the box; one before the first word starts the round again", () => {
+  const list = WORDS.map((word) => ({ word, rung: 3 }));
+  let s = advance(startSession(list, 3), { type: "next", now: 0, seed: 1 });
+  s = play(s, { type: "key", letter: "a" }, { type: "pause", now: 2000 });
+  assert.deepEqual([s.phase, s.wantPause, waited(s, 60_000)], ["paused", true, 2000]);
+  assert.equal(advance(s, { type: "key", letter: "b" }), s, "nothing is typed behind the box");
+  s = advance(s, { type: "resume", now: 60_000 });
+  assert.deepEqual([s.phase, s.typed, waited(s, 61_000)], ["ask", "a", 3000]);
+  s = advance(s, { type: "go", now: 61_000 });
+  assert.equal(s.answers[0].ms, 3000);
+  const shown = advance(s, { type: "toggle", now: 61_100 });
+  assert.deepEqual([shown.phase, shown.wantPause], [s.phase, true]);
+  assert.equal(advance(shown, { type: "next", now: 70_000, seed: 2 }), shown);
+  assert.equal(play(shown, { type: "toggle", now: 70_000 }, { type: "next", now: 70_000, seed: 2 }).phase, "ask");
+
+  const early = advance(startSession(list, 3), { type: "pause", now: 0 });
+  assert.equal(advance(early, { type: "next", now: 300, seed: 1 }), early);
+  const back = advance(early, { type: "resume", now: 5000 });
+  assert.deepEqual([back.phase, back.wantPause, back.seq], ["start", false, early.seq + 1]);
+});
+
+/** A whole round played through the session: each word made right, or missed, as `right` says. */
+function wholeRound(list: { word: string; rung: number }[], seed: number, right: (i: number) => boolean, ms = 2000) {
+  let s = startSession(list, seed);
+  let now = 0;
+  const wall: number[] = [];
+  while (s.phase !== "done") {
+    s = advance(s, { type: "next", now, seed: seed + s.answers.length });
+    if (s.phase === "done") break;
+    const word = s.ask!.word;
+    s = make(s, right(s.answers.length) ? word : s.ask!.kind === "spell" ? `${word}x` : [...word].reverse().join(""));
+    now += ms;
+    s = advance(s, { type: "go", now });
+    const pace = PACE[s.phase as "right" | "wrong"];
+    wall.push(ms + pace);
+    now += pace;
+  }
+  return { s, wall: wall.reduce((a, b) => a + b, 0) + PACE.done };
+}
+
+test("what the screen plays is what the server scores: a whole round's answers settle to the same numbers, on every rung", () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const list = WORDS.map((word, i) => ({ word, rung: (i + seed) % (TOP_RUNG + 1) }));
+    const { s } = wholeRound(list, seed, (i) => (i + seed) % 3 !== 0);
+    const settled = settle(CONFIG, s.answers, { words: list });
+    assert.equal(settled.finished, true);
+    assert.deepEqual([settled.score, settled.right, settled.wrong, settled.bestCombo, settled.timeMs], [s.tally.score, s.tally.right, s.tally.wrong, s.tally.bestStreak, s.tally.ms]);
+    // And the hive on the screen moves as the server moves it.
+    const stood = Object.fromEntries(list.map((w) => [w.word, w.rung]));
+    const now = climbed(stood, settled.answers);
+    for (const [i, p] of s.plan.entries()) assert.equal(now[p.word], climb(p.rung, p.kind as Rung, settled.answers[i].correct));
+  }
+});
+
+test("a round played as fast as the screen allows still takes longer on the wall than its words claim (the server's clock check)", () => {
+  for (const right of [true, false]) {
+    const list = WORDS.map((word) => ({ word, rung: 3 }));
+    const { s, wall } = wholeRound(list, 5, () => right, 0);
+    const claimed = settle(CONFIG, s.answers, { words: list }).timeMs;
+    assert.equal(claimed, ROUND_WORDS * MIN_ANSWER_MS);
+    assert.ok(wall > claimed, `${wall} ms on the wall, ${claimed} ms claimed`);
+  }
+  assert.ok(PACE.right >= MIN_ANSWER_MS && PACE.wrong >= MIN_ANSWER_MS);
+});

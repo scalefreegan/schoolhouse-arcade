@@ -11,6 +11,8 @@ export interface Guest {
   player: Player | null;
   /** Stars per level, per game id, won this visit. */
   stars: Record<string, Record<string, number>>;
+  /** Spelling Hive: how far up its ladder each of the sample words has been taken this visit. */
+  rungs: Record<string, number>;
 }
 
 let current: Guest | null = null;
@@ -24,7 +26,7 @@ function set(next: Guest | null): void {
 
 /** Play as a guest: nothing is sent, nothing kept. */
 export function startGuest(): void {
-  set({ player: null, stars: {} });
+  set({ player: null, stars: {}, rungs: {} });
 }
 
 /** Back to the title screen; the guest is forgotten. */
@@ -38,6 +40,10 @@ export function setGuestPlayer(player: Player): void {
 
 export function setGuestStars(gameId: string, stars: Record<string, number>): void {
   if (current) set({ ...current, stars: { ...current.stars, [gameId]: stars } });
+}
+
+export function setGuestRungs(rungs: Record<string, number>): void {
+  if (current) set({ ...current, rungs });
 }
 
 /** Read outside React (the cabinet's own callbacks). */

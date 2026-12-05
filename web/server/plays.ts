@@ -14,6 +14,8 @@ import { addTickets, balanceOf, linesOf } from "../../scripts/db/tickets.ts";
 import { arcadeOf } from "./arcade.ts";
 import { readClock, startClock, type RoundOf } from "./clock.ts";
 import { rawDb, type Db } from "./db.ts";
+import type { PlayExtra } from "./playextra.ts";
+import { spellingPlay } from "./spelling.ts";
 import { HttpError, isUuid, methodNotAllowed, pathSegments, queryParams, readJsonBody, sendJson } from "./http.ts";
 
 // /api/plays: rounds, high scores and progress.
@@ -28,6 +30,9 @@ import { HttpError, isUuid, methodNotAllowed, pathSegments, queryParams, readJso
 // The browser sends answers, never a score: every number stored is worked
 // out here with the game's rules (web/shared/rules.ts), and so are the
 // tickets and badges a play earns (web/shared/tickets.ts, badges.ts).
+
+/** The games that add something of their own to a play, by game id. */
+const EXTRAS: Record<string, PlayExtra> = { "spelling-hive": spellingPlay };
 
 function rulesFor(gameId: unknown): GameRules {
   const rules = typeof gameId === "string" && Object.hasOwn(RULES, gameId) ? RULES[gameId] : undefined;
@@ -92,9 +97,10 @@ async function retell(tx: Db, playerId: string, { key, ...play }: StoredPlay): P
  *
  * `admit` is asked, with the lock held, only of a round not yet stored: it
  * throws to refuse it (postPlay's clock check). A round already stored is
- * answered whatever it would say.
+ * answered whatever it would say. `after` runs last, for a round stored
+ * now: what the game moves because of it (playextra.ts).
  */
-export async function settlePlay(db: Db, arcadeId: string, rules: GameRules, playerId: string, key: BoardKey, settled: Settled, roundId: string, admit?: (tx: Db) => Promise<void>): Promise<PlayReply> {
+export async function settlePlay(db: Db, arcadeId: string, rules: GameRules, playerId: string, key: BoardKey, settled: Settled, roundId: string, admit?: (tx: Db) => Promise<void>, after?: (tx: Db) => Promise<void>): Promise<PlayReply> {
   const { at, told } = await db.transaction(async (tx): Promise<{ at: BoardKey; told: Told }> => {
     // One play at a time per player: badges and tickets are read, then written.
     if (!(await lockPlayer(tx, arcadeId, playerId))) throw new HttpError(404, "no such player");
@@ -119,6 +125,9 @@ export async function settlePlay(db: Db, arcadeId: string, rules: GameRules, pla
     await awardBadges(tx, playerId, won.map((b) => b.id));
     const lines = ticketLines({ base: rules.pay(key, settled), personalBest, newStars: recorded.starsAfter - recorded.starsBefore, badges: won });
     await addTickets(tx, playerId, lines.map((l) => ({ delta: l.amount, reason: l.reason, playId: recorded.playId, ...(l.badge ? { note: l.badge } : {}) })));
+    // What the game itself keeps of a play (a spelling word's place on its
+    // ladder): with the play, or not at all.
+    await after?.(tx);
     const told: Told = {
       ...recorded,
       score: settled.score,
@@ -215,20 +224,22 @@ async function postPlay(req: IncomingMessage, res: ServerResponse): Promise<void
   const saved = await storedReply(db, arcade, playerId, body.roundId);
   if (saved) return sendJson(res, 201, saved);
   const config: PlayConfig = { level: text(body.level), mode: text(body.mode), skill: text(body.skill) };
+  const gameId = body.gameId as string;
+  const extra = Object.hasOwn(EXTRAS, gameId) ? EXTRAS[gameId] : undefined;
+  const given = await extra?.given(db, playerId);
   let settled: Settled;
   try {
-    settled = rules.settle(config, body.answers as PlayRequest["answers"]);
+    settled = rules.settle(config, body.answers as PlayRequest["answers"], given);
   } catch (e) {
     if (e instanceof RuleError) throw new HttpError(400, e.message);
     throw e;
   }
   // A level is played only once it is open: the ladder is the game.
-  const gameId = body.gameId as string;
   const open = openLevels(rules.levels, await starsOf(db, playerId, gameId), await opensOf(db, playerId, gameId));
   if (!open.includes(config.level)) throw new HttpError(403, "That level is still locked.");
   // Round ids are stored lower case (a uuid column); the clock was signed so.
   const round: RoundOf = { playerId, gameId, roundId: body.roundId.toLowerCase() };
-  sendJson(res, 201, await settlePlay(db, arcade, rules, playerId, { gameId, ...config }, settled, body.roundId, clockCheck(round, body.clock, settled)));
+  sendJson(res, 201, await settlePlay(db, arcade, rules, playerId, { gameId, ...config }, settled, body.roundId, clockCheck(round, body.clock, settled), extra && ((tx) => extra.after(tx, playerId, settled))));
 }
 
 export async function handlePlays(req: IncomingMessage, res: ServerResponse): Promise<void> {

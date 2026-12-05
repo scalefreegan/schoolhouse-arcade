@@ -90,6 +90,7 @@ web/src/games/wordfamilies/  Word Families: WordFamilies (what it hands Cabinet)
 web/src/games/NeedsSound.tsx the notice and the in-round box for a game that will not play with the sound off
 web/src/sprites/art.ts   every drawing, as rows of characters and palettes
 web/src/sprites/Sprite.tsx  <Sprite> and <AvatarSprite>
+web/src/sprites/facing.ts  looksLeft(): a character drawn looking left, turned where it walks or runs right
 web/src/sound.ts         every beep, synthesised, and the one audio context (woken on a tap, remade if it will not wake)
 web/src/speech.ts        spoken clips: preload(), say(), hush(), speaking(); plays through sound.ts's context
 web/public/speech/       sound-machine/, rhyme-time/, sight-word-sprint/ and word-families/: the clips and a manifest each (generated, committed)
@@ -323,6 +324,14 @@ other rule here holds in both.
   to four words, one after the other (`settle()`); a test deals every word on every level and
   skill. It will not start with the sound off. A word another game says is
   said with that game's clip; only its endings and own words are made for it.
+- **A cabinet's scene is only something to see** (Sight Word Sprint's
+  runner, Word Families' house): the player's own character, drawn from the
+  session's state and never kept in it. Nothing is scored, paid or stored
+  from a scene; a miss takes nothing away from it; it adds no wait (it moves
+  inside the answer's `PACE`); it is still under `prefers-reduced-motion`.
+  In Word Families the character walks the garden to the room of the word
+  asked; a word built grows a flower, one shown a sprout; a full house
+  lights its roof and smokes.
 - **Letters to be read are lower case in `--font-letters`** (`.sm-letter`):
   the display face has no true small letters.
 - Each table is read and written by one module under `scripts/db/`, whose

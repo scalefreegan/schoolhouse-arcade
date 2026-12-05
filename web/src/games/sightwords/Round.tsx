@@ -1,5 +1,4 @@
 import { useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
-import { lookOf } from "../../../shared/avatars.ts";
 import type { FactStat } from "../../../shared/deal.ts";
 import type { AnswerInput } from "../../../shared/play.ts";
 import { TOP_SPEED, speedOf, trickOf, type Skill } from "../../../shared/sightwords/rules.ts";
@@ -8,6 +7,7 @@ import { ROUND_WORDS, sayUrl, type SightLevel, type SightWord } from "../../../s
 import type { Player } from "../../../shared/wire.ts";
 import { sfx } from "../../sound.ts";
 import { hush, say, speaking } from "../../speech.ts";
+import { looksLeft } from "../../sprites/facing.ts";
 import { AvatarSprite, Sprite } from "../../sprites/Sprite.tsx";
 import { useArcade } from "../../state.tsx";
 import { fmtScore } from "../format.ts";
@@ -29,8 +29,6 @@ const RATES = [1, 1.5, 2, 2.6, 3.2];
 const FAR_PINES = 6;
 const NEAR_PINES = 3;
 const DASHES = 12;
-/** The characters drawn looking left: on the trail they are turned to face the way they run. */
-const LOOKS_LEFT = ["dragon"];
 
 export function RoundScreen({ level, skill, stats, player, onDone, onQuit }: { level: SightLevel; skill: Skill; stats: Record<string, FactStat>; player: Player; onDone: (answers: AnswerInput[]) => void; onQuit: () => void }) {
   const [s, send] = useReducer(advance, null, () => startSession(level, skill, stats, seed()));
@@ -249,7 +247,7 @@ export function RoundScreen({ level, skill, stats, player, onDone, onQuit }: { l
               <i key={i} />
             ))}
           </div>
-          <span className="sw-runner" data-moves data-turn={LOOKS_LEFT.includes(lookOf(player.avatar, player.colour).character.sprite)}>
+          <span className="sw-runner" data-moves data-turn={looksLeft(player.avatar, player.colour)}>
             {/* A right answer is a trick, bigger as the run grows: made anew for each (the key), so it plays once from its start. */}
             <span key={s.phase === "right" ? s.seq : "run"} className="sw-trick" data-trick={(s.phase === "right" && trickOf(s.round.streak)) || undefined}>
               <span className="sw-face">

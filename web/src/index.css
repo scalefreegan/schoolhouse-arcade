@@ -1442,26 +1442,131 @@ select.field {
   padding-top: calc(var(--px) * 2);
   letter-spacing: 0;
 }
-/* The family's house: a room for each of its four words, filled as they are answered. */
+/* The family's house: a roof and a chimney over a room for each of its four
+   words, filled as they are answered, and a garden the player's character
+   walks. Only something to see. */
 .wf-house {
   display: flex;
-  align-items: center;
   justify-content: center;
-  gap: calc(var(--px) * 3);
+}
+.wf-home {
+  --room: 6.5rem;
+  --gap: calc(var(--px) * 2);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.wf-home[data-arrive="true"] { animation: wf-arrive 0.6s steps(6) 1 both; }
+.wf-roof {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0 calc(var(--px) * -2) calc(var(--px) * 2);
+}
+.wf-roof > b {
+  height: calc(var(--px) * 2);
+  background: var(--line);
+}
+.wf-roof > b:nth-of-type(1) { width: calc(100% - var(--px) * 30); }
+.wf-roof > b:nth-of-type(2) { width: calc(100% - var(--px) * 20); }
+.wf-roof > b:nth-of-type(3) { width: calc(100% - var(--px) * 10); }
+.wf-roof > b:nth-of-type(4) { width: 100%; }
+/* A full house is a thing won: its roof is lit (yellow). */
+.wf-home[data-full="true"] .wf-roof > b { background: var(--yellow); }
+.wf-chimney {
+  position: absolute;
+  right: calc(var(--px) * 18);
+  bottom: calc(var(--px) * 6);
+  width: calc(var(--px) * 4);
+  height: calc(var(--px) * 4);
+  background: var(--line);
+}
+.wf-puff,
+.wf-smoke {
+  position: absolute;
+  left: var(--px);
+  bottom: 100%;
+  width: calc(var(--px) * 2);
+  height: calc(var(--px) * 2);
+  background: var(--dim);
+  opacity: 0;
+}
+.wf-puff { animation: wf-puff 0.9s steps(1) 1 both; }
+.wf-smoke { animation: wf-puff 1.2s steps(1) infinite both; }
+.wf-smoke:nth-child(2) { animation-delay: 0.4s; }
+.wf-smoke:nth-child(3) { animation-delay: 0.8s; }
+@keyframes wf-puff {
+  0% { transform: translate(0, 0); opacity: 1; }
+  25% { transform: translate(var(--px), calc(var(--px) * -2)); opacity: 1; }
+  50% { transform: translate(0, calc(var(--px) * -4)); opacity: 0.7; }
+  75% { transform: translate(var(--px), calc(var(--px) * -6)); opacity: 0.4; }
+  100% { transform: translate(var(--px), calc(var(--px) * -6)); opacity: 0; }
+}
+@keyframes wf-arrive {
+  from { transform: translateX(calc(var(--px) * 8)); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
 }
 .wf-rooms {
   display: flex;
-  gap: calc(var(--px) * 2);
+  gap: var(--gap);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+/* The garden: a plot before each room, and the ground. */
+.wf-yard {
+  position: relative;
+  display: flex;
+  gap: var(--gap);
+  height: 3rem;
+  box-shadow: 0 var(--px) 0 0 var(--line);
+}
+.wf-yard > span:not(.wf-walker) {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  width: var(--room);
+  padding-left: var(--px);
+}
+.wf-yard > span[data-new="true"] > svg { animation: wf-grow 0.45s steps(1) 1 both; transform-origin: bottom; }
+@keyframes wf-grow {
+  0% { transform: scaleY(0.3); }
+  40% { transform: scaleY(0.6); }
+  70%, 100% { transform: scaleY(1); }
+}
+/* The player's character, by the room of the word asked: it steps there. */
+.wf-walker {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--at, 0) * (var(--room) + var(--gap)) + var(--room) - 2.5rem);
+  transition: left 0.5s steps(5);
+}
+.wf-walker[data-turn="true"] .sw-face { transform: scaleX(-1); }
+.wf-walker .sw-trick[data-trick="walk"] { animation: hop 0.25s steps(1) 2 both; }
+/* Its own jump and spin, lower than the runner's: the words in the rooms above stay clear. */
+.wf-walker .sw-trick[data-trick="jump"] { animation: wf-jump 0.6s steps(1) 1 both; }
+.wf-walker .sw-trick[data-trick="spin"] { animation: wf-spin 0.9s steps(1) 1 both; }
+@keyframes wf-jump {
+  0%, 100% { transform: translateY(0); }
+  20%, 80% { transform: translateY(calc(var(--px) * -2)); }
+  40%, 60% { transform: translateY(calc(var(--px) * -3)); }
+}
+@keyframes wf-spin {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  15% { transform: translateY(calc(var(--px) * -2)) rotate(0deg); }
+  30% { transform: translateY(calc(var(--px) * -3)) rotate(90deg); }
+  45% { transform: translateY(calc(var(--px) * -3)) rotate(180deg); }
+  60% { transform: translateY(calc(var(--px) * -3)) rotate(270deg); }
+  75% { transform: translateY(calc(var(--px) * -2)) rotate(360deg); }
+  90% { transform: translateY(0) rotate(360deg); }
 }
 .wf-rooms > li {
   --edge: var(--line);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 6.5rem;
+  width: var(--room);
   height: 3.25rem;
   background: var(--tube);
   color: var(--fg);
@@ -1521,9 +1626,9 @@ select.field {
 .wf-tray .sm-tile:not([data-state=""]) { cursor: default; }
 .wf-board .sm-after { min-height: calc(var(--px) * 18); }
 @media (max-width: 40rem) {
-  .wf-house > svg { display: none; }
+  .wf-home { --room: 4.75rem; }
+  .wf-yard { height: 2.75rem; }
   .wf-rooms > li {
-    width: 4.75rem;
     height: 2.75rem;
     font-size: 1.375rem;
   }
@@ -1536,7 +1641,10 @@ select.field {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hop, .blink, .starfield, .card[data-state="wrong"], .lamp[data-state="now"], .sm-belt[data-run="true"], .sm-choice[data-state="wrong"], .rt-choice[data-state="wrong"], .sw-choice[data-state="wrong"], .wf-tray .sm-tile[data-state="wrong"], .sw-strip, .sw-runner, .sw-trick[data-trick], .gm-drop { animation: none; }
+  .hop, .blink, .starfield, .card[data-state="wrong"], .lamp[data-state="now"], .sm-belt[data-run="true"], .sm-choice[data-state="wrong"], .rt-choice[data-state="wrong"], .sw-choice[data-state="wrong"], .wf-tray .sm-tile[data-state="wrong"], .sw-strip, .sw-runner, .sw-trick[data-trick], .gm-drop, .wf-home[data-arrive="true"], .wf-yard > span[data-new="true"] > svg, .wf-walker .sw-trick[data-trick] { animation: none; }
+  .wf-puff, .wf-smoke { animation: none; opacity: 0; }
+  .wf-home[data-full="true"] .wf-smoke:first-child { opacity: 1; }
+  .wf-walker { transition: none; }
   .gm-fly { animation: none; opacity: 0; }
   .sm-tile:active:not(:disabled) { transform: none; }
   .pop { animation: none; opacity: 0; }

@@ -2447,6 +2447,43 @@ export const ART = {
       gold: { r: "#ffd23f", b: "#b87a0c", w: "#fff3b0", y: "#ffffff", d: "#b87a0c", k: "#4a2f06", g: "#c98a1a" },
     },
   },
+  // Word Families' garden: a flower for a word built, a sprout for one shown.
+  flower: {
+    rows: [
+      "..ppp..",
+      ".ppypp.",
+      ".pyyyp.",
+      ".ppypp.",
+      "..ppp..",
+      "...g...",
+      ".g.g...",
+      "..gg.g.",
+      "...gg..",
+      "...g...",
+    ],
+    palettes: {
+      pink: { p: "#ff7ac8", y: "#ffd23f", g: "#3fbf5a" },
+      blue: { p: "#5ab8ff", y: "#ffd23f", g: "#3fbf5a" },
+      gold: { p: "#ffd23f", y: "#ffffff", g: "#3fbf5a" },
+      violet: { p: "#b58cff", y: "#ffd23f", g: "#3fbf5a" },
+    },
+  },
+  sprout: {
+    rows: [
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".g...g.",
+      ".gg.gg.",
+      "..ggg..",
+      "...g...",
+    ],
+    // Sage, not the green of a right answer: it marks a word that was shown.
+    palettes: { default: { g: "#6f9a7a" } },
+  },
   door: {
     rows: [
       "................",

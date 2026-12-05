@@ -222,8 +222,8 @@ test("the Test: every word typed, from any rung; a word spelled right goes to th
   assert.deepEqual([part.status, part.body.finished], [201, false]);
 });
 
-test("Grown-ups shows each player's newest Test word by word, and each word's rung; a practice round is no test; another arcade sees none of it", async (t) => {
-  const { join, give, play, sit, results, club } = await arcade(t);
+test("Grown-ups shows each player's newest Test word by word, and each word's rung; a practice round is no test; another arcade sees none of it, and a retired player has none", async (t) => {
+  const { join, give, play, sit, results, club, query } = await arcade(t);
   const [pip, max] = [await join("PIP"), await join("MAX")];
   await give([pip, max], WEEK);
   assert.deepEqual((await results()).tests, {});
@@ -241,4 +241,9 @@ test("Grown-ups shows each player's newest Test word by word, and each word's ru
   await sit(pip, made("s", { their: "their", friend: "friend" }));
   assert.deepEqual((await results()).tests[pip].words, { their: { made: "their", correct: true }, friend: { made: "friend", correct: true } });
   assert.deepEqual((await results(club)).tests, {});
+  // A list changed since still has its Test, word by word (the screen shows the words still listed); a retired player has none.
+  await give([pip], ["their", "night", "light"], true);
+  assert.deepEqual(Object.keys((await results()).tests[pip].words), ["their", "friend"]);
+  await query("update players set retired_at = now() where id = $1", [max]);
+  assert.deepEqual(Object.keys((await results()).tests), [pip]);
 });

@@ -2046,8 +2046,8 @@ select.field {
 .sh-keeper {
   position: absolute;
   bottom: 0;
-  /* Under the middle of its cell. */
-  left: calc((var(--at) + 0.5) * var(--cell));
+  /* Under the middle of its cell, and never past the comb's ends (a Test's cells are narrower than the character). */
+  left: clamp(18px, calc((var(--at) + 0.5) * var(--cell)), calc(100% - 18px));
   margin-left: -18px;
   transition: left 0.5s steps(5);
 }

@@ -1,13 +1,17 @@
 # Schoolhouse Arcade — agent instructions
 
-A retro coin-op arcade of small learning games for a first-grader, played on
-a tablet over home Wi-Fi and served from this Mac. No logins: a player is a
-name and a pixel character. Playing earns tickets and badges that a grown-up
-trades for real prizes. Who plays and what they have earned is in a local
-Postgres 17 database (`schoolhouse_arcade`). Read `docs/PRD.md` first (what
-was decided, and the rules of each game), `docs/DATA.md` (what is stored
-where) and `docs/ART.md` (how the sprites are written) before touching a
-game, the schema or the artwork.
+A retro coin-op arcade of small learning games for a first-grader, hosted
+at `https://schoolhouse-arcade.app` (Vercel, with Supabase's Postgres and
+sign-in). A grown-up signs in and makes an arcade (a family or a group); a
+player is a name and a pixel character, never an account. Playing earns
+tickets and badges that a grown-up trades for real prizes. The Mac that
+first served it at home was retired on 2026-12-04: its server, Dock app and
+daily backup are off, and its database is left untouched as a safety copy.
+`npm run dev` (port 38900, a local Postgres 17) is for development only.
+Read `docs/PRD.md` first (what was decided, and the rules of each game),
+`docs/DATA.md` (what is stored where), `docs/HOSTING.md` (how it is served)
+and `docs/ART.md` (how the sprites are written) before touching a game, the
+schema or the artwork.
 
 ## Layout
 ```
@@ -108,7 +112,7 @@ scripts/db/import-home.mjs     npm run db:import-home: the Mac's Home copied onc
 .github/workflows/backup.yml nightly: production dumped, encrypted (BACKUP_PASSPHRASE), kept 14 days, restored to check
 scripts/db/pg-env.mjs    PROD_DATABASE_URL as PG* exports for the backup step's own shell
 scripts/db/backup-hosted.mjs  npm run db:backup:status -- --hosted: the newest good backup.yml run's age, from gh
-macos/                   the Dock app (build-app.sh, the launcher, the server helper, the icon) and the backup launchd template
+macos/                   retired 2026-12-04, kept for reference: the Dock app (build-app.sh, the launcher, the server helper, the icon) and the backup launchd template
 ```
 
 ## Going hosted (v2, beads epic `arc-vhp`)
@@ -140,8 +144,8 @@ follows these, and replaces the Mac-only rules as it lands:
   network. The Origin and from-the-app checks stay. With sign-in on,
   `wrap()` requires a grown-up's session on every route; `/api/me` is the
   only one that works without an arcade. Hosted, the first PIN is always
-  the arcade owner's, never `atThisMac()`. The Mac keeps its home wall
-  (below) until it retires. `web/server/wall.test.ts` walks every route.
+  the arcade owner's, never `atThisMac()`. The home wall (below) is what a
+  development server uses. `web/server/wall.test.ts` walks every route.
 - **Serverless remembers nothing**: no state between requests in module
   memory. The PIN's wrong-try lock (`pin_guards`) and the limit on rounds
   started (`rate_windows`, 30 a minute a player) live in the database,
@@ -167,6 +171,11 @@ follows these, and replaces the Mac-only rules as it lands:
 - **Guest play sends nothing to the server** and keeps nothing.
 
 ## Rules that keep it working
+
+The home wall and port in the first two rules are a development server's
+(`npm run dev`); hosted, the wall is the one in "Going hosted" above. Every
+other rule here holds in both.
+
 - Port **38900**, `strictPort`, polling watcher (FSEvents is unreliable on
   this machine). Siblings: Lean Into It 38800, Fret Not 38600, jev-ants
   38500, Lingo Dojo 38400, Atlas 38300, Wine Guide 38200, Basecamp 38100.

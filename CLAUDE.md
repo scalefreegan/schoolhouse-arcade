@@ -336,7 +336,8 @@ other rule here holds in both.
   right answer in a row (`danceOf()`, from the streak); a short phone leaves
   the stage out of Find it, where there is no room. On Sound Machine's line
   (`Line.tsx`) each word rolls out on a belt as its picture, or its outline
-  if it was missed; Build has it over the picture, and a phone's Build and
+  if it was missed (in Read as a book, never the picture: a picture there is
+  a choice in a later question); Build has it over the picture, and a phone's Build and
   any screen under 43rem tall leave it out.
 - **Letters to be read are lower case in `--font-letters`** (`.sm-letter`):
   the display face has no true small letters.

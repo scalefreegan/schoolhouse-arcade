@@ -4,12 +4,12 @@ import { AvatarSprite, Picture, Sprite } from "../../sprites/Sprite.tsx";
 
 // The machine's line, only something to see: the player's character at the
 // machine, and a belt the round's words roll out on, newest first, as their
-// pictures. A word made right is its picture and a jump; a word the machine
+// pictures (in Read, as books: there a picture is an answer to come). A word made right is its picture and a jump; a word the machine
 // had to show is its outline, so a miss still leaves something and takes
 // nothing away. The oldest roll off the end. Drawn from the round's answers;
 // nothing is scored, paid or stored from it.
 
-/** A word the round has answered: its picture, and whether the player got it. */
+/** A word the round has answered: what the belt shows for it (a drawing's id), and whether the player got it. */
 export type Made = { picture: string; right: boolean };
 
 export function Line({ player, made, phase, seq }: { player: Player; made: Made[]; /** "right" or "wrong" while an answer is on show. */ phase: string; /** The step of the round: a right answer's jump is made anew for each. */ seq: number }) {

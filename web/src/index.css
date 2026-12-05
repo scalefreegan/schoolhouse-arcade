@@ -695,7 +695,7 @@ select.field {
 /* A phone: a lower line and smaller players; its Build has no room for the
    line at all, and nor has any screen this short. The game comes first. */
 @media (max-width: 40rem) {
-  .sm-line { --slot: 2.25rem; height: 4rem; }
+  .sm-line { --slot: 2.25rem; height: 4.5rem; }
   .sm-line-op svg { width: 2.5rem; height: 2.5rem; }
   .sm-line-mach svg { width: 2.75rem; height: 2.75rem; }
   .sm-side > .sm-line { display: none; }

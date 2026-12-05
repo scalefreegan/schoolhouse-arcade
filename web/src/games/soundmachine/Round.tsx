@@ -275,7 +275,9 @@ export function RoundScreen({ level, mode, skill, stats, player, onDone, onQuit 
   /** Whether the word at this place, already answered, was answered right. */
   const goodAt = (i: number): boolean => (i < s.answers.length - 1 || !s.last ? s.answers[i].given === answerOf(mode, s.words[i]) : s.last.correct);
   // The line (Line.tsx): across the top, but Build has no room there and has it over the picture.
-  const line = <Line player={player} made={s.answers.map((_, i) => ({ picture: s.words[i].picture, right: goodAt(i) }))} phase={s.phase} seq={s.seq} />;
+  // In Read the pictures are the choices, and a round never asks a word twice: a word's picture
+  // on the belt would be one a later question could cross off unread. So Read's belt carries books.
+  const line = <Line player={player} made={s.answers.map((_, i) => ({ picture: mode === "read" ? "book" : s.words[i].picture, right: goodAt(i) }))} phase={s.phase} seq={s.seq} />;
 
   return (
     <main className="screen sm-round">

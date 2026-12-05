@@ -236,8 +236,11 @@ Nothing earned is ever taken away.
 
 **The line** (decided 2026-12-05, a scene for every cabinet): the player's
 own character stands at the machine, and each word of the round rolls out
-on a belt beside it, newest first, as its picture. A word made right is its
-picture, and the character jumps and the machine shakes; a word the machine
+on a belt beside it, newest first, as its picture. In Read it the belt
+carries a book for each word instead: there the pictures are the choices,
+and a picture already on the belt could be crossed off a later question
+without reading. A word made right is lit, and the character jumps and the
+machine hops; a word the machine
 had to show is its outline, so a miss still leaves something and takes
 nothing away. The oldest roll off the end. The line is across the top in
 Read it and Split it, and over the picture in Build it, which has no room

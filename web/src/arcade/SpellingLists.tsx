@@ -148,8 +148,8 @@ function Words({ list, test }: { list: SpellingList; test: SpellingTest | undefi
       {list.words.map((w) => {
         const last = test?.words[w.word];
         return (
-          <li key={w.word} className="flex max-w-full flex-wrap items-center gap-x-1" aria-label={`${w.word}: ${Math.min(w.rung, TOP_RUNG)} of ${TOP_RUNG}${last ? (last.correct ? ", right in the test" : `, typed ${last.made} in the test`) : ""}`}>
-            <Cell rung={w.rung} size={20} />
+          <li key={w.word} className="flex max-w-full flex-wrap items-center gap-x-1" aria-label={`${w.word}: ${Math.min(w.rung, TOP_RUNG)} of ${TOP_RUNG}${w.sealed && w.rung >= TOP_RUNG ? ", written by hand" : ""}${last ? (last.correct ? ", right in the test" : `, typed ${last.made} in the test`) : ""}`}>
+            <Cell rung={w.rung} sealed={w.sealed} size={20} />
             <span className="sm-letter">{w.word}</span>
             {last && !last.correct && (
               <span className="text-dim">

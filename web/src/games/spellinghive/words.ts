@@ -8,6 +8,8 @@ import { clipUrl, type SpellingList } from "../../../shared/wire.ts";
 export interface HiveWord {
   word: string;
   rung: number;
+  /** Written by hand at the top of its ladder: its cell has wax. */
+  sealed: boolean;
   /** The clip that says the word. */
   clip: string;
   /** The word as it is asked: itself; or itself, its sentence, itself again. */
@@ -18,14 +20,14 @@ export interface HiveWord {
 export function hiveOf(list: SpellingList): HiveWord[] {
   return list.words.map((w) => {
     const clip = clipUrl(w.clip);
-    return { word: w.word, rung: w.rung, clip, say: w.sentenceClip ? [clip, clipUrl(w.sentenceClip), clip] : [clip] };
+    return { word: w.word, rung: w.rung, sealed: w.sealed, clip, say: w.sentenceClip ? [clip, clipUrl(w.sentenceClip), clip] : [clip] };
   });
 }
 
 /** A guest's: the sample list, said with Sight Word Sprint's clips, each word wherever this visit has taken it. */
-export function guestHive(rungs: Record<string, number>): HiveWord[] {
+export function guestHive(rungs: Record<string, number>, sealed: string[] = []): HiveWord[] {
   return SAMPLE_WORDS.map((word) => {
     const clip = sayUrl(wordById(word)!);
-    return { word, rung: rungs[word] ?? 0, clip, say: [clip] };
+    return { word, rung: rungs[word] ?? 0, sealed: sealed.includes(word), clip, say: [clip] };
   });
 }

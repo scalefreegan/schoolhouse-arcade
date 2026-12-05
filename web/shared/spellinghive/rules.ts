@@ -10,7 +10,9 @@
 // before it judges (web/server/plays.ts), and a guest, who has none, is
 // judged against the sample list below.
 //
-// An answer is `<kind>:<what was made>`: `c:their`, `s:thier`. The kind is
+// An answer is `<kind>:<what was made>`: `c:their`, `s:thier`; `s:their+`
+// when a word typed right was then written by hand too; `w:their` for a
+// word written in a Write it round. The kind is
 // the rung it was asked on (copy, fill, fix, spell), which may not be above
 // the rung the word stands on; what was made is the
 // letters the child put together, whichever way that rung has them do it.
@@ -25,20 +27,21 @@ import { RUNGS, TOP_RUNG, WORD_MAX, type Rung } from "./list.ts";
 
 export { MAX_ANSWER_MS, MIN_ANSWER_MS, countedMs } from "../soundmachine/rules.ts";
 
-/** practice: some of the list's words, each on its own rung. test: every word, heard and typed. */
-export type Mode = "practice" | "test";
+/** practice: some of the list's words, each on its own rung. test: every word, heard and typed. write: some of them, written by hand. */
+export type Mode = "practice" | "test" | "write";
 
 /** Ids are stored on plays: never rename one. One level and one skill: the list is the level. */
 export const LEVELS: GameRules["levels"] = [{ id: "list", title: "My words", blurb: "This week's list" }];
 export const MODES: GameRules["modes"] = [
   { id: "practice", title: "Practice", blurb: "Each word, a step at a time", board: null },
   { id: "test", title: "Test", blurb: "Every word, typed", board: null },
+  { id: "write", title: "Write it", blurb: "By hand, with a finger", board: null },
 ];
 export const SKILLS: GameRules["skills"] = [{ id: "hive", title: "Hive", blurb: "" }];
 
 /** The most words one Practice round asks. A shorter list is asked whole. */
 export const ROUND_WORDS = 8;
-/** How many words a round of this list asks: Practice up to ROUND_WORDS, the Test every one. */
+/** How many words a round of this list asks: Practice and Write it up to ROUND_WORDS, the Test every one. */
 export const roundLength = (listed: number, mode: string = "practice"): number => (mode === "test" ? listed : Math.min(ROUND_WORDS, listed));
 
 /** A right answer, and what each right answer before it in a row adds. */
@@ -72,25 +75,31 @@ export function stepTally(t: Tally, a: { correct: boolean; ms: number }): Tally 
   return { ...t, right: t.right + 1, streak, bestStreak: Math.max(t.bestStreak, streak), score: t.score + pointsFor(t), ms: t.ms + a.ms };
 }
 
-/** How a rung is written on an answer. Stored: never change one. */
-export const KIND_CODE: Record<Rung, string> = { copy: "c", fill: "f", fix: "x", spell: "s" };
-const KIND_OF: Record<string, Rung> = Object.fromEntries(RUNGS.map((r) => [KIND_CODE[r], r]));
+/** How a word can be asked: on one of the ladder's rungs, or to be written by hand. */
+export type Kind = Rung | "write";
+
+/** How a kind is written on an answer. Stored: never change one. */
+export const KIND_CODE: Record<Kind, string> = { copy: "c", fill: "f", fix: "x", spell: "s", write: "w" };
+const KIND_OF: Record<string, Kind> = Object.fromEntries((Object.keys(KIND_CODE) as Kind[]).map((k) => [KIND_CODE[k], k]));
 
 /** The longest thing a child can make: a word and a few letters too many. */
 export const MADE_MAX = WORD_MAX + 2;
 const MADE = new RegExp(`^[a-z]{1,${MADE_MAX}}$`);
+/** After a word typed from hearing: it was then written by hand too, and the child said it matched. */
+const WRITTEN = "+";
 
 /** An answer as it is stored. */
-export function answerText(kind: Rung, made: string): string {
-  return `${KIND_CODE[kind]}:${made}`;
+export function answerText(kind: Kind, made: string, written = false): string {
+  return `${KIND_CODE[kind]}:${made}${written ? WRITTEN : ""}`;
 }
 
 /** An answer read back, or null if it is not one written as `answerText` writes them. */
-export function parseAnswer(text: string): { kind: Rung; made: string } | null {
-  const [code, made, ...more] = text.split(":");
+export function parseAnswer(text: string): { kind: Kind; made: string; written: boolean } | null {
+  const written = text.endsWith(WRITTEN);
+  const [code, made, ...more] = (written ? text.slice(0, -1) : text).split(":");
   const kind = KIND_OF[code];
-  if (!kind || more.length || made === undefined || !MADE.test(made)) return null;
-  return { kind, made };
+  if (!kind || more.length || made === undefined || !MADE.test(made) || (written && kind !== "spell")) return null;
+  return { kind, made, written };
 }
 
 /** The rung a word is asked on when it stands at `rung`: the top is asked as the last rung is. */
@@ -104,15 +113,19 @@ export function kindAt(rung: number): Rung {
  * down: a word asked low keeps what it had); a miss is one rung down, and no
  * lower than the bottom.
  * The Test: right is the top, from anywhere; a miss takes nothing.
+ * Written by hand: nothing moves. The arcade cannot read handwriting.
  */
-export function climb(rung: number, kind: Rung, correct: boolean, mode: string = "practice"): number {
+export function climb(rung: number, kind: Kind, correct: boolean, mode: string = "practice"): number {
+  if (kind === "write" || mode === "write") return rung;
   if (mode === "test") return correct ? TOP_RUNG : rung;
   if (!correct) return Math.max(0, rung - 1);
   return Math.min(TOP_RUNG, Math.max(rung, RUNGS.indexOf(kind) + 1));
 }
 
+type Answered = { fact: string; given: unknown; correct?: boolean };
+
 /** Every word's place after a play's answers, from where each stood (a word not there stood at the bottom). */
-export function climbed(rungs: Record<string, number>, answers: { fact: string; given: unknown; correct?: boolean }[], mode: string = "practice"): Record<string, number> {
+export function climbed(rungs: Record<string, number>, answers: Answered[], mode: string = "practice"): Record<string, number> {
   const out = { ...rungs };
   for (const a of answers) {
     const read = typeof a.given === "string" ? parseAnswer(a.given) : null;
@@ -120,6 +133,21 @@ export function climbed(rungs: Record<string, number>, answers: { fact: string; 
     out[a.fact] = climb(out[a.fact] ?? 0, read.kind, a.correct ?? read.made === a.fact, mode);
   }
   return out;
+}
+
+/**
+ * The words a play seals with wax: written by hand (in a Write it round, or
+ * after being typed right in Practice) while standing at the top of the
+ * ladder, where `rungs` is each word's place after the play. The wax is
+ * the child's own word for it and is only something to see: no ticket,
+ * star or badge rests on it.
+ */
+export function sealedBy(rungs: Record<string, number>, answers: Answered[]): string[] {
+  return answers.flatMap((a) => {
+    const read = typeof a.given === "string" ? parseAnswer(a.given) : null;
+    const byHand = !!read && read.made === a.fact && (read.kind === "write" || read.written);
+    return byHand && (rungs[a.fact] ?? 0) >= TOP_RUNG ? [a.fact] : [];
+  });
 }
 
 /** What settle() is handed: the words of the list the play is judged against. */
@@ -160,7 +188,10 @@ export function starsFor(right: number, asked: number): number {
  * was played on. Refused: a word the list does not hold, or one word twice;
  * more words than a round asks; an answer that is not a kind and letters; a
  * time that cannot be. A time under MIN_ANSWER_MS is counted as
- * MIN_ANSWER_MS. In the Test, an answer that was not typed from hearing.
+ * MIN_ANSWER_MS. In the Test, an answer that was not typed from hearing; in
+ * Write it, one that is not the word marked as written (the arcade cannot
+ * read handwriting, so there is nothing else an answer there can say); a
+ * word written by hand anywhere else but after typing it in Practice.
  * And in Practice a word asked on a rung above the one it stands on:
  * the rung decides what a right answer pays and how far the word climbs,
  * so it is the server's to say, not the screen's. A rung below is let be
@@ -185,10 +216,13 @@ export function settle(config: PlayConfig, inputs: AnswerInput[], given?: unknow
     asked.add(fact);
     if (!Number.isFinite(input.ms) || input.ms < 0 || input.ms > MAX_ANSWER_MS) throw new RuleError("An answer's time is out of range.");
     const text = input.given;
-    const read = typeof text === "string" && text.length <= MADE_MAX + 2 ? parseAnswer(text) : null;
+    const read = typeof text === "string" && text.length <= MADE_MAX + 3 ? parseAnswer(text) : null;
     if (!read) throw new RuleError("An answer must be how the word was asked and the letters made.");
-    if (config.mode === "test") {
-      if (read.kind !== "spell") throw new RuleError("In the Test every word is typed.");
+    if (config.mode === "write") {
+      if (read.kind !== "write" || read.made !== fact) throw new RuleError("In Write it a word is written by hand.");
+    } else if (read.kind === "write") throw new RuleError("A word is written by hand in Write it.");
+    else if (config.mode === "test") {
+      if (read.kind !== "spell" || read.written) throw new RuleError("In the Test every word is typed.");
     } else if (stood !== null && RUNGS.indexOf(read.kind) > RUNGS.indexOf(kindAt(stood))) throw new RuleError(`"${fact}" is not that far up its ladder yet.`);
     const ms = countedMs(input.ms);
     const correct = read.made === fact;
@@ -196,14 +230,22 @@ export function settle(config: PlayConfig, inputs: AnswerInput[], given?: unknow
     tally = stepTally(tally, { correct, ms });
   }
   const finished = answers.length === asks;
-  return { answers, score: tally.score, right: tally.right, wrong: tally.wrong, bestCombo: tally.bestStreak, timeMs: tally.ms, finished, stars: finished ? starsFor(tally.right, asks) : 0, board: null };
+  return { answers, score: tally.score, right: tally.right, wrong: tally.wrong, bestCombo: tally.bestStreak, timeMs: tally.ms, finished, stars: finished && config.mode !== "write" ? starsFor(tally.right, asks) : 0, board: null };
 }
 
 /** Tickets for a right answer: one with help on the screen, two typed from hearing alone. */
 export const TICKETS_HELPED = 1;
 export const TICKETS_SPELLED = 2;
+/**
+ * A finished Write it round pays this, whatever was written: it is not
+ * judged. The server pays it once a day (not again within WRITE_REST_MS of
+ * the last one paid: web/server/spelling.ts); a guest is paid nothing anyway.
+ */
+export const WRITE_PAY = 5;
+export const WRITE_REST_MS = 12 * 60 * 60 * 1000;
 
-export function pay(_config: PlayConfig, settled: Settled): number {
+export function pay(config: PlayConfig, settled: Settled): number {
+  if (config.mode === "write") return settled.finished ? WRITE_PAY : 0;
   let tickets = 0;
   for (const a of settled.answers) {
     if (!a.correct || typeof a.given !== "string") continue;

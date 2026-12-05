@@ -153,14 +153,15 @@ export async function dropUnsaidClips(db: Db, arcadeId: string): Promise<number>
 }
 
 /**
- * Move a player's words on the ladder: each to the rung given. Inside the
- * transaction of the play that moved them, which holds the player's lock.
+ * Move a player's words on the ladder: each to the rung given, and those
+ * in `sealed` marked as written by hand (a mark once made is kept). Inside
+ * the transaction of the play that moved them, which holds the player's lock.
  */
-export async function setRungs(tx: Db, playerId: string, rungs: Record<string, number>): Promise<void> {
-  const rows = Object.entries(rungs).map(([word, rung]) => ({ playerId, word, rung }));
+export async function setRungs(tx: Db, playerId: string, rungs: Record<string, number>, sealed: string[] = []): Promise<void> {
+  const rows = Object.entries(rungs).map(([word, rung]) => ({ playerId, word, rung, sealed: sealed.includes(word) }));
   if (!rows.length) return;
   await tx
     .insert(spellingProgress)
     .values(rows)
-    .onConflictDoUpdate({ target: [spellingProgress.playerId, spellingProgress.word], set: { rung: sql`excluded.rung`, updatedAt: sql`now()` } });
+    .onConflictDoUpdate({ target: [spellingProgress.playerId, spellingProgress.word], set: { rung: sql`excluded.rung`, sealed: sql`${spellingProgress.sealed} or excluded.sealed`, updatedAt: sql`now()` } });
 }

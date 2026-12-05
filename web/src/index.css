@@ -2071,6 +2071,33 @@ select.field {
   font-size: clamp(2rem, 9vw, 4rem);
   letter-spacing: 0.08em;
 }
+/* The pad a word is written on by hand: ink in the player's colour, on a
+   line to write along. Nothing on it is read or kept (Pad.tsx). */
+.sh-write {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: calc(var(--px) * 3);
+  width: 100%;
+  max-width: 44rem;
+}
+.sh-pad {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 10rem;
+  color: var(--magenta);
+  background: linear-gradient(var(--line), var(--line)) left 0 bottom 28% / 100% var(--px) no-repeat, var(--tube);
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--line),
+    0 var(--px) 0 0 var(--line),
+    calc(var(--px) * -1) 0 0 0 var(--line),
+    var(--px) 0 0 0 var(--line);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sh-board[data-kind="write"] .sh-pad { height: 13rem; }
 /* A place for each letter. They shrink together so the longest word fits a phone. */
 .sh-places {
   --gap: calc(var(--px) * 2);
@@ -2184,6 +2211,10 @@ button.sh-box { cursor: pointer; }
 @media (max-width: 40rem) {
   .sh-scene { --wide: 2.25rem; padding-bottom: 2.25rem; }
   .sh-comb .sm-letter { font-size: 1em; }
+  .sh-write { flex-direction: column; align-items: stretch; gap: calc(var(--px) * 2); }
+  .sh-pad { flex: none; height: 8.5rem; }
+  .sh-board[data-kind="write"] .sh-pad { height: 11rem; }
+  .sh-wipe { align-self: flex-end; }
   .sh-top { gap: calc(var(--px) * 3); }
   .sh-box { height: 3.5rem; }
   .sh-tray .sm-tile { width: 3.5rem; height: 3.5rem; font-size: 2.75rem; }

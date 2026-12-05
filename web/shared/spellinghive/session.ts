@@ -7,9 +7,8 @@
 
 import { seeded } from "../deal.ts";
 import type { AnswerInput } from "../play.ts";
-import type { Rung } from "./list.ts";
-import { askFor, roundPlan, testPlan, type Asked, type Planned } from "./pick.ts";
-import { MADE_MAX, answerText, countedMs, pointsFor, startTally, stepTally, type Tally } from "./rules.ts";
+import { askFor, roundPlan, testPlan, writePlan, type Asked, type Planned } from "./pick.ts";
+import { MADE_MAX, answerText, countedMs, pointsFor, startTally, stepTally, type Kind, type Tally } from "./rules.ts";
 
 /** start: before the first word. ask: a word is waiting. right / wrong: its
  *  answer is being shown. done: the round is over. */
@@ -44,9 +43,13 @@ export function revealDone(o: { said: boolean; shownAt: number; now: number }): 
 /** A word of the round: what is asked, and where it stood when the round began. */
 export interface RoundWord extends Planned {
   rung: number;
+  /** It has its wax already (written by hand at the top, some time before). */
+  sealed: boolean;
 }
 
 export interface Session {
+  /** practice, test or write (rules.ts). */
+  mode: string;
   /** The round's words, in the order they come up. */
   plan: RoundWord[];
   tally: Tally;
@@ -58,6 +61,10 @@ export interface Session {
   placed: (number | null)[];
   /** Spell it: the letters typed so far. */
   typed: string;
+  /** Written by hand: there is ink on the pad. */
+  inked: boolean;
+  /** The answer on show was then written by hand too, and marked as matching. */
+  sealedNow: boolean;
   phase: Phase;
   /** When the word up now started waiting, on the events' clock (ms). */
   wordStart: number;
@@ -84,6 +91,10 @@ export type SessionEvent =
   /** Spell it: type a letter; rub the last one out. */
   | { type: "key"; letter: string }
   | { type: "back" }
+  /** Written by hand: the pad has ink on it, or has been wiped. */
+  | { type: "ink"; inked: boolean }
+  /** The word just typed right has been written by hand too, and matches: it is sealed. Once, and only where sealable(). */
+  | { type: "seal" }
   /** What is made is the answer. One try. Ignored until every place is full (or a letter is typed). */
   | { type: "go"; now: number }
   | { type: "pause"; now: number }
@@ -91,15 +102,19 @@ export type SessionEvent =
   | { type: "toggle"; now: number };
 
 /** A new round: its words are chosen here, from `seed`: Practice's each on the rung it stands on, the Test's every one typed. */
-export function startSession(list: { word: string; rung: number }[], seed: number, mode: string = "practice"): Session {
-  const rung = new Map(list.map((w) => [w.word, w.rung]));
+export function startSession(list: { word: string; rung: number; sealed?: boolean }[], seed: number, mode: string = "practice"): Session {
+  const at = new Map(list.map((w) => [w.word, w]));
+  const plan = mode === "test" ? testPlan(list, seeded(seed)) : mode === "write" ? writePlan(list, seeded(seed)) : roundPlan(list, seeded(seed));
   return {
-    plan: (mode === "test" ? testPlan(list, seeded(seed)) : roundPlan(list, seeded(seed))).map((p) => ({ ...p, rung: rung.get(p.word) ?? 0 })),
+    mode,
+    plan: plan.map((p) => ({ ...p, rung: at.get(p.word)?.rung ?? 0, sealed: at.get(p.word)?.sealed ?? false })),
     tally: startTally(),
     answers: [],
     ask: null,
     placed: [],
     typed: "",
+    inked: false,
+    sealedNow: false,
     phase: "start",
     wordStart: 0,
     held: 0,
@@ -115,7 +130,7 @@ export function waited(s: Session, now: number): number {
   return s.phase === "ask" ? s.held + Math.max(0, now - s.wordStart) : s.held;
 }
 
-const typedKind = (kind: Rung): boolean => kind === "spell";
+const typedKind = (kind: Kind): boolean => kind === "spell";
 
 /** The letter in each place as it stands: shown, placed, typed, or null for a place still empty. */
 export function lettersOf(s: Session): (string | null)[] {
@@ -125,8 +140,18 @@ export function lettersOf(s: Session): (string | null)[] {
   return ask.fixed.map((shown, i) => shown ?? (s.placed[i] === null || s.placed[i] === undefined ? null : ask.tray[s.placed[i] as number]));
 }
 
-/** What has been made, once it can be given as the answer; else null. */
+/**
+ * Whether the word on show may be sealed: in Practice, typed right from
+ * hearing (so it stands at the top), with no wax yet. The screen then
+ * offers the pad, and waits for the player instead of moving on.
+ */
+export function sealable(s: Session): boolean {
+  return s.phase === "right" && s.mode === "practice" && s.ask?.kind === "spell" && !s.ask.sealed && !s.sealedNow;
+}
+
+/** What has been made, once it can be given as the answer; else null. Written by hand, that is the word itself, once there is ink. */
 export function madeOf(s: Session): string | null {
+  if (s.ask?.kind === "write") return s.inked ? s.ask.word : null;
   const letters = lettersOf(s);
   if (!letters.length || letters.some((c) => c === null)) return null;
   return letters.join("");
@@ -176,7 +201,7 @@ export function advance(s: Session, ev: SessionEvent): Session {
       if (s.answers.length >= s.plan.length) return { ...s, phase: "done", last: null, seq: s.seq + 1 };
       const word = s.plan[s.answers.length];
       const asked = askFor(word.word, word.kind, seeded(ev.seed));
-      return { ...s, ask: { ...word, ...asked }, placed: asked.fixed.map(() => null), typed: "", last: null, held: 0, wordStart: ev.now, phase: "ask", seq: s.seq + 1 };
+      return { ...s, ask: { ...word, ...asked }, placed: asked.fixed.map(() => null), typed: "", inked: false, sealedNow: false, last: null, held: 0, wordStart: ev.now, phase: "ask", seq: s.seq + 1 };
     }
 
     case "place": {
@@ -187,7 +212,7 @@ export function advance(s: Session, ev: SessionEvent): Session {
       return { ...s, placed: s.placed.map((p, i) => (i === at ? ev.tile : p)) };
     }
     case "take": {
-      if (s.phase !== "ask" || !ask || typedKind(ask.kind) || s.placed[ev.place] === null || s.placed[ev.place] === undefined) return s;
+      if (s.phase !== "ask" || !ask || typedKind(ask.kind) || ask.kind === "write" || s.placed[ev.place] === null || s.placed[ev.place] === undefined) return s;
       return { ...s, placed: s.placed.map((p, i) => (i === ev.place ? null : p)) };
     }
     case "key": {
@@ -200,6 +225,15 @@ export function advance(s: Session, ev: SessionEvent): Session {
       // Tiles: the last one put down comes back.
       const last = s.placed.findLastIndex((p) => p !== null);
       return last < 0 ? s : { ...s, placed: s.placed.map((p, i) => (i === last ? null : p)) };
+    }
+    case "ink": {
+      if (s.phase !== "ask" || ask?.kind !== "write" || s.inked === ev.inked) return s;
+      return { ...s, inked: ev.inked };
+    }
+    case "seal": {
+      if (!sealable(s) || !ask) return s;
+      // The answer already given says so too: it is what the server reads.
+      return { ...s, sealedNow: true, answers: s.answers.map((a, i) => (i === s.answers.length - 1 ? { ...a, given: answerText("spell", ask.word, true) } : a)) };
     }
     case "go":
       return answer(s, ev.now);

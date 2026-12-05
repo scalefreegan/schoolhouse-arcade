@@ -1,13 +1,13 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { MAX_PLAYERS } from "../shared/roster.ts";
 import { cleanList } from "../shared/spellinghive/list.ts";
-import { climbed, parseAnswer, type HiveGiven } from "../shared/spellinghive/rules.ts";
+import { WRITE_PAY, WRITE_REST_MS, climbed, parseAnswer, sealedBy, type HiveGiven } from "../shared/spellinghive/rules.ts";
 import type { GrownupSpellingReply, HiveReply, SaveSpellingRequest, SpellingList, SpellingTest } from "../shared/wire.ts";
 import type { PlayExtra } from "./playextra.ts";
 import { lockArcade } from "../../scripts/db/arcades.ts";
 import { countInWindow } from "../../scripts/db/limits.ts";
 import { findPlayer, listPlayers, lockPlayer } from "../../scripts/db/players.ts";
-import { latestIn } from "../../scripts/db/plays.ts";
+import { lastFinishedAt, latestIn } from "../../scripts/db/plays.ts";
 import { addClips, clipOf, clipsHeld, dropUnsaidClips, listOf, listsIn, saveList, setRungs, type HiveList, type WordRow } from "../../scripts/db/spelling.ts";
 import { speechKey } from "../../scripts/db/whole.ts";
 import { arcadeOf } from "./arcade.ts";
@@ -111,7 +111,8 @@ export async function saveSpelling(db: Db, arcadeId: string, body: Partial<SaveS
  * What a play of Spelling Hive is judged against and what it sets off
  * (web/server/plays.ts): the words of the player's list in use, read before
  * the play is judged; and, in the play's own transaction, each word asked
- * moved on its ladder (shared/spellinghive/rules.ts climbed()). The rungs
+ * moved on its ladder (shared/spellinghive/rules.ts climbed()), and sealed
+ * if it was written by hand at the top (sealedBy()). The rungs
  * are read again there, under the player's lock, so two rounds cannot both
  * climb from the same place. The list is the one in use when the play is
  * posted: a round whose list was changed under it is refused (one round
@@ -124,12 +125,22 @@ export const spellingPlay: PlayExtra = {
     if (!list) throw new HttpError(409, "There is no spelling list to play. A grown-up adds one.", "no_list");
     return { words: list.words.map((w) => ({ word: w.word, rung: w.rung })) };
   },
+  // A finished Write it round is paid once a day: not again within
+  // WRITE_REST_MS of the last one finished. Nothing in it is judged, so
+  // without the rest it would be tickets for scribbling.
+  async pay(tx, playerId, settled, config) {
+    if (config.mode !== "write") return null;
+    if (!settled.finished) return 0;
+    const last = await lastFinishedAt(tx, playerId, "spelling-hive", "write");
+    return last && Date.now() - last.getTime() < WRITE_REST_MS ? 0 : WRITE_PAY;
+  },
   async after(tx, playerId, settled, config) {
     const list = await listOf(tx, playerId);
     const stood: Record<string, number> = Object.fromEntries((list?.words ?? []).map((w) => [w.word, w.rung]));
     const now = climbed(stood, settled.answers, config.mode);
     // Only the words this play asked, and only those still on the list.
-    await setRungs(tx, playerId, Object.fromEntries(settled.answers.filter((a) => a.fact in stood).map((a) => [a.fact, now[a.fact]])));
+    const asked = settled.answers.filter((a) => a.fact in stood);
+    await setRungs(tx, playerId, Object.fromEntries(asked.map((a) => [a.fact, now[a.fact]])), sealedBy(now, asked));
   },
 };
 

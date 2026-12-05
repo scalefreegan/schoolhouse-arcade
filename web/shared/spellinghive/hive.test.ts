@@ -9,9 +9,9 @@ import { RuleError } from "../play.ts";
 import { RULES } from "../rules.ts";
 import { sayUrl, wordById } from "../sightwords/words.ts";
 import { LIST_MAX, RUNGS, TOP_RUNG, WORD_MAX, cleanWord, type Rung } from "./list.ts";
-import { askFor, blanksFor, roundPlan, testPlan } from "./pick.ts";
-import { KIND_CODE, MADE_MAX, MIN_ANSWER_MS, ROUND_WORDS, SAMPLE_WORDS, answerText, climb, climbed, kindAt, parseAnswer, pay, roundLength, settle, starsFor } from "./rules.ts";
-import { PACE, advance, lettersOf, madeOf, startSession, waited, type Session, type SessionEvent } from "./session.ts";
+import { askFor, blanksFor, roundPlan, testPlan, writePlan } from "./pick.ts";
+import { KIND_CODE, MADE_MAX, MIN_ANSWER_MS, ROUND_WORDS, SAMPLE_WORDS, WRITE_PAY, answerText, climb, climbed, kindAt, parseAnswer, pay, roundLength, sealedBy, settle, starsFor } from "./rules.ts";
+import { PACE, advance, lettersOf, madeOf, sealable, startSession, waited, type Session, type SessionEvent } from "./session.ts";
 
 const CONFIG = { level: "list", mode: "practice", skill: "hive" };
 const WORDS = ["their", "there", "two", "friend", "because", "said", "people", "would", "could", "night"];
@@ -22,8 +22,8 @@ test("the game is listed, live, with rules; its ids are the ones stored on plays
   const game = GAMES.find((g) => g.id === "spelling-hive")!;
   assert.deepEqual([game.status, game.group], ["live", "reading"]);
   const rules = RULES["spelling-hive"];
-  assert.deepEqual([rules.levels.map((l) => l.id), rules.modes.map((m) => [m.id, m.board]), rules.skills.map((s) => s.id)], [["list"], [["practice", null], ["test", null]], ["hive"]]);
-  assert.deepEqual(KIND_CODE, { copy: "c", fill: "f", fix: "x", spell: "s" });
+  assert.deepEqual([rules.levels.map((l) => l.id), rules.modes.map((m) => [m.id, m.board]), rules.skills.map((s) => s.id)], [["list"], [["practice", null], ["test", null], ["write", null]], ["hive"]]);
+  assert.deepEqual(KIND_CODE, { copy: "c", fill: "f", fix: "x", spell: "s", write: "w" });
   assert.equal(new Set(SAMPLE_WORDS).size, SAMPLE_WORDS.length);
   for (const w of SAMPLE_WORDS) {
     assert.equal(cleanWord(w), w);
@@ -32,7 +32,10 @@ test("the game is listed, live, with rules; its ids are the ones stored on plays
 });
 
 test("an answer is written as its rung and the letters made, and read back the same; anything else is not an answer", () => {
-  for (const kind of RUNGS) assert.deepEqual(parseAnswer(answerText(kind, "thier")), { kind, made: "thier" });
+  for (const kind of [...RUNGS, "write"] as const) assert.deepEqual(parseAnswer(answerText(kind, "thier")), { kind, made: "thier", written: false });
+  assert.equal(answerText("spell", "their", true), "s:their+");
+  assert.deepEqual(parseAnswer("s:their+"), { kind: "spell", made: "their", written: true });
+  for (const bad of ["c:their+", "w:their+", "s:their++", "s:+", "+"]) assert.equal(parseAnswer(bad), null, bad);
   for (const bad of ["", "s", "s:", ":their", "q:their", "s:Their", "s:the ir", "s:their:x", `s:${"a".repeat(MADE_MAX + 1)}`, "spell:their"]) assert.equal(parseAnswer(bad), null, bad);
 });
 
@@ -159,6 +162,7 @@ test("a guest plays the sample list, scored in the browser: nothing is handed to
 /** Make `made` on the word up now, by its tiles or its keys. */
 function make(s: Session, made: string): Session {
   const ask = s.ask!;
+  if (ask.kind === "write") return advance(s, { type: "ink", inked: true });
   if (ask.kind === "spell") return [...made].reduce((at, letter) => advance(at, { type: "key", letter }), s);
   let at = s;
   ask.fixed.forEach((shown, i) => {
@@ -278,6 +282,92 @@ test("the Test: every word of the list, each typed from hearing, whatever rung i
     assert.deepEqual([settled.finished, settled.score, settled.right, settled.timeMs], [true, s.tally.score, s.tally.right, s.tally.ms]);
     assert.ok(wall > settled.timeMs);
   }
+});
+
+const WRITE = { ...CONFIG, mode: "write" };
+
+test("Write it: up to eight words written by hand, those at the top without wax first; nothing is judged, nothing climbs, a finished round is a flat pay and no stars", () => {
+  const list = WORDS.map((word, i) => ({ word, rung: i < 3 ? TOP_RUNG : i % 3, sealed: i === 0 }));
+  for (let seed = 1; seed <= 20; seed++) {
+    const plan = writePlan(list, seeded(seed));
+    assert.equal(plan.length, ROUND_WORDS);
+    assert.ok(plan.every((p) => p.kind === "write"));
+    const words = plan.map((p) => p.word);
+    assert.ok(words.includes(WORDS[1]) && words.includes(WORDS[2]), "the two full cells without wax are always asked");
+    assert.ok(!words.includes(WORDS[0]), "the sealed one waits: there are eight others");
+  }
+  assert.deepEqual(askFor("their", "write", seeded(1)), { fixed: [null, null, null, null, null], tray: [] });
+  assert.deepEqual([climb(2, "write", true, "write"), climb(4, "write", true), climb(0, "write", true, "write")], [2, 4, 0]);
+
+  const given = { words: list.map(({ word, rung }) => ({ word, rung })) };
+  const answers = WORDS.slice(0, 8).map((w) => ({ fact: w, given: `w:${w}`, ms: 4000 }));
+  const all = settle(WRITE, answers, given);
+  assert.deepEqual([all.right, all.wrong, all.finished, all.stars, pay(WRITE, all)], [8, 0, true, 0, WRITE_PAY]);
+  assert.equal(pay(WRITE, settle(WRITE, answers.slice(0, 7), given)), 0, "an unfinished round pays nothing");
+  assert.deepEqual(climbed(Object.fromEntries(list.map((w) => [w.word, w.rung])), all.answers, "write"), Object.fromEntries(list.map((w) => [w.word, w.rung])));
+  // Wax: only for a word standing at the top.
+  assert.deepEqual(sealedBy(Object.fromEntries(list.map((w) => [w.word, w.rung])), all.answers), WORDS.slice(0, 3));
+  refused(() => settle(WRITE, [{ fact: "their", given: "w:thier", ms: 1 }], given), /written by hand/);
+  refused(() => settle(WRITE, [{ fact: "their", given: "s:their", ms: 1 }], given), /written by hand/);
+  refused(() => settle(WRITE, [{ fact: "their", given: "c:their", ms: 1 }], given), /written by hand/);
+  // And nowhere else is a word sent as written.
+  refused(() => settle(CONFIG, [{ fact: "their", given: "w:their", ms: 1 }], given), /written by hand in Write it/);
+  refused(() => settle(TEST, [{ fact: "their", given: "w:their", ms: 1 }], given), /written by hand in Write it/);
+  refused(() => settle(TEST, [{ fact: "their", given: "s:their+", ms: 1 }], given), /every word is typed/);
+
+  // The session: a word waits for ink, a wiped pad is no answer, and the round settles and fits the clock.
+  let s = advance(startSession(list, 3, "write"), { type: "next", now: 0, seed: 1 });
+  assert.deepEqual([s.ask!.kind, madeOf(s)], ["write", null]);
+  assert.equal(advance(s, { type: "go", now: 500 }), s);
+  assert.equal(advance(s, { type: "key", letter: "a" }), s);
+  s = advance(s, { type: "ink", inked: true });
+  assert.equal(madeOf(s), s.ask!.word);
+  assert.equal(madeOf(advance(s, { type: "ink", inked: false })), null);
+  s = advance(s, { type: "go", now: 500 });
+  assert.deepEqual([s.phase, s.answers[0].given], ["right", `w:${s.ask!.word}`]);
+  assert.equal(sealable(s), false);
+  for (const ms of [0, 3000]) {
+    const { s: done, wall } = wholeRound(list, 9, () => true, ms, "write");
+    const settled = settle(WRITE, done.answers, given);
+    assert.deepEqual([settled.finished, settled.right, settled.timeMs], [true, 8, done.tally.ms]);
+    assert.ok(wall > settled.timeMs);
+  }
+});
+
+test("a word typed right from hearing in Practice may be sealed: written by hand too, once, and the answer says so; the server takes it only at the top", () => {
+  const list = [
+    { word: "their", rung: 3 },
+    { word: "there", rung: 4, sealed: true },
+    { word: "two", rung: 0 },
+  ];
+  let s = startSession(list, 2);
+  let now = 0;
+  const seen: Record<string, boolean> = {};
+  while (s.answers.length < 3) {
+    s = advance(s, { type: "next", now, seed: 5 });
+    const word = s.ask!.word;
+    assert.equal(sealable(s), false, "not before it is answered");
+    assert.equal(advance(s, { type: "seal" }), s);
+    s = advance(make(s, word), { type: "go", now: now + 2000 });
+    seen[word] = sealable(s);
+    if (word === "their") {
+      const sealed = advance(s, { type: "seal" });
+      assert.equal(sealed.answers.at(-1)!.given, "s:their+");
+      assert.equal(sealable(sealed), false);
+      assert.equal(advance(sealed, { type: "seal" }), sealed, "once");
+      s = sealed;
+    }
+    now += 2000 + PACE.right;
+  }
+  assert.deepEqual(seen, { their: true, there: false, two: false }, "only a word typed from hearing, with no wax yet");
+  const given = { words: list.map(({ word, rung }) => ({ word, rung })) };
+  const settled = settle(CONFIG, s.answers, given);
+  assert.deepEqual([settled.right, pay(CONFIG, settled)], [3, 2 + 2 + 1]);
+  const after = climbed({ their: 3, there: 4, two: 0 }, settled.answers);
+  assert.deepEqual([after, sealedBy(after, settled.answers)], [{ their: 4, there: 4, two: 1 }, ["their"]]);
+  // A miss marked as written seals nothing; nor does a Test.
+  assert.deepEqual(sealedBy({ their: 4 }, [{ fact: "their", given: "s:thier+" }]), []);
+  assert.equal(sealable(advance(make(advance(startSession(list, 2, "test"), { type: "next", now: 0, seed: 1 }), "x"), { type: "go", now: 9 })), false);
 });
 
 /** A whole round played through the session: each word made right, or missed, as `right` says. */

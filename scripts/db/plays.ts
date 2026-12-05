@@ -193,6 +193,17 @@ export async function recentAnswers(db: Db, playerId: string, gameId: string, li
     .limit(limit);
 }
 
+/** When a player last finished a round of one game and mode, or null: for a pay that comes once a day. */
+export async function lastFinishedAt(db: Db, playerId: string, gameId: string, mode: string): Promise<Date | null> {
+  const [row] = await db
+    .select({ at: plays.createdAt })
+    .from(plays)
+    .where(and(eq(plays.playerId, playerId), eq(plays.gameId, gameId), eq(plays.mode, mode), eq(plays.finished, true)))
+    .orderBy(desc(plays.id))
+    .limit(1);
+  return row?.at ?? null;
+}
+
 export interface LatestPlay {
   at: Date;
   answers: { fact: string; given: string | null; correct: boolean }[];

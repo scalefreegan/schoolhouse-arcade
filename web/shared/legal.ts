@@ -76,7 +76,7 @@ export const PRIVACY: LegalDoc = {
     },
     {
       title: "What is not kept",
-      body: [["no email address, birthday, photo, voice or location of a child", "no advertising, and nothing sold or shared for advertising", "no analytics and no trackers", "nothing at all from guest play: a guest's rounds are never sent to us"]],
+      body: [["no email address, birthday, photo, voice or location of a child", "nothing a child writes by hand on the screen: it is drawn on the device and never sent", "no advertising, and nothing sold or shared for advertising", "no analytics and no trackers", "nothing at all from guest play: a guest's rounds are never sent to us"]],
     },
     {
       title: "On your device",

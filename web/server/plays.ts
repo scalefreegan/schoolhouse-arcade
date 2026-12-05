@@ -97,10 +97,11 @@ async function retell(tx: Db, playerId: string, { key, ...play }: StoredPlay): P
  *
  * `admit` is asked, with the lock held, only of a round not yet stored: it
  * throws to refuse it (postPlay's clock check). A round already stored is
- * answered whatever it would say. `after` runs last, for a round stored
- * now: what the game moves because of it (playextra.ts).
+ * answered whatever it would say. `extra` is the game's own part in a round
+ * stored now (playextra.ts): what it is paid, if the rules cannot say alone,
+ * and, last, what the game moves because of it.
  */
-export async function settlePlay(db: Db, arcadeId: string, rules: GameRules, playerId: string, key: BoardKey, settled: Settled, roundId: string, admit?: (tx: Db) => Promise<void>, after?: (tx: Db) => Promise<void>): Promise<PlayReply> {
+export async function settlePlay(db: Db, arcadeId: string, rules: GameRules, playerId: string, key: BoardKey, settled: Settled, roundId: string, admit?: (tx: Db) => Promise<void>, extra?: { pay?: (tx: Db) => Promise<number | null>; after?: (tx: Db) => Promise<void> }): Promise<PlayReply> {
   const { at, told } = await db.transaction(async (tx): Promise<{ at: BoardKey; told: Told }> => {
     // One play at a time per player: badges and tickets are read, then written.
     if (!(await lockPlayer(tx, arcadeId, playerId))) throw new HttpError(404, "no such player");
@@ -111,6 +112,8 @@ export async function settlePlay(db: Db, arcadeId: string, rules: GameRules, pla
     const stored = await playOfRound(tx, playerId, roundId);
     if (stored) return { at: stored.key, told: await retell(tx, playerId, stored) };
     await admit?.(tx);
+    // The round's pay: the rules', unless the game must look at the player's earlier plays to say.
+    const base = (await extra?.pay?.(tx)) ?? rules.pay(key, settled);
     // The player's best before this play, to tell a new best from a first try.
     const before = (await bestsOf(tx, playerId, key.gameId)).find((b) => b.level === key.level && b.mode === key.mode && b.skill === key.skill);
     const opens = await opensOf(tx, playerId, key.gameId);
@@ -123,11 +126,11 @@ export async function settlePlay(db: Db, arcadeId: string, rules: GameRules, pla
     const held = (await badgesOf(tx, playerId)).map((b) => b.badgeId);
     const won = newBadges(await tallyOf(tx, playerId), held);
     await awardBadges(tx, playerId, won.map((b) => b.id));
-    const lines = ticketLines({ base: rules.pay(key, settled), personalBest, newStars: recorded.starsAfter - recorded.starsBefore, badges: won });
+    const lines = ticketLines({ base, personalBest, newStars: recorded.starsAfter - recorded.starsBefore, badges: won });
     await addTickets(tx, playerId, lines.map((l) => ({ delta: l.amount, reason: l.reason, playId: recorded.playId, ...(l.badge ? { note: l.badge } : {}) })));
     // What the game itself keeps of a play (a spelling word's place on its
     // ladder): with the play, or not at all.
-    await after?.(tx);
+    await extra?.after?.(tx);
     const told: Told = {
       ...recorded,
       score: settled.score,
@@ -239,7 +242,7 @@ async function postPlay(req: IncomingMessage, res: ServerResponse): Promise<void
   if (!open.includes(config.level)) throw new HttpError(403, "That level is still locked.");
   // Round ids are stored lower case (a uuid column); the clock was signed so.
   const round: RoundOf = { playerId, gameId, roundId: body.roundId.toLowerCase() };
-  sendJson(res, 201, await settlePlay(db, arcade, rules, playerId, { gameId, ...config }, settled, body.roundId, clockCheck(round, body.clock, settled), extra && ((tx) => extra.after(tx, playerId, settled, config))));
+  sendJson(res, 201, await settlePlay(db, arcade, rules, playerId, { gameId, ...config }, settled, body.roundId, clockCheck(round, body.clock, settled), extra && { pay: async (tx) => (await extra.pay?.(tx, playerId, settled, config)) ?? null, after: (tx) => extra.after(tx, playerId, settled, config) }));
 }
 
 export async function handlePlays(req: IncomingMessage, res: ServerResponse): Promise<void> {

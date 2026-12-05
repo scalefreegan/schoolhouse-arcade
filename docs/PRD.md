@@ -781,15 +781,31 @@ Grown-ups, Spelling, shows each word with its cell (how far up the ladder
 it is) and, from the player's newest Test, what was typed for each word
 missed, with the day and how many were right.
 
-### Writing by hand (later)
+### Writing by hand (live)
 
 The browser cannot read a child's handwriting, so writing is never judged
-by the arcade: the child writes with a finger or a Pencil, the word appears
-beside it, and the child marks it. It appears three ways: after a miss (the
-right spelling is shown and written once underneath), as the last step of
-a word (writing it seals its cell with wax), and as a Write it round of its
-own that pays a small flat amount once a day. Nothing drawn is sent or
-kept.
+by the arcade: the child writes on a pad with a finger, a Pencil or a
+mouse, the word is there to look at, and the child says whether it
+matches. Nothing drawn is read, sent or kept; a new pad comes with each
+word. It appears three ways:
+
+- **After a miss**, in Practice and the Test: the word is shown spelled
+  right, and the pad is under it to write it once. Nothing rests on it.
+- **To seal a word**: in Practice, a word typed right from hearing (so it
+  stands at the top) that has no wax yet offers the pad. *It matches* seals
+  its cell with wax; the arrow goes on without. The answer says so
+  (`s:their+`), and the server seals only a word spelled right that stands
+  at the top.
+- **Write it**, a round of its own: up to eight words, each shown and said,
+  written by hand (full cells without wax first). Nothing in it is judged
+  and nothing climbs; a word at the top is sealed. A finished round pays a
+  flat 5, once a day: not again within twelve hours of the last one
+  finished (a second round is stored and pays nothing). No stars.
+
+Wax is the child's own word that they wrote it, and is only something to
+see: a full cell with a pale cap, there and in Grown-ups. A word that steps
+down keeps its mark, and shows it again when it is back at the top. No
+ticket, star or badge rests on wax.
 
 ### Review, and a full hive (later)
 

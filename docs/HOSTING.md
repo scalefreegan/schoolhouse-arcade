@@ -35,7 +35,7 @@ request helpers are off for the function (`shouldAddHelpers: false`), so
 - Install command: `npm ci && npm --prefix web ci`
 - Build command: `npm run vercel:build`
 - Output directory: none (the build writes `.vercel/output`)
-- Node.js version: 26.x for the build (Project Settings → Build and Deployment; CI uses 26 too). The function itself runs on Node 22 (`RUNTIME` in `scripts/vercel-build.mjs`; arc-vhp.13)
+- Node.js version: 26.x, for the build (Project Settings → Build and Deployment; CI uses 26 too) and for the function (`RUNTIME` in `scripts/vercel-build.mjs`, `nodejs26.x`): one Node everywhere
 
 ## Environment
 
@@ -135,6 +135,18 @@ it is set and the workflow is on `main`: `gh workflow run backup.yml`,
 then `gh run watch`. Check now and then that it still runs:
 `npm run db:backup:status -- --hosted` (exits 1 when the newest good
 backup is over two days old).
+
+## When the screen says something went wrong
+
+A server error (a 500) shows "something went wrong on the server … (ref
+1a2b3c4d)". In Vercel: the project → Logs, and search for that reference.
+The line is JSON: the method and path, and for each error in the chain its
+name, the database's code (`23505`, or Node's `ENOTFOUND`), the table and
+constraint, the statement with `$1` placeholders and where in the code it
+was thrown. It never holds a request's body, a query string or a query's
+values (`web/server/errlog.ts`), so a log can be pasted into an issue.
+`ENOTFOUND` or `ECONNREFUSED` there means `DATABASE_URL` in Vercel is wrong
+or the Supabase project is paused.
 
 ## Keeping it awake
 

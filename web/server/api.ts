@@ -7,6 +7,7 @@ import { checkDatabase, hosted, setDb, type Db } from "./db.ts";
 import { handleGrownup } from "./grownup.ts";
 import { handleMe } from "./me.ts";
 import { handleMembers } from "./members.ts";
+import { errorLine, logError, newRef } from "./errlog.ts";
 import { HttpError, INTERNAL_ERROR, sendJson } from "./http.ts";
 import { fromApp, homeHost, publicHost, publicHosts, sameOrigin } from "./origin.ts";
 import { tailnetHosts } from "./tailnet.ts";
@@ -59,15 +60,19 @@ export function wrap(fn: Handler, also: readonly string[] = TAILNET): Handler {
       .catch((e) => {
         const known = e instanceof HttpError;
         const status = known ? e.status : 500;
-        if (!known) console.error(`[schoolhouse-arcade] ${req.method} ${req.url}:`, e);
+        // Not ours: write down where and what, never the error itself (it
+        // can hold a query's values: errlog.ts), under a reference the
+        // screen shows so the line can be found.
+        const ref = known ? undefined : newRef();
+        if (ref) logError(errorLine(req, e, ref));
         // Headers already out: there is no envelope left to send, and
         // sendJson's writeHead would throw inside this catch. Cut the socket
         // so the client sees a broken response rather than a hung one.
         if (res.headersSent) { res.destroy(); return; }
         if (res.writableEnded) return;
         // Only an HttpError's sentence is meant for the client; anything
-        // else is logged above and answered with the generic line.
-        const reply: ErrorReply = known ? { error: e.message, ...(e.code ? { code: e.code } : {}) } : { error: INTERNAL_ERROR };
+        // else is logged above and answered with the generic line and its reference.
+        const reply: ErrorReply = known ? { error: e.message, ...(e.code ? { code: e.code } : {}) } : { error: `${INTERNAL_ERROR} (ref ${ref})` };
         sendJson(res, status, reply);
       });
   };

@@ -22,7 +22,7 @@ import { build } from "esbuild";
 import { ROOT } from "./env.mjs";
 
 /** The Node.js runtime the function runs on. */
-export const RUNTIME = "nodejs22.x";
+export const RUNTIME = "nodejs26.x";
 
 const OUT = path.join(ROOT, ".vercel", "output");
 const DIST = path.join(ROOT, "web", "dist");
@@ -126,7 +126,7 @@ export async function vercelBuild({ app = true } = {}) {
     bundle: true,
     platform: "node",
     format: "esm",
-    target: "node22",
+    target: "node26",
     sourcemap: true,
     // pg's optional native binding is looked for at run time and not there.
     external: ["pg-native"],

@@ -463,40 +463,21 @@ and `npm run db:migrate` (with that `DATABASE_URL`) adds them. With
 `--no-owner` the tables belong to whoever ran `pg_restore`, so restore as
 the role the app connects as.
 
-### Daily backup (optional, not installed by default)
+### Daily backup on the Mac (retired as of 2026-12-04)
 
-`macos/com.schoolhousearcade.db-backup.plist.template` runs the backup at
-03:30 daily (a run missed while the Mac slept happens on wake), logging to
-`~/Library/Logs/SchoolhouseArcadeBackup.log`.
-`npm run db:backup:plist -- <path>` fills in node, this checkout and your
-home, and writes the result to the path you give (replacing what is there),
-nothing else; loading it is your step. It prefers a stable node path
-(`/opt/homebrew/bin/node`, `/usr/local/bin/node`) over the versioned Cellar
-one, and prints the one it used.
+The Mac's local backup job (`macos/com.schoolhousearcade.db-backup.plist.template`,
+running at 03:30 daily) is **no longer used**. As of 2026-12-04, all real data lives
+in Supabase, and the hosted arcade's backups are managed by `.github/workflows/backup.yml`
+(10:30 UTC nightly). The Mac's database is kept as a **safety copy only** and is not 
+backed up.
 
-```sh
-npm run db:backup:plist -- ~/Library/LaunchAgents/com.schoolhousearcade.db-backup.plist
-launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/com.schoolhousearcade.db-backup.plist
-# to stop it: launchctl bootout "gui/$(id -u)/com.schoolhousearcade.db-backup"
-```
+The plist has been unloaded from launchd. The template remains in the repo for reference
+only. If you need to restart the Mac's backup job for any reason, see the git history
+for how it was configured.
 
-Two things can make this job fail without a sign:
-
-- **Node path.** If `db:backup:plist` warned that the node path is
-  version-specific, a Node upgrade can delete it and launchd then silently
-  fails to start the job every night. Regenerate the plist and reload it
-  after an upgrade.
-- **Documents access.** launchd starts the job, and macOS can deny a process
-  launched that way the repo under `~/Documents` (the same silent EPERM
-  `macos/README.md` describes for the server). Measured on this machine on
-  2026-11-24 (macOS 26, Homebrew node at `/opt/homebrew/bin/node`): the job
-  was allowed, with no prompt; it read the checkout and wrote the dump into
-  `backups/`. That is one machine on one day, and a macOS or Node update can
-  change it, so check after installing and after either update: run it once
-  with `launchctl kickstart "gui/$(id -u)/com.schoolhousearcade.db-backup"`,
-  read `~/Library/Logs/SchoolhouseArcadeBackup.log`, then run
-  `npm run db:backup:status`. Run `db:backup:status` now and then after that
-  too; it is the only thing that notices a job that never ran.
+**Before:** `npm run db:backup:plist -- <path>` would fill in node, this checkout and 
+your home, then load it. That capability is documented below for reference but is not 
+needed for the hosted arcade.
 
 ## Tests
 

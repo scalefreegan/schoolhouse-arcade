@@ -55,6 +55,17 @@ export async function findArcade(db: Db, id: string): Promise<ArcadeRow | null> 
 }
 
 /**
+ * Hold an arcade for the rest of the caller's transaction: of two changes
+ * that take this first, the second waits for the first to commit. For a
+ * change that reads across the arcade and then writes (a spelling list's
+ * clips, scripts/db/spelling.ts). False when there is no such arcade.
+ */
+export async function lockArcade(tx: Db, arcadeId: string): Promise<boolean> {
+  const [row] = await tx.select({ id: arcades.id }).from(arcades).where(eq(arcades.id, arcadeId)).for("update");
+  return !!row;
+}
+
+/**
  * Home: the household migration 0006 made for whatever the database already
  * held (the family's arcade from before there were arcades). The oldest
  * household, so a household made later never takes its place. Null only on a

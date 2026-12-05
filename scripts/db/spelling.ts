@@ -73,17 +73,27 @@ export async function listsIn(db: Db, arcadeId: string): Promise<Record<string, 
   );
 }
 
+/** How a list is given: `new` starts a new week; `same` puts the list in
+ *  use right in place; `new-unless-same` is for a player handed someone
+ *  else's list: theirs is kept as an old one, unless it already was these
+ *  words in this order (then only its sentences are put right). */
+export type SaveHow = "new" | "same" | "new-unless-same";
+
 /**
- * Give a player a list. `fresh` starts a new week: the list in use is
- * retired (and kept) and these words are a new one. Otherwise the list in
- * use is put right: its words become these, and it stays the same list. A
- * player with no list gets a new one either way. Inside the caller's
- * transaction, which holds the player's lock.
+ * Give a player a list. A new week retires the list in use (and keeps it)
+ * and these words are a new one. Put right in place, the list in use keeps
+ * its id and its words become these. A player with no list gets a new one
+ * either way. Inside the caller's transaction, which holds the player's lock.
  */
-export async function saveList(tx: Db, playerId: string, words: WordRow[], fresh: boolean): Promise<string> {
+export async function saveList(tx: Db, playerId: string, words: WordRow[], how: SaveHow): Promise<string> {
   const [current] = await tx.select({ id: spellingLists.id }).from(spellingLists).where(inUse(playerId));
+  let inPlace = how === "same";
+  if (current && how === "new-unless-same") {
+    const had = await tx.select({ word: spellingWords.word }).from(spellingWords).where(eq(spellingWords.listId, current.id)).orderBy(asc(spellingWords.position));
+    inPlace = had.length === words.length && had.every((w, i) => w.word === words[i].word);
+  }
   let id: string;
-  if (current && !fresh) {
+  if (current && inPlace) {
     id = current.id;
     await tx.delete(spellingWords).where(eq(spellingWords.listId, id));
   } else {

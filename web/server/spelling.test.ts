@@ -32,8 +32,11 @@ async function arcade(t: { after: (fn: () => unknown) => void }) {
   /** Everything the voice was asked to say, in order. */
   const said: ToSay[] = [];
   let down = false;
+  /** Called as each clip is asked for, before it is made: a test's way into the middle of a save. */
+  const during: { each: ((say: ToSay) => Promise<void> | void) | null } = { each: null };
   setSpeech(async (say) => {
     if (down) throw new Error("the voice is down");
+    await during.each?.(say);
     said.push(say);
     return new TextEncoder().encode(`mp3:${say.kind}:${say.text}`);
   });
@@ -62,7 +65,7 @@ async function arcade(t: { after: (fn: () => unknown) => void }) {
   const read = (a: string, pin = true) => request<Reply<GrownupSpellingReply>>(grownup, "GET", "/spelling", undefined, as(a, pin));
   const clip = (a: string, key: string) => request<Uint8Array & ErrorReply>(spelling, "GET", `/clip/${key}`, undefined, as(a, false));
   const count = async (table: string) => Number(((await fresh.query(`select count(*)::int as n from ${table}`)) as { n: number }[])[0].n);
-  return { ...fresh, home, club, as, join, save, read, clip, count, said, setDown: (v: boolean) => (down = v) };
+  return { ...fresh, home, club, as, join, save, read, clip, count, said, during, setDown: (v: boolean) => (down = v) };
 }
 
 const WEEK = [{ word: "their", sentence: "Their dog is big." }, { word: "there" }, { word: "two", sentence: "I have two cats." }];
@@ -181,6 +184,75 @@ test("when the voice fails, or there is none, nothing is saved and nothing is co
   assert.deepEqual([none.status, none.body.code], [503, "no_voice"]);
   assert.deepEqual([await count("spelling_lists"), await count("spelling_clips")], [0, 0]);
   assert.equal((await request<GrownupSpellingReply>(grownup, "GET", "/spelling", undefined, { host: "localhost:38900", "x-schoolhouse-arcade": "1", [ARCADE_HEADER]: home, "x-grownup-pin": PIN })).body.voice, false);
+});
+
+test("a save that fails part way keeps and counts the clips it paid for, asks for no more, and the next try asks only for the rest", async (t) => {
+  const { home, join, save, count, said, during, db } = await arcade(t);
+  const pip = await join(home, "PIP");
+  const words = ["ship", "fish", "dish", "wish", "moon", "soon", "noon", "spoon", "room", "boom"].map((word) => ({ word }));
+  let asked = 0;
+  during.each = () => {
+    if (++asked === 3) throw new Error("the voice broke off");
+  };
+  assert.equal((await save(home, { playerIds: [pip], words, fresh: false })).status, 500);
+  const kept = await count("spelling_clips");
+  assert.ok(kept >= 2 && kept <= 5, `the clips made before it broke are kept (${kept}), and the rest were never asked for`);
+  assert.equal(said.length, kept);
+  assert.equal(await count("spelling_lists"), 0, "but no list");
+  assert.equal(await countInWindow(db, speechKey(home), DAY_MS, Date.now(), 0), kept, "and they count against the day");
+  during.each = null;
+  said.length = 0;
+  assert.equal((await save(home, { playerIds: [pip], words, fresh: false })).status, 200);
+  assert.equal(said.length, words.length - kept, "only the rest");
+  assert.equal(await count("spelling_clips"), words.length);
+});
+
+test("a list given to another player as well never costs them theirs: it is kept as an old one, unless it was these very words", async (t) => {
+  const { home, join, save, query } = await arcade(t);
+  const [pip, max] = [await join(home, "PIP"), await join(home, "MAX")];
+  const maxs = [{ word: "moon" }, { word: "soon" }, { word: "noon" }];
+  await save(home, { playerIds: [max], words: maxs, fresh: false });
+  await save(home, { playerIds: [pip], words: WEEK, fresh: false });
+  const lists = async (id: string) => (await query(`select (retired_at is null) as in_use, (select string_agg(word, ' ' order by position) from spelling_words w where w.list_id = l.id) as words from spelling_lists l where player_id = $1 order by created_at, retired_at nulls last`, [id])) as { in_use: boolean; words: string }[];
+
+  // Pip's list is put right, and given to Max too: Pip's stays one list, Max's own is kept.
+  const fixed = [...WEEK.slice(0, 2), { word: "too" }];
+  const both = await save(home, { playerIds: [pip, max], words: fixed, fresh: false });
+  assert.equal(both.status, 200);
+  assert.deepEqual(await lists(pip), [{ in_use: true, words: "their there too" }]);
+  assert.deepEqual(await lists(max), [{ in_use: false, words: "moon soon noon" }, { in_use: true, words: "their there too" }]);
+  // Again with a sentence changed: now Max's list is these very words, and is put right in place.
+  await save(home, { playerIds: [pip, max], words: [{ word: "their" }, { word: "there" }, { word: "too", sentence: "Me too." }], fresh: false });
+  assert.equal((await lists(max)).length, 2);
+  assert.equal((await lists(pip)).length, 1);
+  // The first player is the one whose list was typed, whatever order the ids sort in.
+  await save(home, { playerIds: [max, pip], words: maxs, fresh: false });
+  assert.deepEqual((await lists(max)).map((l) => l.in_use), [false, true], "Max's, put right in place");
+  assert.deepEqual((await lists(pip)).map((l) => l.in_use), [false, true], "Pip's, kept as an old one");
+  // A new week is a new list for everyone.
+  await save(home, { playerIds: [pip, max], words: WEEK, fresh: true });
+  assert.deepEqual([(await lists(pip)).length, (await lists(max)).length], [3, 3]);
+});
+
+test("a clip dropped by another save while this one was being said: this one is refused whole, and saves the next time", async (t) => {
+  const { home, join, save, said, during, query, count } = await arcade(t);
+  const [pip, max] = [await join(home, "PIP"), await join(home, "MAX")];
+  await save(home, { playerIds: [pip], words: [{ word: "ship" }, { word: "fish" }, { word: "dish" }], fresh: false });
+  // Max's save finds "ship" held and asks only for "wish". While that is
+  // said, Pip's list stops saying "ship" (as another save would leave it).
+  during.each = async () => {
+    await query(`delete from spelling_clips where key = (select clip from spelling_words where word = 'ship' limit 1)`);
+  };
+  const lost = await save(home, { playerIds: [max], words: [{ word: "ship" }, { word: "fish" }, { word: "wish" }], fresh: false });
+  assert.deepEqual([lost.status, lost.body.code], [409, "save_again"]);
+  assert.equal(await count("spelling_lists"), 1, "Max has no list pointing at a clip that is gone");
+  during.each = null;
+  said.length = 0;
+  const again = await save(home, { playerIds: [max], words: [{ word: "ship" }, { word: "fish" }, { word: "wish" }], fresh: false });
+  assert.equal(again.status, 200);
+  assert.deepEqual(said.map((s) => s.text), ["ship"], "only what was lost is said again");
+  const dangling = await query(`select w.word from spelling_words w where not exists (select 1 from spelling_clips c where c.key = w.clip)`);
+  assert.deepEqual(dangling, [], "and every word of every list has its clip");
 });
 
 test("an arcade's new clips in a day have a ceiling; words already said do not count", async (t) => {

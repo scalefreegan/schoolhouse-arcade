@@ -98,7 +98,7 @@ function Editor({ player, others, list, busy, onSave, onCancel }: { player: Grow
 
       {others.length > 0 && (
         <fieldset className="m-0 mt-4 border-0 p-0">
-          <legend className="p-0 text-dim">Give the same list to</legend>
+          <legend className="p-0 text-dim">Give the same list to (a list they have now is kept as an old one)</legend>
           <div className="mt-1 flex flex-wrap gap-2">
             {others.map((o) => (
               <button key={o.id} type="button" className="panel pick flex items-center gap-2 py-1!" aria-pressed={also.includes(o.id)} onClick={() => setAlso((ids) => (ids.includes(o.id) ? ids.filter((x) => x !== o.id) : [...ids, o.id]))}>

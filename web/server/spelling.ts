@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { MAX_PLAYERS } from "../shared/roster.ts";
 import { cleanList } from "../shared/spellinghive/list.ts";
 import type { GrownupSpellingReply, SaveSpellingRequest, SpellingList } from "../shared/wire.ts";
+import { lockArcade } from "../../scripts/db/arcades.ts";
 import { countInWindow } from "../../scripts/db/limits.ts";
 import { listPlayers, lockPlayer } from "../../scripts/db/players.ts";
 import { addClips, clipOf, clipsHeld, dropUnsaidClips, listsIn, saveList, type HiveList, type WordRow } from "../../scripts/db/spelling.ts";
@@ -35,9 +36,11 @@ export async function grownupSpelling(db: Db, arcadeId: string): Promise<Grownup
 }
 
 /**
- * Give one player or several the same list. All of it or none: every word
- * is checked (shared/spellinghive/list.ts), every player is one of this
- * arcade's, and every clip is made before anything is written.
+ * Give one player or several the same list. All of the lists or none:
+ * every word is checked (shared/spellinghive/list.ts), every player is one
+ * of this arcade's, and every clip is there before a list is written. The
+ * first player is the one whose list was typed: `fresh` or not is about
+ * their list. Anyone else it is given to never loses a list by it.
  */
 export async function saveSpelling(db: Db, arcadeId: string, body: Partial<SaveSpellingRequest>, now: number = Date.now()): Promise<GrownupSpellingReply> {
   const sent = body.playerIds;
@@ -62,18 +65,30 @@ export async function saveSpelling(db: Db, arcadeId: string, body: Partial<SaveS
     // Asked first, counted after: a save that fails spends nothing of the day.
     if ((await countInWindow(db, speechKey(arcadeId), DAY_MS, now, 0)) + missing.length > CLIPS_PER_DAY) throw new HttpError(429, "This arcade has had a great many new words said today. Try again tomorrow.", "slow_down");
   }
-  const made = await makeClips(missing);
-  if (made.length) await countInWindow(db, speechKey(arcadeId), DAY_MS, now, made.length);
+  // What was made is kept and counted even if one failed: it was paid for,
+  // and a second try then asks only for the rest. (A clip kept that no list
+  // comes to say is dropped by the next save.)
+  const { clips, failed } = await makeClips(missing);
+  await addClips(db, arcadeId, clips);
+  if (clips.length) await countInWindow(db, speechKey(arcadeId), DAY_MS, now, clips.length);
+  if (failed !== null) throw failed;
 
+  // The player whose list was typed is the first; anyone it is also given
+  // to keeps their own list as an old one (unless it was these very words).
+  const [edited] = playerIds;
   await db.transaction(async (tx) => {
-    await addClips(tx, arcadeId, made);
-    for (const playerId of playerIds) {
-      // One change to a player's list at a time.
+    // One save in an arcade at a time: what follows reads which clips the
+    // arcade holds and which its lists say, then writes both.
+    if (!(await lockArcade(tx, arcadeId))) throw new HttpError(404, "no such arcade");
+    // A save that finished meanwhile may have dropped a clip this one found
+    // held before it had the lock (the only list that said it was changed).
+    const have = new Set(await clipsHeld(tx, arcadeId, [...say.keys()]));
+    if ([...say.keys()].some((key) => !have.has(key))) throw new HttpError(409, "Another list was saved at the same moment. Save this one again.", "save_again");
+    // Always in one order, so two saves for the same players cannot wait on each other.
+    for (const playerId of [...playerIds].sort()) {
       if (!(await lockPlayer(tx, arcadeId, playerId))) throw new HttpError(404, "no such player");
-      await saveList(tx, playerId, rows, body.fresh === true);
+      await saveList(tx, playerId, rows, body.fresh === true ? "new" : playerId === edited ? "same" : "new-unless-same");
     }
-    // In the same transaction as the words: a clip is only dropped when the
-    // lists that are committed do not say it.
     await dropUnsaidClips(tx, arcadeId);
   });
   return grownupSpelling(db, arcadeId);

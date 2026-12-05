@@ -108,6 +108,9 @@ export const FUNCTION_CONFIG = {
   launcherType: "Nodejs",
   shouldAddHelpers: false,
   supportsResponseStreaming: false,
+  // Saving a spelling list waits for its words to be said (web/server/speech.ts):
+  // a long list is some forty clips, a few at a time.
+  maxDuration: 60,
 };
 
 function run(cmd, args) {

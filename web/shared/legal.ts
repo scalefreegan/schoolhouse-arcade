@@ -102,7 +102,7 @@ export const PRIVACY: LegalDoc = {
       title: "See it, take it, delete it",
       body: [
         "Everything is behind the Grown-ups button (the gear) and the arcade's PIN:",
-        ["Family, Download a copy: everything the arcade holds, as one file", "Players: change a name or a character, or retire a player", "Spelling: change a list; a word or sentence taken out has its recording deleted, unless an earlier week's list still says it", "Family, Delete this arcade (its owner): every player, play, ticket, badge, prize, spelling list and recording, and every grown-up's link to it, for good"],
+        ["Family, Download a copy: everything the arcade holds, as one file", "Players: change a name or a character, or retire a player", "Spelling: change a list; a word or sentence taken out has its recording deleted once no list in the arcade says it, this week or an earlier one", "Family, Delete this arcade (its owner): every player, play, ticket, badge, prize, spelling list and recording, and every grown-up's link to it, for good"],
         `To delete your sign-in itself, or one child's records without deleting the arcade, or to ask anything else, write to ${SUPPORT_EMAIL}.`,
       ],
     },

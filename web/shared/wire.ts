@@ -282,7 +282,7 @@ export interface GrownupSpellingReply {
   /** This server can make speech. Without it a list cannot be saved. */
   voice: boolean;
 }
-/** PUT /api/grownup/spelling (needs the PIN): the same list for each of these players. */
+/** PUT /api/grownup/spelling (needs the PIN): the same list for each of these players. The first is the one whose list was typed; for the others their own list is kept as an old one. */
 export interface SaveSpellingRequest {
   playerIds: string[];
   words: { word: string; sentence?: string | null }[];

@@ -358,6 +358,17 @@ marked red, the right picture is lit green (and in Odd one out the pair is
 shown in cyan), and the arrow lights once the words have been said. Neither
 waits on a clip for more than six seconds. Nothing earned is taken away.
 
+**The stage** (decided 2026-12-05, a scene for every cabinet) runs across
+the top: the jukebox, the player's own character and eight lights. A rhyme
+found plays a few notes from the jukebox, turns a light on (yellow, one for
+each rhyme found) and the character dances: a sway for the first in a row,
+then a bop, a twirl, a spin, a star jump, and twirl, spin and star again as
+the run goes on (`danceOf()`). A miss has no dance and puts no light out.
+It is only something to see: nothing is scored, paid or stored from it, it
+adds no wait (a dance is shorter than the time a right answer is shown),
+and it is still when the device asks for reduced motion. A short phone has
+no room for it over Find it's word and pictures, and leaves it out there.
+
 ### Words and rhymes
 
 Every word is three sounds, as in Sound Machine: all 39 of its words, and

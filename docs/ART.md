@@ -87,7 +87,9 @@ pictures that could be taken for each other are in `LOOKALIKES` in
 `web/shared/rhymetime/words.ts` (a cap and a hat, a mug and a cup, a net
 and a web, …). The same rule on green and red holds: the cap is blue and the
 map's path and X are brown. `jukebox` is its cabinet on the floor (and, in
-`gold`, the Rhyme Champion badge), and `ear` the Good Ear badge.
+`gold`, the Rhyme Champion badge) and stands on the round's stage; `note`
+(gold, violet, blue) is what it plays as a rhyme is found; and `ear` is the
+Good Ear badge.
 
 ## Sight Word Sprint's drawings
 

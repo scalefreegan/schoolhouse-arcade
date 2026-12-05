@@ -74,14 +74,14 @@ yellow. [`docs/PRD.md`](docs/PRD.md) has the whole design.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/rhyme-time-find.png" alt="A Rhyme Time Find it round answered right: a map on the left, and of a pig, a cap and a pencil between two arrows, the cap lit green, with map and cap written under them and their ending ap lit" width="100%">
-      <br><sub><i>Find it: "map" rhymes with "cap".</i></sub>
+      <img src="docs/screenshots/rhyme-time-find.png" alt="A Rhyme Time Find it round answered right: a stage across the top with a jukebox playing three notes, the player's dragon and one of eight lights on; below, speech bubbles for chat on the left, and of a pin, a bat and a ship the bat lit green, with chat and bat written under them and their ending at lit" width="100%">
+      <br><sub><i>Find it: "chat" rhymes with "bat".</i></sub>
       <h3>Rhyme Time</h3>
       <p>A jukebox that plays words. In <i>Find it</i> you hear a word and pick the picture that rhymes with it; in <i>Odd one out</i> two of three pictures rhyme and you pick the one that does not. Tap a picture to hear it, then pull the lever. No word is written until you answer: then the rhyme is written with its shared ending lit, and said.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/rhyme-time-odd.png" alt="A Rhyme Time Odd one out round answered wrong: a pin marked red, a pencil between two arrows outlined in cyan, and a wig lit green as the odd one, with pin and thin written and their ending in lit" width="100%">
-      <br><sub><i>Odd one out: pin and thin rhyme, so the wig is the odd one.</i></sub>
+      <img src="docs/screenshots/rhyme-time-odd.png" alt="A Rhyme Time Odd one out round answered right, the third in a row: on the stage the jukebox plays, three lights are on and the dragon dances; below, a pin lit green as the odd one beside a bat and a cat outlined in cyan, with bat and cat written and their ending at lit" width="100%">
+      <br><sub><i>Odd one out: bat and cat rhyme, so the pin is the odd one.</i></sub>
       <h3>Heard, not read</h3>
       <p>Over 50 words in four levels, each a picture with a spoken clip. On Easy the wrong pictures sound nothing like the word; on Arcade they start the same or share its vowel. Rhymes an accent can blur (pin and pen) are never asked against each other, and the Mac checks every question was a fair one before it scores the answer.</p>
     </td>

@@ -1,12 +1,13 @@
 import { useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
 import type { FactStat } from "../../../shared/deal.ts";
 import type { AnswerInput } from "../../../shared/play.ts";
-import { rightOf, type Mode, type Skill } from "../../../shared/rhymetime/rules.ts";
+import { danceOf, rightOf, type Mode, type Skill } from "../../../shared/rhymetime/rules.ts";
 import { PACE, advance, cutUnheard, readQuestion, ready, revealDone, startSession } from "../../../shared/rhymetime/session.ts";
 import { ROUND_QUESTIONS, rhymes, sayUrl, wordById, type RhymeLevel, type RhymeWord } from "../../../shared/rhymetime/words.ts";
+import type { Player } from "../../../shared/wire.ts";
 import { sfx } from "../../sound.ts";
 import { hush, say, speaking } from "../../speech.ts";
-import { Picture, Sprite } from "../../sprites/Sprite.tsx";
+import { AvatarSprite, Picture, Sprite } from "../../sprites/Sprite.tsx";
 import { useArcade } from "../../state.tsx";
 import { fmtScore } from "../format.ts";
 import { SoundOff } from "../NeedsSound.tsx";
@@ -43,7 +44,7 @@ export function Written({ word, lit = false, className = "" }: { word: RhymeWord
   );
 }
 
-export function RoundScreen({ level, mode, skill, stats, onDone, onQuit }: { level: RhymeLevel; mode: Mode; skill: Skill; stats: Record<string, FactStat>; onDone: (answers: AnswerInput[]) => void; onQuit: () => void }) {
+export function RoundScreen({ level, mode, skill, stats, player, onDone, onQuit }: { level: RhymeLevel; mode: Mode; skill: Skill; stats: Record<string, FactStat>; player: Player; onDone: (answers: AnswerInput[]) => void; onQuit: () => void }) {
   const [s, send] = useReducer(advance, null, () => startSession(level, mode, skill, stats, seed()));
   const { muted } = useArcade();
   // Remembered with the step of the round they belong to (s.seq), so neither outlives its question.
@@ -278,6 +279,9 @@ export function RoundScreen({ level, mode, skill, stats, onDone, onQuit }: { lev
     return { lit: rhymes(w, anchor) || (id === anchor.id) };
   };
 
+  /** Whether the question at this place, already answered, was answered right. */
+  const goodAt = (i: number): boolean => (i < s.answers.length - 1 || !s.last ? !!s.asked[i] && answerRight(s.answers[i], s.asked[i]) : s.last.correct);
+
   return (
     <main className="screen sm-round">
       <header className="flex items-center justify-between gap-3">
@@ -288,7 +292,7 @@ export function RoundScreen({ level, mode, skill, stats, onDone, onQuit }: { lev
         <ol className="m-0 flex list-none gap-1 p-0 sm:gap-2" aria-label={`Question ${Math.min(s.answers.length + (judged ? 0 : 1), ROUND_QUESTIONS)} of ${ROUND_QUESTIONS}`}>
           {Array.from({ length: ROUND_QUESTIONS }, (_, i) => {
             const done = i < s.answers.length;
-            const good = done && (i < s.answers.length - 1 || !s.last ? s.asked[i] && answerRight(s.answers[i], s.asked[i]) : s.last.correct);
+            const good = done && goodAt(i);
             return <li key={i} className="lamp" data-state={done ? (good ? "right" : "wrong") : i === s.answers.length && !judged && s.phase !== "done" ? "now" : "off"} aria-label={done ? `${i + 1}: ${good ? "right" : "missed"}` : undefined} />;
           })}
         </ol>
@@ -298,6 +302,31 @@ export function RoundScreen({ level, mode, skill, stats, onDone, onQuit }: { lev
       </header>
 
       <section className="machine mt-3 flex-1" data-state={state} data-mode={mode} aria-live="polite">
+        {/* The stage, only something to see: the jukebox plays a few notes and the player's
+            character dances for each rhyme found, more as the run grows, and a light comes on. */}
+        <div className="rt-stage" aria-hidden>
+          <ol className="rt-lights">
+            {Array.from({ length: ROUND_QUESTIONS }, (_, i) => (
+              <li key={i} data-on={i < s.answers.length && goodAt(i)} />
+            ))}
+          </ol>
+          <span className="rt-juke">
+            {/* Made anew for each right answer (the key), so it plays once from its start. */}
+            <span key={s.phase === "right" ? `box-${s.seq}` : "still"} className="rt-box" data-on={s.phase === "right"}>
+              <Sprite id="jukebox" size={64} />
+            </span>
+            {s.phase === "right" && (
+              <span key={s.seq} className="rt-notes">
+                <Sprite id="note" palette="gold" size={21} />
+                <Sprite id="note" palette="violet" size={21} />
+                <Sprite id="note" palette="blue" size={21} />
+              </span>
+            )}
+          </span>
+          <span key={s.phase === "right" ? s.seq : "still"} className="rt-dancer" data-dance={(s.phase === "right" && danceOf(s.round.streak)) || undefined}>
+            <AvatarSprite avatar={player.avatar} colour={player.colour} size={64} />
+          </span>
+        </div>
         {s.phase === "done" ? (
           <p className="font-display glow m-auto text-center text-2xl text-yellow">Done!</p>
         ) : !q || s.phase === "paused" || s.phase === "start" ? (

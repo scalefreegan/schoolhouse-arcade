@@ -1074,6 +1074,124 @@ select.field {
 
 /* Find it: the word to rhyme with on the left, the pictures to pick from on
    the right with the lever under them. Odd one out: the pictures alone. */
+/* The stage across the top: a jukebox, the player's character, a light for
+   each rhyme found. Only something to see. */
+.rt-stage {
+  position: relative;
+  flex: none;
+  height: 6.5rem;
+  overflow: hidden;
+  background: linear-gradient(var(--panel), var(--panel)) bottom / 100% 0.7rem no-repeat, var(--tube);
+  box-shadow: 0 var(--px) 0 0 var(--line);
+}
+.rt-lights {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: space-evenly;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rt-lights > li {
+  position: relative;
+  width: calc(var(--px) * 3);
+  height: calc(var(--px) * 3);
+  background: var(--line);
+}
+/* A rhyme found is a thing won: its light is on (yellow), and shines down. */
+.rt-lights > li[data-on="true"] {
+  background: var(--yellow);
+  box-shadow: 0 0 calc(var(--px) * 3) var(--yellow);
+}
+.rt-lights > li[data-on="true"]::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: calc(var(--px) * -3);
+  width: calc(var(--px) * 9);
+  height: 6.5rem;
+  background: var(--yellow);
+  opacity: 0.06;
+}
+.rt-juke {
+  position: absolute;
+  left: 12%;
+  bottom: 0.7rem;
+}
+.rt-box,
+.rt-dancer { display: block; }
+.rt-box[data-on="true"] { animation: hop 0.3s steps(1) 4 both; }
+.rt-notes > svg {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  opacity: 0;
+  animation: rt-note 1.2s steps(1) 1 both;
+}
+.rt-notes > svg:nth-child(2) { left: calc(100% + var(--px) * 6); animation-delay: 0.2s; }
+.rt-notes > svg:nth-child(3) { left: calc(100% + var(--px) * 2); animation-delay: 0.4s; }
+@keyframes rt-note {
+  0% { transform: translate(0, calc(var(--px) * 4)); opacity: 1; }
+  25% { transform: translate(calc(var(--px) * 2), calc(var(--px) * 1)); opacity: 1; }
+  50% { transform: translate(0, calc(var(--px) * -2)); opacity: 1; }
+  75% { transform: translate(calc(var(--px) * 2), calc(var(--px) * -5)); opacity: 0.6; }
+  100% { transform: translate(calc(var(--px) * 2), calc(var(--px) * -5)); opacity: 0; }
+}
+.rt-dancer {
+  position: absolute;
+  left: calc(50% - 2rem);
+  bottom: 0.7rem;
+}
+/* A rhyme found: a sway, and with a longer run a bop, a twirl, a spin, a
+   star jump. Once each, in steps, inside the time the answer is shown. */
+.rt-dancer[data-dance] { animation: 1.2s steps(1) 1 both; }
+.rt-dancer[data-dance="sway"] { animation-name: rt-sway; }
+.rt-dancer[data-dance="bop"] { animation-name: rt-bop; }
+.rt-dancer[data-dance="twirl"] { animation-name: rt-twirl; }
+.rt-dancer[data-dance="spin"] { animation-name: rt-spin; }
+.rt-dancer[data-dance="star"] { animation-name: rt-star; animation-duration: 1.4s; }
+@keyframes rt-sway {
+  0%, 50%, 100% { transform: translateX(0); }
+  12%, 62% { transform: translateX(calc(var(--px) * -3)); }
+  37%, 87% { transform: translateX(calc(var(--px) * 3)); }
+}
+@keyframes rt-bop {
+  0%, 25%, 50%, 75%, 100% { transform: translate(0, 0); }
+  12% { transform: translate(calc(var(--px) * -2), calc(var(--px) * -3)); }
+  37% { transform: translate(calc(var(--px) * 2), calc(var(--px) * -3)); }
+  62% { transform: translate(calc(var(--px) * -2), calc(var(--px) * -3)); }
+  87% { transform: translate(calc(var(--px) * 2), calc(var(--px) * -3)); }
+}
+@keyframes rt-twirl {
+  0%, 50%, 100% { transform: translateY(0) scaleX(1); }
+  12%, 62% { transform: translateY(calc(var(--px) * -2)) scaleX(-1); }
+  25%, 75% { transform: translateY(0) scaleX(-1); }
+  37%, 87% { transform: translateY(calc(var(--px) * -2)) scaleX(1); }
+}
+@keyframes rt-spin {
+  0% { transform: translateY(0) rotate(0deg); }
+  12% { transform: translateY(calc(var(--px) * -3)) rotate(90deg); }
+  25% { transform: translateY(calc(var(--px) * -4)) rotate(180deg); }
+  37% { transform: translateY(calc(var(--px) * -3)) rotate(270deg); }
+  50% { transform: translateY(0) rotate(360deg); }
+  62% { transform: translateY(calc(var(--px) * -3)) rotate(270deg); }
+  75% { transform: translateY(calc(var(--px) * -4)) rotate(180deg); }
+  87% { transform: translateY(calc(var(--px) * -3)) rotate(90deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+@keyframes rt-star {
+  0%, 100% { transform: translateY(0) rotate(0deg) scaleX(1); }
+  10% { transform: translateY(calc(var(--px) * -3)) rotate(0deg) scaleX(1); }
+  20% { transform: translateY(calc(var(--px) * -5)) rotate(90deg) scaleX(1); }
+  30% { transform: translateY(calc(var(--px) * -5)) rotate(180deg) scaleX(1); }
+  40% { transform: translateY(calc(var(--px) * -5)) rotate(270deg) scaleX(1); }
+  50% { transform: translateY(calc(var(--px) * -3)) rotate(360deg) scaleX(1); }
+  60% { transform: translateY(0) rotate(360deg) scaleX(-1); }
+  70% { transform: translateY(calc(var(--px) * -3)) rotate(360deg) scaleX(-1); }
+  80% { transform: translateY(0) rotate(360deg) scaleX(1); }
+  90% { transform: translateY(calc(var(--px) * -3)) rotate(360deg) scaleX(1); }
+}
 .rt-board {
   flex: 1;
   display: grid;
@@ -1227,9 +1345,21 @@ select.field {
   .rt-works .sm-go,
   .rt-works .sm-next { min-width: calc(var(--px) * 22); }
 }
+/* A small screen, or a short one: a lower stage and smaller players on it. */
+@media (max-width: 40rem), (max-height: 44.9375rem) {
+  .rt-stage { height: 4.5rem; }
+  .rt-box > svg,
+  .rt-dancer > svg { width: 3rem; height: 3rem; }
+  .rt-juke { left: 6%; }
+  .rt-dancer { left: 56%; }
+}
+/* A short phone has no room for it over Find it's word and pictures: the game comes first. */
+@media (max-width: 40rem) and (max-height: 43rem) {
+  .machine[data-mode="find"] .rt-stage { display: none; }
+}
 @media (max-width: 40rem) {
   .rt-call { width: 9rem; padding: calc(var(--px) * 2); }
-  .rt-call .rt-pic { max-width: 6rem; }
+  .rt-call .rt-pic { max-width: 4.5rem; }
   .rt-choices { gap: calc(var(--px) * 2); }
   .rt-choices[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 9rem)); }
   .rt-choice { min-height: 0; padding: calc(var(--px) * 2) var(--px) 0; }
@@ -1641,7 +1771,8 @@ select.field {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hop, .blink, .starfield, .card[data-state="wrong"], .lamp[data-state="now"], .sm-belt[data-run="true"], .sm-choice[data-state="wrong"], .rt-choice[data-state="wrong"], .sw-choice[data-state="wrong"], .wf-tray .sm-tile[data-state="wrong"], .sw-strip, .sw-runner, .sw-trick[data-trick], .gm-drop, .wf-home[data-arrive="true"], .wf-yard > span[data-new="true"] > svg, .wf-walker .sw-trick[data-trick] { animation: none; }
+  .hop, .blink, .starfield, .card[data-state="wrong"], .lamp[data-state="now"], .sm-belt[data-run="true"], .sm-choice[data-state="wrong"], .rt-choice[data-state="wrong"], .sw-choice[data-state="wrong"], .wf-tray .sm-tile[data-state="wrong"], .sw-strip, .sw-runner, .sw-trick[data-trick], .gm-drop, .rt-box[data-on="true"], .rt-dancer[data-dance], .wf-home[data-arrive="true"], .wf-yard > span[data-new="true"] > svg, .wf-walker .sw-trick[data-trick] { animation: none; }
+  .rt-notes > svg { animation: none; opacity: 0; }
   .wf-puff, .wf-smoke { animation: none; opacity: 0; }
   .wf-home[data-full="true"] .wf-smoke:first-child { opacity: 1; }
   .wf-walker { transition: none; }

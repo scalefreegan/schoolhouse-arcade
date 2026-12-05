@@ -56,6 +56,7 @@ scripts/vercel-build.mjs npm run vercel:build: the app and the bundled function 
 web/server/origin.ts     who may call the API: this Mac or the home network, from the app
 web/server/tailnet.ts    ARCADE_TAILNET_HOST: the Mac's Tailscale name, the one name beyond those
 web/server/http.ts       JSON bodies and replies, HttpError
+web/server/errlog.ts     what a 500 writes to the log: one JSON line (path, codes, the SQL with placeholders, a reference), never a value
 web/server/db.ts         the pg pool, the boot check, setDb() for tests
 web/server/arcade.ts     arcadeOf(): which arcade a request acts in (Home with sign-in off; else the grown-up's), roleOf()
 web/server/auth.ts       sign-in: the session's token checked against Supabase's keys (jose), on when VITE_ARCADE_SUPABASE_URL is set
@@ -159,6 +160,12 @@ follows these, and replaces the Mac-only rules as it lands:
   Supabase project only, `frame-ancestors 'none'`; plus nosniff, a strict
   referrer policy and a permissions policy. A new outside origin the page
   needs goes there, in a test, and nowhere else.
+- **A 500 is logged without what it was given** (`web/server/errlog.ts`):
+  `wrap()` writes one JSON line (method, path without its query string, the
+  database's code, table and constraint, the SQL with its placeholders, the
+  top stack frames) and never the error object, a body or a parameter: those
+  hold children's names. The reply carries the line's reference
+  (`(ref 1a2b3c4d)`), which is what to search Vercel's logs for.
 - **Only our server reads the database**: Supabase's Data API never
   reaches our tables, and RLS stays on.
 - **Migrations reach production from CI**, before the code that needs

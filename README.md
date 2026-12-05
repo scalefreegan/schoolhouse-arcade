@@ -38,8 +38,8 @@ yellow. [`docs/PRD.md`](docs/PRD.md) has the whole design.
       <p>A player is a name and a pixel character: an alien, a dinosaur, a robot, a monster, a wizard, a dragon, a ghost, a rocket, a cat, an owl, a frog or a cupcake, each in six colours. Tickets, badges and unlocked levels belong to the player; the high score tables show everyone.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/floor.png" alt="The arcade floor: the Comet Cards and Sound Machine cabinets side by side, and below them the Rhyme Time jukebox and the Sight Word Sprint signpost; the Word Families house is further down" width="100%">
-      <br><sub><i>The floor: five cabinets so far, and more on the delivery truck.</i></sub>
+      <img src="docs/screenshots/floor.png" alt="The arcade floor: PICK A GAME over two cards, Math with one game and Reading with four, and below them the Prize Counter with the player's tickets and a line for grown-ups to suggest a new game" width="100%">
+      <br><sub><i>The floor: Math and Reading, five cabinets between them, and the Prize Counter.</i></sub>
       <h3>An arcade floor</h3>
       <p>Each cabinet drills one idea until recall is fast. The first is <b>Comet Cards</b>: adding and taking away, 0 to 10. The second is <b>Sound Machine</b>: letter sounds and sounding out short words. The third is <b>Rhyme Time</b>: hearing which words rhyme. The fourth is <b>Sight Word Sprint</b>: the commonest words, known on sight. The fifth is <b>Word Families</b>: one ending, many words. New cabinets plug into the same players, tickets and badges.</p>
     </td>

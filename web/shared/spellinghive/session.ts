@@ -8,7 +8,7 @@
 import { seeded } from "../deal.ts";
 import type { AnswerInput } from "../play.ts";
 import type { Rung } from "./list.ts";
-import { askFor, roundPlan, type Asked, type Planned } from "./pick.ts";
+import { askFor, roundPlan, testPlan, type Asked, type Planned } from "./pick.ts";
 import { MADE_MAX, answerText, countedMs, pointsFor, startTally, stepTally, type Tally } from "./rules.ts";
 
 /** start: before the first word. ask: a word is waiting. right / wrong: its
@@ -90,11 +90,11 @@ export type SessionEvent =
   | { type: "resume"; now: number }
   | { type: "toggle"; now: number };
 
-/** A new round: its words are chosen here, from `seed`, each on the rung it stands on. */
-export function startSession(list: { word: string; rung: number }[], seed: number): Session {
+/** A new round: its words are chosen here, from `seed`: Practice's each on the rung it stands on, the Test's every one typed. */
+export function startSession(list: { word: string; rung: number }[], seed: number, mode: string = "practice"): Session {
   const rung = new Map(list.map((w) => [w.word, w.rung]));
   return {
-    plan: roundPlan(list, seeded(seed)).map((p) => ({ ...p, rung: rung.get(p.word) ?? 0 })),
+    plan: (mode === "test" ? testPlan(list, seeded(seed)) : roundPlan(list, seeded(seed))).map((p) => ({ ...p, rung: rung.get(p.word) ?? 0 })),
     tally: startTally(),
     answers: [],
     ask: null,

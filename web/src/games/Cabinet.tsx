@@ -119,7 +119,7 @@ export function Cabinet({
   blocked?: boolean;
   missed?: (answers: AnswerInput[], config: PlayConfig) => ReactNode;
   /** A round was saved (or, for a guest, scored): what the game itself keeps of it on the screen. */
-  onSaved?: (answers: AnswerInput[]) => void;
+  onSaved?: (answers: AnswerInput[], config: PlayConfig) => void;
   setup?: SetupExtras;
 }) {
   const [progress, setProgress] = useState<ProgressReply | null>(null);
@@ -203,7 +203,7 @@ export function Cabinet({
           const { reply, stars } = guestReply(rules, begun.config, answers, guest.stars[game.id] ?? {});
           setGuestStars(game.id, stars);
           next = { at: "results", config: begun.config, answers, reply };
-          onSaved?.(answers);
+          onSaved?.(answers, begun.config);
           void load();
         } catch (e) {
           next = { at: "saving", ...begun, answers, error: e instanceof Error ? e.message : String(e) };
@@ -219,7 +219,7 @@ export function Cabinet({
         void sent.then(load, () => undefined);
         const reply = await within(sent, SAVE_MS, "The arcade's computer is taking too long to answer. Try again.");
         next = { at: "results", config: begun.config, answers, reply };
-        onSaved?.(answers);
+        onSaved?.(answers, begun.config);
       } catch (e) {
         next = { at: "saving", ...begun, answers, error: e instanceof Error ? e.message : String(e) };
       }

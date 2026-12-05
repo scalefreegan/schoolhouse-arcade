@@ -282,8 +282,15 @@ export interface HiveReply {
 export const clipUrl = (key: string): string => `/api/spelling/clip/${key}`;
 
 /** GET and PUT /api/grownup/spelling (needs the PIN): each player's list in use, by player id. */
+/** A player's newest Test, word by word: what was typed for each word asked. */
+export interface SpellingTest {
+  at: string;
+  words: Record<string, { made: string; correct: boolean }>;
+}
 export interface GrownupSpellingReply {
   lists: Record<string, SpellingList>;
+  /** By player id, for those who have taken one. */
+  tests: Record<string, SpellingTest>;
   /** This server can make speech. Without it a list cannot be saved. */
   voice: boolean;
 }

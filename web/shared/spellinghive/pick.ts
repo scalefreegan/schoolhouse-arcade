@@ -28,6 +28,11 @@ export function roundPlan(list: { word: string; rung: number }[], rng: Rng): Pla
   return shuffled(picked, rng).map((w) => ({ word: w.word, kind: kindAt(w.rung) }));
 }
 
+/** The Test: every word of the list, by chance, each heard and typed. */
+export function testPlan(list: { word: string }[], rng: Rng): Planned[] {
+  return shuffled(list, rng).map((w) => ({ word: w.word, kind: "spell" }));
+}
+
 const VOWELS = "aeiou";
 const ALPHABET = "abcdefghijklmnopqrstuvwxyz";
 

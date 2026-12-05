@@ -51,8 +51,8 @@ web/shared/wordfamilies/rules.ts  its one game (build), an answer as text, fault
 web/shared/wordfamilies/pick.ts   a round's two families and eight words, and each word's tray
 web/shared/wordfamilies/session.ts a round as events: next, pick, pause (the screen's reducer); PACE, REVEAL_WAIT_MS
 web/shared/spellinghive/list.ts  Spelling Hive: what a spelling list may be (cleanList(), wordsFrom()), what is said for a word, the ladder's rungs
-web/shared/spellinghive/rules.ts  its one game so far (practice), an answer as text (the rung and the letters made), climb() (the ladder), the sample list, and settle(): a play judged against a list handed in
-web/shared/spellinghive/pick.ts   a round's words (up to eight, those still climbing first) and what each rung shows (askFor(): letters shown, tiles)
+web/shared/spellinghive/rules.ts  its two games (practice, test), an answer as text (the rung and the letters made), climb() (the ladder), the sample list, and settle(): a play judged against a list handed in
+web/shared/spellinghive/pick.ts   a round's words (Practice: up to eight, those still climbing first; the Test: all) and what each rung shows (askFor(): letters shown, tiles)
 web/shared/spellinghive/session.ts a round as events: next, place, take, key, back, go, pause (the screen's reducer); PACE, REVEAL_WAIT_MS
 web/server/api.ts        wrap(), the route table (ROUTES) and apiDispatch(): all of /api as one handler (dev and hosted)
 web/server/vercel.ts     the hosted API: the Vercel function's entry (docs/HOSTING.md)
@@ -107,7 +107,7 @@ web/src/index.css        the tokens and the pixel-box classes (.panel, .btn, .pi
 scripts/db/schema.ts     the whole schema (Drizzle)
 scripts/db/arcades.ts    arcades and their grown-ups (members), each arcade's PIN hash, createArcade()
 scripts/db/players.ts    the only code that touches the players table
-scripts/db/plays.ts      plays, answers and stars: record a play, a board, a rank, bests
+scripts/db/plays.ts      plays, answers and stars: record a play, a board, a rank, bests, each player's newest play of a game and mode (latestIn())
 scripts/db/tickets.ts    the ticket ledger: a balance, add rows (never change one)
 scripts/db/badges.ts     badges earned
 scripts/db/prizes.ts     the shelf and hand-overs; handOverPrize() spends tickets
@@ -355,7 +355,9 @@ other rule here holds in both.
   once. The rung is the server's to say: a word asked on a rung above the
   one it stands on is refused (it decides the pay and the climb). A
   step down for a miss is the ladder's rule, and the only thing here a miss
-  costs. It will not start with the sound off, nor without a list.
+  costs. The Test (`test`) is every word typed: right is the top from any
+  rung, a miss moves nothing, and an answer not typed is refused. It will
+  not start with the sound off, nor without a list.
 - **A cabinet's scene is only something to see** (Sight Word Sprint's
   runner, Word Families' house, Spelling Hive's comb, Rhyme Time's stage, Sound Machine's line,
   Comet Cards' sky): the player's own character, drawn from the

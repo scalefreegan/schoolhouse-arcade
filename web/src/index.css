@@ -2019,10 +2019,11 @@ select.field {
 /* The comb: a cell for each of the round's words, as full as its rung, and
    the player's character under the one being asked. Only something to see. */
 .sh-scene {
-  --cell: 2.75rem;
+  --wide: 2.75rem;
+  /* As wide as its cells, or the screen: a Test's twenty cells shrink to fit. */
+  --cell: calc(100% / var(--cells));
   position: relative;
-  width: calc(var(--cells) * var(--cell));
-  max-width: 100%;
+  width: min(100%, calc(var(--cells) * var(--wide)));
   padding-bottom: 2.5rem;
 }
 .sh-cells {
@@ -2033,14 +2034,21 @@ select.field {
 }
 .sh-cells > li {
   flex: 0 0 var(--cell);
+  min-width: 0;
   display: flex;
   justify-content: center;
+}
+.sh-cells > li > svg {
+  width: min(36px, 90%);
+  height: auto;
 }
 .sh-cells > li[data-new="true"] > svg { animation: sh-fill 0.5s steps(1) 1; }
 .sh-keeper {
   position: absolute;
   bottom: 0;
-  left: calc(var(--at) * var(--cell) + (var(--cell) - 36px) / 2);
+  /* Under the middle of its cell, and never past the comb's ends (a Test's cells are narrower than the character). */
+  left: clamp(18px, calc((var(--at) + 0.5) * var(--cell)), calc(100% - 18px));
+  margin-left: -18px;
   transition: left 0.5s steps(5);
 }
 .sh-keeper[data-turn="true"] .sw-face { transform: scaleX(-1); }
@@ -2174,7 +2182,8 @@ button.sh-box { cursor: pointer; }
   overflow-wrap: anywhere;
 }
 @media (max-width: 40rem) {
-  .sh-scene { --cell: 2.25rem; padding-bottom: 2.25rem; }
+  .sh-scene { --wide: 2.25rem; padding-bottom: 2.25rem; }
+  .sh-comb .sm-letter { font-size: 1em; }
   .sh-top { gap: calc(var(--px) * 3); }
   .sh-box { height: 3.5rem; }
   .sh-tray .sm-tile { width: 3.5rem; height: 3.5rem; font-size: 2.75rem; }

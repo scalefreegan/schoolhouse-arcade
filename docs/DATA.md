@@ -257,6 +257,11 @@ climb from the same place. `GET /api/spelling?player=` gives a player's
 list in use with each word's rung, for their cabinet; it is not behind the
 PIN.
 
+A Test is a play with `mode` `test`: every answer is `s:`, a right one sets
+the word's rung to the top and a miss leaves it. Nothing more is stored for
+it: what Grown-ups shows of a player's newest Test is read from that play's
+answers (`latestIn()` in `scripts/db/plays.ts`, one query an arcade).
+
 ### Spelling lists are said when they are saved
 
 Spelling Hive's words are typed by a grown-up, so their clips cannot be

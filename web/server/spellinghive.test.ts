@@ -59,7 +59,9 @@ async function arcade(t: { after: (fn: () => unknown) => void }) {
   for (const a of [home, club]) assert.equal((await request(grownup, "POST", "/pin", { pin: PIN }, as(a))).status, 200);
   const join = async (name: string, a = home) => (await request<Player>(players, "POST", "/", { name, avatar: "rex" }, as(a))).body.id;
   const give = async (playerIds: string[], words: string[], fresh_ = false, a = home) => assert.equal((await request<Reply<GrownupSpellingReply>>(grownup, "PUT", "/spelling", { playerIds, words: words.map((word) => ({ word })), fresh: fresh_ }, as(a, true))).status, 200);
-  const play = async (playerId: string, answers: AnswerInput[], roundId: string = randomUUID(), a = home) => request<Reply<PlayReply>>(plays, "POST", "/", { playerId, gameId: GAME, roundId, clock: await playedClock(playerId, roundId, answers, GAME), ...CONFIG, answers }, as(a));
+  const play = async (playerId: string, answers: AnswerInput[], roundId: string = randomUUID(), a = home, config = CONFIG) => request<Reply<PlayReply>>(plays, "POST", "/", { playerId, gameId: GAME, roundId, clock: await playedClock(playerId, roundId, answers, GAME), ...config, answers }, as(a));
+  const sit = (playerId: string, answers: AnswerInput[], a = home) => play(playerId, answers, randomUUID(), a, TEST);
+  const results = async (a = home) => (await request<Reply<GrownupSpellingReply>>(grownup, "GET", "/spelling", undefined, as(a, true))).body;
   const hive = (playerId: string, a = home) => request<Reply<HiveReply>>(spelling, "GET", `/?player=${playerId}`, undefined, as(a));
   const rungs = async (playerId: string) => Object.fromEntries((await hive(playerId)).body.list!.words.map((w) => [w.word, w.rung]));
   /** Put a player's words where a test needs them, as plays would have. */
@@ -67,9 +69,10 @@ async function arcade(t: { after: (fn: () => unknown) => void }) {
     for (const [word, rung] of Object.entries(at)) await fresh.query(`insert into spelling_progress (player_id, word, rung) values ($1, $2, $3) on conflict (player_id, word) do update set rung = excluded.rung`, [playerId, word, rung]);
   };
   const count = async (table: string) => Number(((await fresh.query(`select count(*)::int as n from ${table}`)) as { n: number }[])[0].n);
-  return { ...fresh, home, club, as, join, give, play, hive, rungs, stand, count };
+  return { ...fresh, home, club, as, join, give, play, sit, results, hive, rungs, stand, count };
 }
 
+const TEST = { ...CONFIG, mode: "test" };
 const made = (kind: string, pairs: Record<string, string>, ms = 3000): AnswerInput[] => Object.entries(pairs).map(([fact, m]) => ({ fact, given: `${kind}:${m}`, ms }));
 
 test("a player's hive is their list in use, each word with its rung; none is null; another arcade's player is not there", async (t) => {
@@ -200,4 +203,47 @@ test("the cabinet's progress and the counter work as for any game: stars on its 
   assert.deepEqual([board.status, board.body.kind, board.body.rows], [200, null, []]);
   const held = (await request<CounterReply>(counter, "GET", `/?player=${pip}`, undefined, as(home))).body;
   assert.ok(held.tickets >= 4);
+});
+
+test("the Test: every word typed, from any rung; a word spelled right goes to the top and a miss takes nothing; a word not typed is refused", async (t) => {
+  const { join, give, sit, rungs, stand, query, count } = await arcade(t);
+  const pip = await join("PIP");
+  await give([pip], WEEK);
+  await stand(pip, { two: 2, friend: 3 });
+  assert.equal((await sit(pip, made("c", { their: "their" }))).status, 400);
+  assert.equal(await count("plays"), 0);
+  const sat = await sit(pip, made("s", { their: "their", there: "their", two: "too", friend: "friend" }));
+  assert.deepEqual([sat.status, sat.body.right, sat.body.wrong, sat.body.finished, sat.body.starsAfter], [201, 2, 2, true, 0]);
+  assert.deepEqual(await rungs(pip), { their: 4, there: 0, two: 2, friend: 4 });
+  assert.deepEqual((await query("select mode, finished from plays")).map((p) => [p.mode, p.finished]), [["test", true]]);
+  assert.deepEqual((await query("select delta from ticket_events where reason = 'play'")).map((p) => p.delta), [4]);
+  // Three of four is not the whole Test: stored and paid, not finished.
+  const part = await sit(pip, made("s", { their: "their", there: "there", two: "two" }));
+  assert.deepEqual([part.status, part.body.finished], [201, false]);
+});
+
+test("Grown-ups shows each player's newest Test word by word, and each word's rung; a practice round is no test; another arcade sees none of it, and a retired player has none", async (t) => {
+  const { join, give, play, sit, results, club, query } = await arcade(t);
+  const [pip, max] = [await join("PIP"), await join("MAX")];
+  await give([pip, max], WEEK);
+  assert.deepEqual((await results()).tests, {});
+  await play(pip, made("c", { their: "their", there: "there", two: "two", friend: "friend" }));
+  assert.deepEqual((await results()).tests, {}, "a practice round is not a test");
+  await sit(pip, made("s", { their: "thier", there: "there", two: "two", friend: "frend" }));
+  await sit(max, made("s", { their: "their", there: "there", two: "two", friend: "friend" }));
+  const first = await results();
+  assert.deepEqual(Object.keys(first.tests).sort(), [pip, max].sort());
+  assert.deepEqual(first.tests[pip].words, { their: { made: "thier", correct: false }, there: { made: "there", correct: true }, two: { made: "two", correct: true }, friend: { made: "frend", correct: false } });
+  assert.ok(!Number.isNaN(Date.parse(first.tests[pip].at)));
+  assert.deepEqual(first.lists[pip].words.map((w) => [w.word, w.rung]), [["their", 1], ["there", 4], ["two", 4], ["friend", 1]]);
+  assert.ok(Object.values(first.tests[max].words).every((w) => w.correct));
+  // A newer Test is the one shown, whole.
+  await sit(pip, made("s", { their: "their", friend: "friend" }));
+  assert.deepEqual((await results()).tests[pip].words, { their: { made: "their", correct: true }, friend: { made: "friend", correct: true } });
+  assert.deepEqual((await results(club)).tests, {});
+  // A list changed since still has its Test, word by word (the screen shows the words still listed); a retired player has none.
+  await give([pip], ["their", "night", "light"], true);
+  assert.deepEqual(Object.keys((await results()).tests[pip].words), ["their", "friend"]);
+  await query("update players set retired_at = now() where id = $1", [max]);
+  assert.deepEqual(Object.keys((await results()).tests), [pip]);
 });

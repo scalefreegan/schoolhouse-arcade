@@ -1,12 +1,13 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { MAX_PLAYERS } from "../shared/roster.ts";
 import { cleanList } from "../shared/spellinghive/list.ts";
-import { climbed, type HiveGiven } from "../shared/spellinghive/rules.ts";
-import type { GrownupSpellingReply, HiveReply, SaveSpellingRequest, SpellingList } from "../shared/wire.ts";
+import { climbed, parseAnswer, type HiveGiven } from "../shared/spellinghive/rules.ts";
+import type { GrownupSpellingReply, HiveReply, SaveSpellingRequest, SpellingList, SpellingTest } from "../shared/wire.ts";
 import type { PlayExtra } from "./playextra.ts";
 import { lockArcade } from "../../scripts/db/arcades.ts";
 import { countInWindow } from "../../scripts/db/limits.ts";
 import { findPlayer, listPlayers, lockPlayer } from "../../scripts/db/players.ts";
+import { latestIn } from "../../scripts/db/plays.ts";
 import { addClips, clipOf, clipsHeld, dropUnsaidClips, listOf, listsIn, saveList, setRungs, type HiveList, type WordRow } from "../../scripts/db/spelling.ts";
 import { speechKey } from "../../scripts/db/whole.ts";
 import { arcadeOf } from "./arcade.ts";
@@ -34,8 +35,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const toList = (l: HiveList): SpellingList => ({ startedAt: l.createdAt.toISOString(), words: l.words });
 
 export async function grownupSpelling(db: Db, arcadeId: string): Promise<GrownupSpellingReply> {
-  const lists = await listsIn(db, arcadeId);
-  return { lists: Object.fromEntries(Object.entries(lists).map(([id, l]) => [id, toList(l)])), voice: speechReady() };
+  const [lists, latest] = [await listsIn(db, arcadeId), await latestIn(db, arcadeId, "spelling-hive", "test")];
+  const tests: Record<string, SpellingTest> = {};
+  for (const [id, play] of Object.entries(latest)) {
+    const words: SpellingTest["words"] = {};
+    for (const a of play.answers) {
+      const read = a.given === null ? null : parseAnswer(a.given);
+      if (read) words[a.fact] = { made: read.made, correct: a.correct };
+    }
+    tests[id] = { at: play.at.toISOString(), words };
+  }
+  return { lists: Object.fromEntries(Object.entries(lists).map(([id, l]) => [id, toList(l)])), tests, voice: speechReady() };
 }
 
 /**
@@ -114,10 +124,10 @@ export const spellingPlay: PlayExtra = {
     if (!list) throw new HttpError(409, "There is no spelling list to play. A grown-up adds one.", "no_list");
     return { words: list.words.map((w) => ({ word: w.word, rung: w.rung })) };
   },
-  async after(tx, playerId, settled) {
+  async after(tx, playerId, settled, config) {
     const list = await listOf(tx, playerId);
     const stood: Record<string, number> = Object.fromEntries((list?.words ?? []).map((w) => [w.word, w.rung]));
-    const now = climbed(stood, settled.answers);
+    const now = climbed(stood, settled.answers, config.mode);
     // Only the words this play asked, and only those still on the list.
     await setRungs(tx, playerId, Object.fromEntries(settled.answers.filter((a) => a.fact in stood).map((a) => [a.fact, now[a.fact]])));
   },

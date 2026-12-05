@@ -277,7 +277,9 @@ once, at most `REVIEW_POOL`); `GET /api/spelling?player=` sends them as
 `review`, and a play of the mode `review` is judged against them. A play
 that takes a list's last word to the top marks the list (`fillLists()`
 sets `full_at`, never unset) and adds one `hive` row to the ledger for it,
-in the play's transaction; how many lists a player has filled
+in the play's transaction. A list saved with every word already at the top
+is marked then, unpaid (`saveList()`), and migration `0012` marked the
+lists that stood so when it ran; how many lists a player has filled
 (`listsFilled()`) is the fact the Full Hive badge asks. The download of an
 arcade has each list's `filledAt`.
 

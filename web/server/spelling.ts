@@ -102,7 +102,7 @@ export async function saveSpelling(db: Db, arcadeId: string, body: Partial<SaveS
     // Always in one order, so two saves for the same players cannot wait on each other.
     for (const playerId of [...playerIds].sort()) {
       if (!(await lockPlayer(tx, arcadeId, playerId))) throw new HttpError(404, "no such player");
-      await saveList(tx, playerId, rows, body.fresh === true ? "new" : playerId === edited ? "same" : "new-unless-same");
+      await saveList(tx, playerId, rows, body.fresh === true ? "new" : playerId === edited ? "same" : "new-unless-same", TOP_RUNG);
     }
     await dropUnsaidClips(tx, arcadeId);
   });

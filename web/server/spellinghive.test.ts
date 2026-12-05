@@ -386,17 +386,43 @@ test("a list filled pays its bonus once, to the play that took its last word to 
   assert.deepEqual(await full(), [true, true, true]);
 });
 
-test("wax fills no list: words written by hand, or a list given with every word already at the top, pay no bonus", async (t) => {
+test("wax fills no list, and a list given with every word already at the top has nothing to fill: it is marked when saved and never paid, even after a miss and a recovery", async (t) => {
   const { join, give, play, write, stand, query } = await arcade(t);
   const pip = await join("PIP");
   await give([pip], ["their", "there", "two"]);
   await stand(pip, { their: 4, there: 4, two: 3 });
+  const full = async () => (await query("select (full_at is not null) as full from spelling_lists order by created_at, id")).map((l) => l.full);
+  const hive = async () => Number((await query("select count(*)::int as n from ticket_events where reason = 'hive'"))[0].n);
   const wrote = await write(pip, made("w", { their: "their", there: "there", two: "two" }));
-  assert.deepEqual([wrote.status, wrote.body.tickets.lines.map((l) => l.reason), wrote.body.badges], [201, ["play"], []]);
-  // Given again as a new list while all are at the top: no play takes a word there, so nothing is paid for it.
-  await stand(pip, { two: 4 });
+  assert.deepEqual([wrote.status, wrote.body.tickets.lines.map((l) => l.reason), wrote.body.badges, await full()], [201, ["play"], [], [false]]);
+  // The last word typed right fills it, and is paid, once.
+  const filled = await play(pip, made("s", { two: "two" }));
+  assert.deepEqual([filled.status, await hive(), await full()], [201, 1, [true]]);
+  // Given again as a new list while all are at the top: marked full as it is saved, and no play is paid for it.
   await give([pip], ["their", "there", "two"], true);
+  assert.deepEqual(await full(), [true, true]);
   const round = await play(pip, made("s", { their: "their", there: "there", two: "two" }));
   assert.deepEqual([round.status, round.body.tickets.lines.some((l) => l.reason === "hive")], [201, false]);
-  assert.deepEqual((await query("select (full_at is not null) as full from spelling_lists")).map((l) => l.full), [false, false]);
+  // A word missed, and taken back to the top: still nothing.
+  const missed = await play(pip, made("s", { their: "thier" }));
+  const back = await play(pip, made("s", { their: "their" }));
+  assert.deepEqual([missed.status, back.status, back.body.tickets.lines.some((l) => l.reason === "hive"), await hive()], [201, 201, false, 1]);
+
+  // A list put right in place is the same list. One that was paid is not paid again for a word added to it;
+  const max = await join("MAX");
+  await give([max], ["two", "night", "would"]);
+  await stand(max, { two: 4, night: 4, would: 3 });
+  const paid = await play(max, made("s", { would: "would" }));
+  assert.deepEqual([paid.status, paid.body.tickets.lines.filter((l) => l.reason === "hive").length, await hive()], [201, 1, 2]);
+  await give([max], ["two", "night", "would", "could"]);
+  await stand(max, { could: 3 });
+  const more = await play(max, made("s", { could: "could" }));
+  assert.deepEqual([more.status, more.body.tickets.lines.some((l) => l.reason === "hive"), await hive()], [201, false, 2]);
+  // and one not yet full, whose unfinished word is taken out, is marked as it is saved and pays nothing.
+  const roo = await join("ROO");
+  await give([roo], ["two", "night", "would", "could"]);
+  await stand(roo, { two: 4, night: 4, would: 4, could: 1 });
+  await give([roo], ["two", "night", "would"]);
+  assert.deepEqual((await query("select (l.full_at is not null) as full from spelling_lists l join players p on p.id = l.player_id where p.name = 'ROO'")).map((l) => l.full), [true]);
+  assert.equal(await hive(), 2);
 });

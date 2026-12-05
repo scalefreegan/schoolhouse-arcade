@@ -100,7 +100,8 @@ export async function oldWordsOf(db: Db, playerId: string, top: number, limit: n
 }
 
 /**
- * Mark as full the lists of a player that these words have just filled:
+ * Mark as full the lists of a player that these words have just filled
+ * (one given already full was marked when it was saved: saveList()):
  * a list not marked before, holding one of `raised` (the words a play took
  * to `top`), with every word of it now at `top`. Returns how many: each is
  * marked once, ever, so its bonus is paid once. In use or kept from an
@@ -146,8 +147,13 @@ export type SaveHow = "new" | "same" | "new-unless-same";
  * and these words are a new one. Put right in place, the list in use keeps
  * its id and its words become these. A player with no list gets a new one
  * either way. Inside the caller's transaction, which holds the player's lock.
+ *
+ * A list whose words all stand at `top` once saved has nothing left to
+ * fill: it is marked full now (fillLists() marks, and pays, only a list a
+ * play fills), so a later miss and recovery is not paid as filling it. A
+ * list put right in place is the same list: a mark it has is kept.
  */
-export async function saveList(tx: Db, playerId: string, words: WordRow[], how: SaveHow): Promise<string> {
+export async function saveList(tx: Db, playerId: string, words: WordRow[], how: SaveHow, top: number): Promise<string> {
   const [current] = await tx.select({ id: spellingLists.id }).from(spellingLists).where(inUse(playerId));
   let inPlace = how === "same";
   if (current && how === "new-unless-same") {
@@ -163,6 +169,17 @@ export async function saveList(tx: Db, playerId: string, words: WordRow[], how: 
     [{ id }] = await tx.insert(spellingLists).values({ playerId }).returning({ id: spellingLists.id });
   }
   await tx.insert(spellingWords).values(words.map((w, position) => ({ listId: id, position, ...w })));
+  const [below] = await tx
+    .select({ word: spellingWords.word })
+    .from(spellingWords)
+    .leftJoin(spellingProgress, and(eq(spellingProgress.playerId, playerId), eq(spellingProgress.word, spellingWords.word)))
+    .where(and(eq(spellingWords.listId, id), sql`coalesce(${spellingProgress.rung}, 0) < ${top}`))
+    .limit(1);
+  if (!below)
+    await tx
+      .update(spellingLists)
+      .set({ fullAt: sql`now()` })
+      .where(and(eq(spellingLists.id, id), isNull(spellingLists.fullAt)));
   return id;
 }
 

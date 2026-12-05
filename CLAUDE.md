@@ -372,7 +372,8 @@ other rule here holds in both.
   player, and a guest has none. **A list filled is paid once**
   (`fillLists()`, `spelling_lists.full_at`, never unset): the play that
   takes its last word to the top adds `FULL_HIVE_BONUS` as a `hive` row,
-  and the first wins the Full Hive badge; honey only (a word at the top was
+  and the first wins the Full Hive badge; a list saved with nothing left to
+  fill is marked then and never paid (`saveList()`); honey only (a word at the top was
   typed right from hearing). It will not start with the sound off, nor
   without a list.
 - **A cabinet's scene is only something to see** (Sight Word Sprint's

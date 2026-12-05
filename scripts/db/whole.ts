@@ -32,7 +32,7 @@ export interface ArcadeExport {
     badges: { badge: string; at: string }[];
     ticketLedger: { change: number; reason: string; note: string | null; at: string }[];
     prizesHandedOver: { prize: string; cost: number; at: string }[];
-    /** Spelling Hive: every list a grown-up gave them, in use (`retiredAt` null) or kept from an earlier week, and how far each word has been taken. The spoken clips are not here: they are made from these words. */
+    /** Spelling Hive: every list a grown-up gave them, in use (`retiredAt` null) or kept from an earlier week (`filledAt`: when every word of it, as it was then, first stood at the top), and how far each word has been taken. The spoken clips are not here: they are made from these words. */
     spellingLists: { startedAt: string; retiredAt: string | null; filledAt: string | null; words: { word: string; sentence: string | null }[] }[];
     spellingWords: { word: string; rung: number; writtenByHand: boolean; at: string }[];
     plays: {

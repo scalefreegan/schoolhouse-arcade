@@ -826,7 +826,10 @@ wins the Full Hive badge (25 more). A list is marked full once and for
 good: a word that steps down later does not earn it again. Both rest on
 honey (a word typed right from hearing, judged by the server), never on
 wax (the child's own word that they wrote it). A list given with every
-word already at the top has nothing left to fill, and pays nothing.
+word already at the top has nothing left to fill: it is marked full as it
+is saved and never pays, whatever is missed and won back later (it does
+count as a full list for the badge). A list put right in place is the same
+list: once paid, it is not paid again for a word added to it.
 
 ### A guest
 

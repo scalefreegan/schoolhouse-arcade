@@ -11,12 +11,12 @@ import { useArcade } from "../../state.tsx";
 import { Cabinet, type CabinetGame } from "../Cabinet.tsx";
 import type { GameProps } from "../index.ts";
 import { NeedsSound } from "../NeedsSound.tsx";
-
-/** The clips that say the letters' names (shared/spellinghive/letters.ts). */
-const LETTER_URLS = LETTERS.flatMap((l) => letterUrl(l) ?? []);
 import { Comb } from "./Hive.tsx";
 import { guestHive, hiveOf, type HiveWord } from "./words.ts";
 import { RoundScreen } from "./Round.tsx";
+
+/** The clips that say the letters' names (shared/spellinghive/letters.ts). */
+const LETTER_URLS = LETTERS.flatMap((l) => letterUrl(l) ?? []);
 
 const GAME: CabinetGame = {
   id: "spelling-hive",

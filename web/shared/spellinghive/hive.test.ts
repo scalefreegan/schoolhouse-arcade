@@ -245,6 +245,15 @@ test("a round, event by event: a word comes, tiles go to the first empty place a
       assert.equal(advance(s, { type: "take", place: first }), s);
       assert.equal(advance(s, { type: "place", tile: 99 }), s);
     }
+    // A tile the word has no room for changes nothing, and so is not said either (Round.tsx asks the session): on Fill it some places are shown, and stay "empty of a tile" for good.
+    if (ask.kind === "fill") {
+      let full = s;
+      ask.tray.forEach((_, tile) => (full = advance(full, { type: "place", tile })));
+      assert.equal(lettersOf(full).every((c) => c !== null), true);
+      const spare = ask.tray.findIndex((_, n) => !full.placed.includes(n));
+      assert.ok(spare >= 0 && full.placed.includes(null), "two tiles too many, and the shown places hold no tile");
+      assert.equal(advance(full, { type: "place", tile: spare }), full);
+    }
     // The second word is missed; the others are made right.
     const wrong = i === 1;
     s = make(s, wrong ? [...ask.word].reverse().join("") : ask.word);

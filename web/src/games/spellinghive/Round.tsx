@@ -190,10 +190,14 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
     const url = letter ? letterUrl(letter) : null;
     if (url) void say([url]);
   };
-  /** Put a tile in the word, or type a letter: said only if the session will take it. */
+  /**
+   * Put a tile in the word, or type a letter: said only if the session
+   * takes it. The session itself is asked (it hands back the same round
+   * when an event changes nothing), so the two cannot disagree.
+   */
   const put = (ev: { type: "place"; tile: number } | { type: "key"; letter: string }) => {
-    if (s.phase !== "ask" || !ask) return;
-    if (ev.type === "place" ? !s.placed.includes(ev.tile) && s.placed.includes(null) : s.typed.length < MADE_MAX) sayLetter(ev.type === "place" ? ask.tray[ev.tile] : ev.letter);
+    if (!ask || advance(s, ev) === s) return;
+    sayLetter(ev.type === "place" ? ask.tray[ev.tile] : ev.letter);
     send(ev);
   };
   const place = (tile: number) => {

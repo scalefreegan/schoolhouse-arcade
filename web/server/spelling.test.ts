@@ -357,3 +357,36 @@ test("hearing words counts in the arcade's day of new clips, and is refused past
   assert.equal((await hearIt({ word: "moon" })).status, 200, "held already: nothing new to count");
   assert.equal((await hearIt({ word: "soon" })).status, 429);
 });
+
+test("a list has a name: numbered in the order a player was given them unless a grown-up types one", async (t) => {
+  const { home, join, save, read, query } = await arcade(t);
+  const [pip, max] = [await join(home, "PIP"), await join(home, "MAX")];
+  const name = async (id: string) => (await read(home)).body.lists[id].name;
+  await save(home, { playerIds: [pip], words: WEEK, fresh: false });
+  assert.equal(await name(pip), "Spelling List 1");
+  // Put right in place with no name sent: it keeps the one it has. With one: renamed.
+  await save(home, { playerIds: [pip], words: WEEK, fresh: false });
+  assert.equal(await name(pip), "Spelling List 1");
+  await save(home, { playerIds: [pip], words: WEEK, fresh: false, name: "  Unit 3:  -nk " });
+  assert.equal(await name(pip), "Unit 3: -nk");
+  // A new week is numbered by how many lists the player has had; a name typed for it is kept.
+  await save(home, { playerIds: [pip], words: WEEK, fresh: true });
+  assert.equal(await name(pip), "Spelling List 2");
+  await save(home, { playerIds: [pip, max], words: [{ word: "ship" }, { word: "fish" }, { word: "dish" }], fresh: true, name: "Unit 4" });
+  assert.deepEqual([await name(pip), await name(max)], ["Unit 4", "Unit 4"]);
+  // Given to both with no name: each is numbered in their own order.
+  await save(home, { playerIds: [pip, max], words: [{ word: "moon" }, { word: "soon" }, { word: "noon" }], fresh: true });
+  assert.deepEqual([await name(pip), await name(max)], ["Spelling List 4", "Spelling List 2"]);
+  assert.deepEqual(await query(`select name from spelling_lists where player_id = $1 order by created_at, retired_at nulls last`, [pip]), [{ name: "Unit 3: -nk" }, { name: "Spelling List 2" }, { name: "Unit 4" }, { name: "Spelling List 4" }]);
+  // Put right in place and given to another too, no name sent: each keeps or gets their own.
+  await save(home, { playerIds: [pip, max], words: [{ word: "moon" }, { word: "soon" }, { word: "room" }], fresh: false });
+  assert.deepEqual([await name(pip), await name(max)], ["Spelling List 4", "Spelling List 3"]);
+  // A typed name cleared (sent empty) is numbered again: the list in use is the player's newest.
+  await save(home, { playerIds: [pip], words: WEEK, fresh: false, name: "Unit 5" });
+  assert.equal(await name(pip), "Unit 5");
+  await save(home, { playerIds: [pip], words: WEEK, fresh: false, name: "  " });
+  assert.equal(await name(pip), "Spelling List 4");
+  // A name that may not be kept is refused, and nothing changes.
+  assert.equal((await save(home, { playerIds: [pip], words: WEEK, fresh: false, name: "<b>" })).status, 400);
+  assert.equal(await name(pip), "Spelling List 4");
+});

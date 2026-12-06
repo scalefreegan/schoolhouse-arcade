@@ -272,6 +272,8 @@ export interface SpellingWord {
   sealed: boolean;
 }
 export interface SpellingList {
+  /** What a grown-up called it, or "Spelling List 3". */
+  name: string;
   startedAt: string;
   words: SpellingWord[];
 }
@@ -315,6 +317,8 @@ export interface SaveSpellingRequest {
   words: { word: string; kind?: WordKind; sentence?: string | null }[];
   /** Start a new week: the list in use is kept as an old one. Otherwise it is put right in place. */
   fresh: boolean;
+  /** What to call it. Not sent (or null): a new list is numbered ("Spelling List 3"), one put right in place keeps its name. Empty: numbered, either way. */
+  name?: string | null;
 }
 
 /** POST /api/grownup/redeem (needs the PIN) */

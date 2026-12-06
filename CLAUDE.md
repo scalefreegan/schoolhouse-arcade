@@ -50,7 +50,7 @@ web/shared/wordfamilies/words.ts  Word Families: the endings (families), every w
 web/shared/wordfamilies/rules.ts  its one game (build), an answer as text, faultOf() (a fair tray), and settle()
 web/shared/wordfamilies/pick.ts   a round's two families and eight words, and each word's tray
 web/shared/wordfamilies/session.ts a round as events: next, pick, pause (the screen's reducer); PACE, REVEAL_WAIT_MS
-web/shared/spellinghive/list.ts  Spelling Hive: what a spelling list may be (cleanList(), wordsFrom()), a word's kind (core or trick), what is said for a word, the ladder's rungs
+web/shared/spellinghive/list.ts  Spelling Hive: what a spelling list may be (cleanList(), wordsFrom()), its name (cleanListName(), defaultListName()), a word's kind (core or trick), what is said for a word, the ladder's rungs
 web/shared/spellinghive/rules.ts  its four games (practice, test, write, review), an answer as text (the rung and the letters made), climb() (the ladder), the sample list, and settle(): a play judged against a list handed in
 web/shared/spellinghive/pick.ts   a round's words (Practice: up to eight, those still climbing first; the Test: all; Write it: up to eight, full cells without wax first; Review: as Practice, of the words from before) and what each rung shows (askFor(): letters shown, tiles)
 web/shared/spellinghive/session.ts a round as events: next, place, take, key, back, ink, seal, go, pause (the screen's reducer); PACE, REVEAL_WAIT_MS

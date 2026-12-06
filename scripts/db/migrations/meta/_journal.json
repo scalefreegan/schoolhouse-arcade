@@ -99,6 +99,13 @@
       "when": 1796574023088,
       "tag": "0013_spelling_word_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796576771599,
+      "tag": "0014_spelling_list_name",
+      "breakpoints": true
     }
   ]
 }

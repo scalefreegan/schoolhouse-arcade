@@ -696,6 +696,13 @@ apostrophes yet), each with an optional sentence of up to 80 characters
 is dropped. The same list can be given to several players at once: a list
 is a player's own, so siblings may differ and a class can share.
 
+A list has a **name** (decided 2026-12-06), up to 40 characters. Left
+empty, a new list is numbered in the order the player was given them:
+"Spelling List 1", "Spelling List 2". A list put right in place keeps its
+name, and a name cleared there is numbered again; *Save as a new week*
+under the old name is numbered afresh; anyone else given the list is
+numbered in their own order unless a name was typed.
+
 A word is a **core word** or a **trick word**, as a school's sheet has them
 (decided 2026-12-06): a core word follows the week's pattern, a trick word
 does not sound out and is learned by heart. Each kind is typed in its own

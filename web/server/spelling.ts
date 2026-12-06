@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { MAX_PLAYERS } from "../shared/roster.ts";
-import { cleanList, cleanSentence, cleanWord } from "../shared/spellinghive/list.ts";
+import { cleanList, cleanListName, cleanSentence, cleanWord } from "../shared/spellinghive/list.ts";
 import { TOP_RUNG } from "../shared/spellinghive/list.ts";
 import { FULL_HIVE_BONUS, REVIEW_POOL, WRITE_PAY, WRITE_REST_MS, climbed, parseAnswer, sealedBy, type HiveGiven } from "../shared/spellinghive/rules.ts";
 import type { GrownupSpellingReply, HearSpellingReply, HearSpellingRequest, HiveReply, SaveSpellingRequest, SpellingList, SpellingTest } from "../shared/wire.ts";
@@ -23,7 +23,7 @@ import { clipKey, makeClips, speechReady, type ToSay } from "./speech.ts";
 // and, behind the PIN (web/server/grownup.ts hands these on):
 //   GET /api/grownup/spelling        every player's list in use, and how far each word has been taken
 //   POST /api/grownup/spelling/say   have one word (and its sentence) said before its list is saved { word, sentence? }
-//   PUT /api/grownup/spelling        give players a list { playerIds, words: [{ word, kind?, sentence? }], fresh }
+//   PUT /api/grownup/spelling        give players a list { playerIds, words: [{ word, kind?, sentence? }], fresh, name? }
 //
 // Saving a list is what makes its clips: each word and sentence the arcade
 // has not had said before is sent to the voice (speech.ts) first, and the
@@ -35,7 +35,7 @@ import { clipKey, makeClips, speechReady, type ToSay } from "./speech.ts";
 export const CLIPS_PER_DAY = 400;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const toList = (l: HiveList): SpellingList => ({ startedAt: l.createdAt.toISOString(), words: l.words });
+const toList = (l: HiveList): SpellingList => ({ name: l.name, startedAt: l.createdAt.toISOString(), words: l.words });
 
 export async function grownupSpelling(db: Db, arcadeId: string): Promise<GrownupSpellingReply> {
   const [lists, latest] = [await listsIn(db, arcadeId), await latestIn(db, arcadeId, "spelling-hive", "test")];
@@ -96,6 +96,8 @@ export async function saveSpelling(db: Db, arcadeId: string, body: Partial<SaveS
   for (const id of playerIds) if (!isUuid(id) || !here.has(id)) throw new HttpError(404, "no such player");
   const list = cleanList(body.words);
   if (typeof list === "string") throw new HttpError(400, list);
+  const name = cleanListName(body.name);
+  if (name === false) throw new HttpError(400, "A list's name is up to 40 letters, digits and plain marks.");
 
   const rows: WordRow[] = [];
   const say = new Map<string, ToSay>();
@@ -130,7 +132,7 @@ export async function saveSpelling(db: Db, arcadeId: string, body: Partial<SaveS
     // Always in one order, so two saves for the same players cannot wait on each other.
     for (const playerId of [...playerIds].sort()) {
       if (!(await lockPlayer(tx, arcadeId, playerId))) throw new HttpError(404, "no such player");
-      await saveList(tx, playerId, rows, body.fresh === true ? "new" : playerId === edited ? "same" : "new-unless-same", TOP_RUNG);
+      await saveList(tx, playerId, rows, body.fresh === true ? "new" : playerId === edited ? "same" : "new-unless-same", TOP_RUNG, name, typeof body.name === "string" && name === null);
     }
     await dropUnsaidClips(tx, arcadeId);
   });

@@ -70,7 +70,7 @@ export const PRIVACY: LegalDoc = {
       title: "What is kept about a child",
       body: [
         "What a grown-up or the child types and what the child plays:",
-        ["a first name or nickname, and the character and colour they chose", "each round played: the game, the level, the score, and each question with the answer given and how long it took", "stars, badges and tickets earned, and tickets spent", "prizes a grown-up put on the shelf, and prizes handed over", "spelling words and sentences a grown-up typed for them (and whether each is a core word or a trick word), the name given to each list, the recordings of those words being said, and how far each word has been learned"],
+        ["a first name or nickname, and the character and colour they chose", "each round played: the game, the level, the score, and each question with the answer given and how long it took", "stars, badges and tickets earned, and tickets spent", "prizes a grown-up put on the shelf, and prizes handed over", "spelling words and sentences a grown-up typed for them (and whether each is a core word or a trick word), the name given to each list, the recordings of those sentences being said (a single word is recorded once for every arcade, and that recording says nothing of who typed it), and how far each word has been learned"],
         "Please use a first name or a nickname, never a full name, and put no name in a spelling list.",
       ],
     },
@@ -102,7 +102,7 @@ export const PRIVACY: LegalDoc = {
       title: "See it, take it, delete it",
       body: [
         "Everything is behind the Grown-ups button (the gear) and the arcade's PIN:",
-        ["Family, Download a copy: everything the arcade holds, as one file", "Players: change a name or a character, or retire a player", "Spelling: change a list; a word or sentence taken out has its recording deleted once no list in the arcade says it, this week or an earlier one", "Family, Delete this arcade (its owner): every player, play, ticket, badge, prize, spelling list and recording, and every grown-up's link to it, for good"],
+        ["Family, Download a copy: everything the arcade holds, as one file", "Players: change a name or a character, or retire a player", "Spelling: change a list; a sentence taken out has its recording deleted once no list in the arcade says it, this week or an earlier one. The recording of a single word is not yours alone: it holds only the word (ship), is shared by every arcade whose lists have that word, and is kept", "Family, Delete this arcade (its owner): every player, play, ticket, badge, prize, spelling list and sentence recording, and every grown-up's link to it, for good"],
         `To delete your sign-in itself, or one child's records without deleting the arcade, or to ask anything else, write to ${SUPPORT_EMAIL}.`,
       ],
     },

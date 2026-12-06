@@ -79,6 +79,7 @@ web/server/testhttp.ts   call a route handler without a socket (tests)
 web/src/App.tsx          the routes: title, players, the floor, a game
 web/src/state.tsx        ArcadeProvider: the players, who is playing, the sound switch; GuestArcadeProvider
 web/src/guest.ts         the guest of this visit (in page memory only): their character and stars
+web/src/sharedlist.ts    a shared spelling list's link (#/list/<token>): kept on the device until Grown-ups, Spelling offers it
 web/src/auth.ts          the browser's sign-in (Supabase, kept on the device), which arcade, sign out
 web/src/AuthGate.tsx     the door when sign-in is on: signed out, an invite to answer, no arcade, no PIN yet, in
 web/src/signed.ts        past the door: the grown-up's arcades, the one in use, switching (useSigned)
@@ -142,7 +143,14 @@ follows these, and replaces the Mac-only rules as it lands:
   or lists players or prizes, or reads across players, takes the arcade id;
   a player's own rows are reached only through a player found in it.
   (Built: `arcadeOf()` returns Home with sign-in off, the signed-in
-  grown-up's arcade with it on.)
+  grown-up's arcade with it on.) **The one read that crosses arcades is a
+  spelling list shared by link** (`spelling_shares`, `sharedList()`): the
+  token, which a grown-up of the list's arcade made behind the PIN and can
+  delete, lets a grown-up of any arcade, behind their own PIN, read the
+  list's name, words and sentences and take a copy for their own players
+  (`importSpelling()`: checked again as a typed list is; its sentences'
+  clips copied, never said again). Nothing of the player, the arcade or a
+  grown-up is read through it, and nothing is ever written across.
 - **Only grown-ups sign in** (Supabase Auth: Google, or an emailed
   code or link); the server checks the session on every route. Our tables hold a
   grown-up's user id, never an email or password. A child is a first name

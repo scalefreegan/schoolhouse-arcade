@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { legalPath } from "../shared/legal.ts";
+import { takeSharedListFromAddress } from "./sharedlist.ts";
 
 // Hash routing: the app is one page served by the dev server, and a hash
 // route survives a reload and a home-screen relaunch without any server
@@ -11,6 +12,7 @@ import { legalPath } from "../shared/legal.ts";
 //   #/play/<game>   a game (ids in shared/games.ts)
 //   #/prizes        the Prize Counter: tickets, the shelf, badges
 //   #/grownups      behind the PIN: prizes, tickets by hand, players
+//   #/list/<token>  a shared spelling list's link: kept (sharedlist.ts), then #/grownups
 //   #/privacy       what is kept, and what is not (shared/legal.ts)
 //   #/terms         the terms
 // The last two also answer at /privacy and /terms: a link from outside
@@ -31,8 +33,15 @@ function parse(hash: string): Route {
 const plain = legalPath(window.location.pathname);
 if (plain) window.history.replaceState(null, "", `/${href(plain)}`);
 
+// A shared spelling list's link (#/list/<token>) is kept and becomes
+// #/grownups, where it is offered: at the start, and when one is opened in
+// a tab already open (before any useRoute listener reads the address).
+takeSharedListFromAddress();
 // A new route starts at the top: once, here, before any useRoute listener.
-window.addEventListener("hashchange", () => window.scrollTo(0, 0));
+window.addEventListener("hashchange", () => {
+  takeSharedListFromAddress();
+  window.scrollTo(0, 0);
+});
 
 export function useRoute(): Route {
   const [route, setRoute] = useState(() => parse(window.location.hash));

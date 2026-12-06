@@ -703,6 +703,17 @@ name, and a name cleared there is numbered again; *Save as a new week*
 under the old name is numbered afresh; anyone else given the list is
 numbered in their own order unless a name was typed.
 
+A list can be **shared by link** (decided 2026-12-06), with a grown-up of
+any other arcade: *Share* on a player's list gives a link to send. Opened
+signed in, it takes the other grown-up to Grown-ups, where (behind their
+PIN) they see the list's name, words and sentences and pick which of their
+players get it; a link can also be pasted there. They get a copy as the
+list is then: later changes to either do not reach the other, and opening
+the link again gives the list as it is now. Nothing about the player, the
+arcade or the grown-up goes with it. *Stop sharing* makes the link lead
+nowhere. A copy costs nothing of the voice: words are the whole site's and
+the sentences' recordings are copied.
+
 A word is a **core word** or a **trick word**, as a school's sheet has them
 (decided 2026-12-06): a core word follows the week's pattern, a trick word
 does not sound out and is learned by heart. Each kind is typed in its own

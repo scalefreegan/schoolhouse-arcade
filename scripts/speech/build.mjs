@@ -44,7 +44,7 @@ import { fileURLToPath } from "node:url";
 import { SPEECH_DIR as RHYME_DIR, WORDS as RHYME_WORDS, ownClips } from "../../web/shared/rhymetime/words.ts";
 import { SPEECH_DIR as SIGHT_DIR, WORDS as SIGHT_WORDS, allClips as sightClips, sightClip } from "../../web/shared/sightwords/words.ts";
 import { SOUNDS, SPEECH_DIR, TILE_SOUND, WORDS, allClips, slowClip, soundClip, wordClip } from "../../web/shared/soundmachine/words.ts";
-import { LETTERS, OWN_SOUNDS, SPEECH_DIR as HIVE_DIR, allClips as hiveClips, letterClip, soundClip as hiveSoundClip } from "../../web/shared/spellinghive/letters.ts";
+import { LETTERS, SPEECH_DIR as HIVE_DIR, allClips as hiveClips, letterClip } from "../../web/shared/spellinghive/letters.ts";
 import { FAMILIES, SPEECH_DIR as FAMILY_DIR, ownClips as familyClips, ownWords as familyWords, rimeClip } from "../../web/shared/wordfamilies/words.ts";
 import { RATE, finish, measure, pcmOfS16, pcmOfWav, s16Of } from "./audio.mjs";
 
@@ -220,28 +220,9 @@ const LETTER_NAME_IPA = {
   n: "ˈɛn", o: "ˈoʊ", p: "ˈpi", q: "ˈkju", r: "ˈɑɹ", s: "ˈɛs", t: "ˈti", u: "ˈju", v: "ˈvi", w: "ˈdʌbəlju", x: "ˈɛks", y: "ˈwaɪ", z: "ˈzi",
 };
 
-/** Spelling Hive's own sounds: the letters Sound Machine has no sound for, and qu. Asked for and cut as SOUND_RECIPES' are. */
-const HIVE_SOUND_RECIPES = {
-  // Voiced stops, as b, d and g.
-  j: { say: () => ipa("dʒ" + CARRIER, "juh"), post: { cut: "voiced-stop", keepVoicedMs: 110, levelDb: LEVEL.voiced } },
-  // qu is k and w run together: the burst, and the w up to the start of a vowel.
-  qu: { say: () => ipa("kw" + CARRIER, "quh"), post: { cut: "voiced-stop", keepVoicedMs: 110, levelDb: LEVEL.voiced } },
-  // Sounds that hum, as m and w.
-  v: { say: () => rate(-50, ipa("v", "v")), post: { cut: "all", holdMs: HOLD.hum, levelDb: LEVEL.voiced, fadeInMs: 20, fadeOutMs: 70 } },
-  z: { say: () => rate(-50, ipa("z", "z")), post: { cut: "all", holdMs: HOLD.hum, levelDb: LEVEL.voiced, fadeInMs: 20, fadeOutMs: 70 } },
-  y: { say: () => rate(-50, ipa("j", "y")), post: { cut: "all", holdMs: HOLD.hum, levelDb: LEVEL.voiced, fadeInMs: 20, fadeOutMs: 70 } },
-  // x is k and s: after the carrier vowel, from where the voice stops. Not held: it is two sounds.
-  x: { say: () => rate(-50, ipa(CARRIER + "ks", "ux")), post: { cut: "after-voice", levelDb: LEVEL.hiss } },
-};
-
-/** Spelling Hive's own clips: each letter's name (`letter` is what --verify holds the clip to), and its own sounds. */
+/** Spelling Hive's own clips: each letter's name. `letter` is what --verify holds the clip to. */
 function spellingHiveRecipes() {
   const out = {};
-  for (const unit of OWN_SOUNDS) {
-    const r = HIVE_SOUND_RECIPES[unit];
-    if (!r) throw new Error(`no recipe for the sound "${unit}" (scripts/speech/build.mjs HIVE_SOUND_RECIPES)`);
-    out[hiveSoundClip(unit)] = { kind: "letter-sound", unit, provider: "azure", voice: VOICE, ssml: speak(r.say()), post: { ...FADES[r.post.cut], ...r.post } };
-  }
   for (const letter of LETTERS) {
     const ph = LETTER_NAME_IPA[letter];
     if (!ph) throw new Error(`no name for the letter "${letter}" (scripts/speech/build.mjs LETTER_NAME_IPA)`);
@@ -542,10 +523,6 @@ async function verify({ only, match }) {
       if (!guesses.some((g) => LETTER_HEARD[entry.letter].includes(g.replace(/[^a-z ]/g, "")))) flags.push(`heard as "${said}", not the letter ${entry.letter}`);
       if (m.soundMs < 120 || m.soundMs > 1200) flags.push("an odd length for a letter's name");
       if (m.voicedMs < 60) flags.push("a letter's name with no voice in it");
-    } else if (entry.kind === "letter-sound") {
-      // One of Spelling Hive's own sounds: not a letter's name, and something there of a sound's length.
-      if (LETTER_NAMES.includes(said) && said !== "") flags.push(`heard as "${said}", which could be a letter's name`);
-      if (m.soundMs < 40 || m.soundMs > 1000) flags.push("an odd length for a sound");
     } else {
       const s = held.get(clip);
       if (LETTER_NAMES.includes(said) && said !== "") flags.push(`heard as "${said}", which could be a letter's name`);

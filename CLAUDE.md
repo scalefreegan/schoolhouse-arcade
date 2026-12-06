@@ -50,6 +50,7 @@ web/shared/wordfamilies/words.ts  Word Families: the endings (families), every w
 web/shared/wordfamilies/rules.ts  its one game (build), an answer as text, faultOf() (a fair tray), and settle()
 web/shared/wordfamilies/pick.ts   a round's two families and eight words, and each word's tray
 web/shared/wordfamilies/session.ts a round as events: next, pick, pause (the screen's reducer); PACE, REVEAL_WAIT_MS
+web/shared/spellinghive/letters.ts  Spelling Hive's letters: each one's clip (its name, said as it is put in a word)
 web/shared/spellinghive/list.ts  Spelling Hive: what a spelling list may be (cleanList(), wordsFrom()), its name (cleanListName(), defaultListName()), a word's kind (core or trick), what is said for a word, the ladder's rungs
 web/shared/spellinghive/rules.ts  its four games (practice, test, write, review), an answer as text (the rung and the letters made), climb() (the ladder), the sample list, and settle(): a play judged against a list handed in
 web/shared/spellinghive/pick.ts   a round's words (Practice: up to eight, those still climbing first; the Test: all; Write it: up to eight, full cells without wax first; Review: as Practice, of the words from before) and what each rung shows (askFor(): letters shown, tiles)
@@ -102,7 +103,7 @@ web/src/sprites/Sprite.tsx  <Sprite> and <AvatarSprite>
 web/src/sprites/facing.ts  looksLeft(): a character drawn looking left, turned where it walks or runs right
 web/src/sound.ts         every beep, synthesised, and the one audio context (woken on a tap, remade if it will not wake)
 web/src/speech.ts        spoken clips: preload(), say(), hush(), speaking(); plays through sound.ts's context
-web/public/speech/       sound-machine/, rhyme-time/, sight-word-sprint/ and word-families/: the clips and a manifest each (generated, committed)
+web/public/speech/       sound-machine/, rhyme-time/, sight-word-sprint/, word-families/ and spelling-hive/ (the letters' names): the clips and a manifest each (generated, committed)
 scripts/speech/          npm run speech:build: makes the clips (Azure text-to-speech; needs a key in the environment)
 web/src/index.css        the tokens and the pixel-box classes (.panel, .btn, .pick, .field)
 scripts/db/schema.ts     the whole schema (Drizzle)
@@ -307,6 +308,7 @@ other rule here holds in both.
   `web/shared/rhymetime/words.ts` (its others are Sound Machine's clips),
   and Sight Word Sprint's in `web/shared/sightwords/words.ts`,
   and Word Families' endings and own words in `web/shared/wordfamilies/words.ts`,
+  and Spelling Hive's letter names in `web/shared/spellinghive/letters.ts`,
   and records each recipe in the manifest. The key lives only in the environment; the app at run time
   fetches static files and calls nowhere. (The one exception is a spelling list, below.) Read never says the whole word
   before the answer, plain or slow. Sound Machine and Rhyme Time will not
@@ -403,7 +405,10 @@ other rule here holds in both.
   (`spelling_words.kind`, `KINDS` in `list.ts`; a list from before is all
   core): the kind is which group a grown-up types and reads it in, and a
   mark on the child's screen. Nothing is asked, judged, paid or moved
-  differently by it. It will not start with the sound off, nor
+  differently by it. **A letter put in a word is said by its name**
+  (`letters.ts`: a tile tapped, a key pressed; names, not sounds, since a
+  name is true in any word): static clips, asked for before a round and
+  never waited on; it says nothing of whether the letter is right. It will not start with the sound off, nor
   without a list.
 - **A cabinet's scene is only something to see** (Sight Word Sprint's
   runner, Word Families' house, Spelling Hive's comb, Rhyme Time's stage, Sound Machine's line,
@@ -464,7 +469,7 @@ npm test                    # node --test: shared rules, routes, database (PGlit
 npm run typecheck && npm run lint
 npm run db:generate -- --name <what_changed>   # after editing scripts/db/schema.ts; commit the SQL
 npm run pin:reset           # forget the grown-up PIN
-npm run speech:build        # make the missing clips of Sound Machine, Rhyme Time, Sight Word Sprint and Word Families (AZURE_SPEECH_KEY and _REGION in the environment; ffmpeg)
+npm run speech:build        # make the missing clips of Sound Machine, Rhyme Time, Sight Word Sprint, Word Families and Spelling Hive's letters (AZURE_SPEECH_KEY and _REGION in the environment; ffmpeg)
 npm run speech:check        # every clip is there (no key, no network)
 ```
 `ARCADE_LOCAL_ONLY=1 npm run dev` keeps the server to this machine.

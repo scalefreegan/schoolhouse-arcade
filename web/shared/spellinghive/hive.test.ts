@@ -10,6 +10,7 @@ import type { AnswerInput } from "../play.ts";
 import { RuleError } from "../play.ts";
 import { RULES } from "../rules.ts";
 import { sayUrl, wordById } from "../sightwords/words.ts";
+import { LETTERS, SPEECH_DIR, allClips, letterClip, letterUrl } from "./letters.ts";
 import { LIST_MAX, RUNGS, TOP_RUNG, WORD_MAX, cleanWord, type Rung } from "./list.ts";
 import { askFor, blanksFor, roundPlan, testPlan, writePlan } from "./pick.ts";
 import { FULL_HIVE_BONUS, REVIEW_POOL, KIND_CODE, MADE_MAX, MIN_ANSWER_MS, ROUND_WORDS, SAMPLE_WORDS, WRITE_PAY, answerText, climb, climbed, kindAt, mayAsk, parseAnswer, pay, roundLength, sealedBy, settle, starsFor } from "./rules.ts";
@@ -31,6 +32,18 @@ test("the game is listed, live, with rules; its ids are the ones stored on plays
     assert.equal(cleanWord(w), w);
     assert.ok(fs.existsSync(new URL(`../../public${sayUrl(wordById(w)!)}`, import.meta.url)), `${w} has a clip`);
   }
+});
+
+test("every letter a word may hold has a clip that says its name; what is not a letter has none", () => {
+  assert.equal(LETTERS.join(""), "abcdefghijklmnopqrstuvwxyz");
+  const manifest = JSON.parse(fs.readFileSync(new URL(`../../public/${SPEECH_DIR}/manifest.json`, import.meta.url), "utf8")) as { clips: Record<string, { kind: string; letter: string }> };
+  assert.deepEqual(Object.keys(manifest.clips).sort(), allClips().sort());
+  for (const letter of LETTERS) {
+    assert.ok(fs.statSync(new URL(`../../public${letterUrl(letter)}`, import.meta.url)).size > 1000, `${letter} has a clip`);
+    assert.deepEqual([manifest.clips[letterClip(letter)].kind, manifest.clips[letterClip(letter)].letter], ["letter", letter]);
+    assert.equal(cleanWord(letter.repeat(2)), letter.repeat(2), "and is a letter a word may hold");
+  }
+  for (const not of ["", "A", "ab", "1", "é", "-"]) assert.equal(letterUrl(not), null);
 });
 
 test("an answer is written as its rung and the letters made, and read back the same; anything else is not an answer", () => {

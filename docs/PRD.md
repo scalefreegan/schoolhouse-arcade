@@ -787,7 +787,11 @@ hard one is helped for longer. A word still climbing is asked before one
 at the top; a hive that is full is still played, every word typed. One try
 a word: tiles go to the first empty place and a tap takes one back, then
 OK. After a miss the word is shown spelled right, with what was made under
-it, and said.
+it, and said. Each letter put in the word (a tile tapped, a key pressed) is
+said by its name, as a word is spelled aloud: "ess, aitch, eye, pee". Names
+and not sounds, because the tiles are single letters and a name is true in
+any word (the h of ship, the gh of night); it says nothing of whether the
+letter is the right one. (Added 2026-12.)
 
 The server judges each answer against the player's own list (what was made
 is the word, or it is not) and moves the rungs in the play's own

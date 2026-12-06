@@ -128,7 +128,7 @@ test("a new week retires the list in use and keeps it, with its clips", async (t
   const { home, join, save, read, count, query } = await arcade(t);
   const pip = await join(home, "PIP");
   await save(home, { playerIds: [pip], words: WEEK, fresh: true });
-  await query(`insert into spelling_progress (player_id, word, rung) values ($1, 'there', 3)`, [pip]);
+  await query(`insert into spelling_progress (player_id, word, rung, ladder) values ($1, 'there', 3, 5)`, [pip]);
   const next = await save(home, { playerIds: [pip], words: [{ word: "there" }, { word: "ship" }, { word: "fish" }], fresh: true });
   assert.equal(next.status, 200);
   assert.deepEqual(next.body.lists[pip].words.map((w) => [w.word, w.rung]), [["there", 3], ["ship", 0], ["fish", 0]], "a word that comes back keeps its place on the ladder");

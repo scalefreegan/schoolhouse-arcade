@@ -35,6 +35,16 @@ export const SAY_DELAY_MS = 250;
  */
 export const REVEAL_WAIT_MS = 4_000;
 
+/**
+ * Look, then type: how long a word is up to be looked at before it is
+ * hidden (ms), longer for a longer word. It is word time like any other
+ * (the word is waiting), and no wait the round adds: a letter typed hides
+ * the word at once.
+ */
+export const LOOK_MS = 2_000;
+export const LOOK_LETTER_MS = 250;
+export const lookMs = (word: string): number => LOOK_MS + LOOK_LETTER_MS * word.length;
+
 /** Whether the screen may move on from an answer: the word has been said, or REVEAL_WAIT_MS has passed since it went up. */
 export function revealDone(o: { said: boolean; shownAt: number; now: number }): boolean {
   return o.said || o.now - o.shownAt >= REVEAL_WAIT_MS;
@@ -59,8 +69,10 @@ export interface Session {
   ask: (RoundWord & Asked) | null;
   /** For each place in the word: which tile of the tray stands there (its index), or null. */
   placed: (number | null)[];
-  /** Spell it: the letters typed so far. */
+  /** Spell it, and Look: the letters typed so far. */
   typed: string;
+  /** Look: the word is up to be looked at. Once hidden it stays hidden. */
+  shown: boolean;
   /** Written by hand: there is ink on the pad. */
   inked: boolean;
   /** The answer on show was then written by hand too, and marked as matching. */
@@ -88,8 +100,10 @@ export type SessionEvent =
   | { type: "place"; tile: number }
   /** Take the tile out of this place, back to the tray. */
   | { type: "take"; place: number }
-  /** Spell it: type a letter; rub the last one out. */
+  /** Spell it, and Look: type a letter (which hides a word still up to be looked at); rub the last one out. */
   | { type: "key"; letter: string }
+  /** Look: the word has been up long enough. It is hidden, and stays so. */
+  | { type: "hide" }
   | { type: "back" }
   /** Written by hand: the pad has ink on it, or has been wiped. */
   | { type: "ink"; inked: boolean }
@@ -113,6 +127,7 @@ export function startSession(list: { word: string; rung: number; sealed?: boolea
     ask: null,
     placed: [],
     typed: "",
+    shown: false,
     inked: false,
     sealedNow: false,
     phase: "start",
@@ -130,7 +145,8 @@ export function waited(s: Session, now: number): number {
   return s.phase === "ask" ? s.held + Math.max(0, now - s.wordStart) : s.held;
 }
 
-const typedKind = (kind: Kind): boolean => kind === "spell";
+/** The kinds made on the keyboard: heard and typed, or looked at, hidden and typed. */
+export const typedKind = (kind: Kind): boolean => kind === "spell" || kind === "look";
 
 /** The letter in each place as it stands: shown, placed, typed, or null for a place still empty. */
 export function lettersOf(s: Session): (string | null)[] {
@@ -203,7 +219,7 @@ export function advance(s: Session, ev: SessionEvent): Session {
       if (s.answers.length >= s.plan.length) return { ...s, phase: "done", last: null, seq: s.seq + 1 };
       const word = s.plan[s.answers.length];
       const asked = askFor(word.word, word.kind, seeded(ev.seed));
-      return { ...s, ask: { ...word, ...asked }, placed: asked.fixed.map(() => null), typed: "", inked: false, sealedNow: false, last: null, held: 0, wordStart: ev.now, phase: "ask", seq: s.seq + 1 };
+      return { ...s, ask: { ...word, ...asked }, placed: asked.fixed.map(() => null), typed: "", shown: word.kind === "look", inked: false, sealedNow: false, last: null, held: 0, wordStart: ev.now, phase: "ask", seq: s.seq + 1 };
     }
 
     case "place": {
@@ -219,8 +235,10 @@ export function advance(s: Session, ev: SessionEvent): Session {
     }
     case "key": {
       if (s.phase !== "ask" || !ask || !typedKind(ask.kind) || !/^[a-z]$/.test(ev.letter) || s.typed.length >= MADE_MAX) return s;
-      return { ...s, typed: s.typed + ev.letter };
+      return { ...s, typed: s.typed + ev.letter, shown: false };
     }
+    case "hide":
+      return s.shown ? { ...s, shown: false } : s;
     case "back": {
       if (s.phase !== "ask" || !ask) return s;
       if (typedKind(ask.kind)) return s.typed ? { ...s, typed: s.typed.slice(0, -1) } : s;

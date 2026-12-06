@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useReducer, useRef, useState, type CSSProperties } from "react";
 import type { AnswerInput } from "../../../shared/play.ts";
 import { MADE_MAX, climb, parseAnswer, sealedBy } from "../../../shared/spellinghive/rules.ts";
-import { PACE, SAY_DELAY_MS, advance, lettersOf, madeOf, revealDone, sealable, startSession } from "../../../shared/spellinghive/session.ts";
+import { PACE, SAY_DELAY_MS, advance, lettersOf, lookMs, madeOf, revealDone, sealable, startSession, typedKind } from "../../../shared/spellinghive/session.ts";
 import type { Player } from "../../../shared/wire.ts";
 import { sfx } from "../../sound.ts";
 import { hush, say } from "../../speech.ts";
@@ -26,6 +26,8 @@ import type { HiveWord } from "./words.ts";
 //   copy   the word is written above; its letters, and two more, are tiles
 //   fill   some letters stand in their places; the missing ones are tiles
 //   fix    the word's own letters, mixed up, are tiles
+//   look   the word is written above for a few seconds (lookMs), then
+//          hidden, and typed from memory; a letter typed hides it at once
 //   spell  nothing to see: the word is heard and typed
 //   write  the word is written above; a pad to write it on by hand
 //
@@ -96,6 +98,9 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
         // said stops, then the word is said, once the screen has settled.
         hush();
         if (word) later(() => void sayWord(word), SAY_DELAY_MS);
+        // Look: the word goes once it has been up its time (again from the
+        // start after a pause, if it was still up: it is never brought back).
+        if (word && s.shown) later(() => send({ type: "hide" }), lookMs(word));
         break;
       case "right":
       case "wrong": {
@@ -157,7 +162,9 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
   const ask = s.ask;
   const judged = s.phase === "right" || s.phase === "wrong";
   const made = madeOf(s);
-  const typing = ask?.kind === "spell";
+  const typing = !!ask && typedKind(ask.kind);
+  /** Look: the word is up for a while, then hidden. */
+  const looking = ask?.kind === "look";
   const writing = ask?.kind === "write";
   /** The word just typed right may be written by hand too, to seal it. */
   const offer = sealable(s);
@@ -315,6 +322,12 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
               {(ask.kind === "copy" || writing) && !judged && (
                 <p className="sh-model sm-letter m-0" aria-label={`The word is ${ask.word}`}>
                   {ask.word}
+                </p>
+              )}
+              {/* Look: the word is there for a while (the bar under it runs down), then gone. Its room is kept, so nothing moves. */}
+              {looking && !judged && (
+                <p key={s.seq} className="sh-model sh-look sm-letter m-0" data-gone={!s.shown} aria-hidden={!s.shown} aria-label={s.shown ? `Look: the word is ${ask.word}` : undefined} style={{ "--look": `${lookMs(ask.word)}ms` } as CSSProperties}>
+                  {s.shown ? ask.word : "\u00a0".repeat(ask.word.length)}
                 </p>
               )}
             </div>

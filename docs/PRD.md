@@ -771,7 +771,14 @@ each time it is spelled right, and steps down one for a miss:
 2. **Fill it**: some letters are missing (one, two or three, by the word's
    length); tap them in from the missing ones and two more.
 3. **Fix it**: the word's own letters are mixed up; put them in order.
-4. **Spell it**: hear it, and type it with nothing shown, on a keyboard
+4. **Look, then type**: the word is shown and said, a bar under it runs
+   down for a few seconds (two, and a quarter more for each letter), then
+   the word is gone and is typed from memory. A letter typed hides it at
+   once, and it does not come back. (Added 2026-12: words already at
+   "Spell it" or full stayed there. A word on this rung may also be asked
+   as "Spell it", the harder ask: a screen loaded before the rung was added
+   does, and its round is taken.)
+5. **Spell it**: hear it, and type it with nothing shown, on a keyboard
    laid out as keyboards are. This is the test.
 
 A round is up to eight of the list's words (all of a shorter list), each

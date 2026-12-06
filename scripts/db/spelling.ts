@@ -6,9 +6,19 @@
 // Erasable TypeScript only, like schema.ts: `node --test` imports it as is.
 
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, notInArray, sql } from "drizzle-orm";
-import { PLAIN_KIND, cleanKind, defaultListName, type WordKind } from "../../web/shared/spellinghive/list.ts";
+import { LADDER, PLAIN_KIND, cleanKind, defaultListName, type WordKind } from "../../web/shared/spellinghive/list.ts";
 import type { Db } from "./players.ts";
 import { players, spellingClips, spellingLists, spellingProgress, spellingShares, spellingWordClips, spellingWords } from "./schema.ts";
+
+/**
+ * A word's rung as today's ladder counts it: the only way a rung is read.
+ * The ladder had four rungs (copy, fill, fix, spell) until "look" came
+ * between fix and spell: a row written on that ladder has its spell (3)
+ * and its top (4) one higher now, so no word lost a step it had climbed.
+ * Null where the word has no row (it stands at the bottom).
+ */
+export const rungNow = sql<number | null>`case when ${spellingProgress.ladder} < 5 and ${spellingProgress.rung} >= 3 then ${spellingProgress.rung} + 1 else ${spellingProgress.rung} end`.mapWith((v) => (v === null ? null : Number(v)));
+const below = (top: number) => sql`coalesce(${rungNow}, 0) < ${top}`;
 
 /** A word as it is kept: its spelling, its kind (core or trick: shared/spellinghive/list.ts), its sentence, and the clips that say them (spelling_clips.key). */
 export interface WordRow {
@@ -51,7 +61,7 @@ async function listsOf(db: Db, playerIds: string[]): Promise<Record<string, Hive
       sentence: spellingWords.sentence,
       clip: spellingWords.clip,
       sentenceClip: spellingWords.sentenceClip,
-      rung: spellingProgress.rung,
+      rung: rungNow,
       sealed: spellingProgress.sealed,
     })
     .from(spellingLists)
@@ -88,11 +98,11 @@ export async function listsIn(db: Db, arcadeId: string): Promise<Record<string, 
  */
 export async function oldWordsOf(db: Db, playerId: string, top: number, limit: number): Promise<HiveWord[]> {
   const rows = await db
-    .select({ word: spellingWords.word, kind: spellingWords.kind, sentence: spellingWords.sentence, clip: spellingWords.clip, sentenceClip: spellingWords.sentenceClip, rung: spellingProgress.rung, sealed: spellingProgress.sealed })
+    .select({ word: spellingWords.word, kind: spellingWords.kind, sentence: spellingWords.sentence, clip: spellingWords.clip, sentenceClip: spellingWords.sentenceClip, rung: rungNow, sealed: spellingProgress.sealed })
     .from(spellingLists)
     .innerJoin(spellingWords, eq(spellingWords.listId, spellingLists.id))
     .leftJoin(spellingProgress, and(eq(spellingProgress.playerId, spellingLists.playerId), eq(spellingProgress.word, spellingWords.word)))
-    .where(and(eq(spellingLists.playerId, playerId), isNotNull(spellingLists.retiredAt), sql`coalesce(${spellingProgress.rung}, 0) < ${top}`))
+    .where(and(eq(spellingLists.playerId, playerId), isNotNull(spellingLists.retiredAt), below(top)))
     .orderBy(desc(spellingLists.createdAt), desc(spellingLists.id), asc(spellingWords.position));
   if (!rows.length) return [];
   const now = await db.select({ word: spellingWords.word }).from(spellingWords).innerJoin(spellingLists, eq(spellingLists.id, spellingWords.listId)).where(inUse(playerId));
@@ -125,7 +135,7 @@ export async function fillLists(tx: Db, playerId: string, raised: string[], top:
     .selectDistinct({ id: spellingWords.listId })
     .from(spellingWords)
     .leftJoin(spellingProgress, and(eq(spellingProgress.playerId, playerId), eq(spellingProgress.word, spellingWords.word)))
-    .where(and(inArray(spellingWords.listId, ids), sql`coalesce(${spellingProgress.rung}, 0) < ${top}`));
+    .where(and(inArray(spellingWords.listId, ids), below(top)));
   const full = ids.filter((id) => !short.some((l) => l.id === id));
   if (!full.length) return 0;
   await tx
@@ -200,13 +210,13 @@ export async function saveList(tx: Db, playerId: string, words: WordRow[], how: 
       .returning({ id: spellingLists.id });
   }
   await tx.insert(spellingWords).values(words.map((w, position) => ({ listId: id, position, ...w })));
-  const [below] = await tx
+  const [short] = await tx
     .select({ word: spellingWords.word })
     .from(spellingWords)
     .leftJoin(spellingProgress, and(eq(spellingProgress.playerId, playerId), eq(spellingProgress.word, spellingWords.word)))
-    .where(and(eq(spellingWords.listId, id), sql`coalesce(${spellingProgress.rung}, 0) < ${top}`))
+    .where(and(eq(spellingWords.listId, id), below(top)))
     .limit(1);
-  if (!below)
+  if (!short)
     await tx
       .update(spellingLists)
       .set({ fullAt: sql`now()` })
@@ -287,12 +297,12 @@ export async function dropUnsaidClips(db: Db, arcadeId: string, before?: Date, s
  * the transaction of the play that moved them, which holds the player's lock.
  */
 export async function setRungs(tx: Db, playerId: string, rungs: Record<string, number>, sealed: string[] = []): Promise<void> {
-  const rows = Object.entries(rungs).map(([word, rung]) => ({ playerId, word, rung, sealed: sealed.includes(word) }));
+  const rows = Object.entries(rungs).map(([word, rung]) => ({ playerId, word, rung, ladder: LADDER, sealed: sealed.includes(word) }));
   if (!rows.length) return;
   await tx
     .insert(spellingProgress)
     .values(rows)
-    .onConflictDoUpdate({ target: [spellingProgress.playerId, spellingProgress.word], set: { rung: sql`excluded.rung`, sealed: sql`${spellingProgress.sealed} or excluded.sealed`, updatedAt: sql`now()` } });
+    .onConflictDoUpdate({ target: [spellingProgress.playerId, spellingProgress.word], set: { rung: sql`excluded.rung`, ladder: sql`excluded.ladder`, sealed: sql`${spellingProgress.sealed} or excluded.sealed`, updatedAt: sql`now()` } });
 }
 
 /** The share tokens of some lists, by list id: only those that are shared. */

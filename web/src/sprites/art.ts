@@ -2522,8 +2522,9 @@ export const ART = {
     },
   },
   // Spelling Hive: the cabinet's hive, and a cell of the comb. A cell's
-  // palette is how full it is: r0 (empty) to r4 (full), a band of honey for
-  // each rung its word has climbed; wax is a full cell capped (written by hand).
+  // palette is how full it is: r0 (empty) to r5 (full), a band of honey for
+  // each rung its word has climbed and a bright rim at the top; wax is a
+  // full cell capped (written by hand).
   hive: {
     rows: [
       "................",
@@ -2572,6 +2573,7 @@ export const ART = {
       r2: { o: "#c98a1a", a: "#ffb52e", b: "#ffd96a", c: "#241640", d: "#241640" },
       r3: { o: "#c98a1a", a: "#ffb52e", b: "#ffb52e", c: "#ffd96a", d: "#241640" },
       r4: { o: "#c98a1a", a: "#ffb52e", b: "#ffb52e", c: "#ffb52e", d: "#ffd96a" },
+      r5: { o: "#ffd96a", a: "#ffb52e", b: "#ffb52e", c: "#ffb52e", d: "#ffb52e" },
       wax: { o: "#fff3b0", a: "#ffb52e", b: "#ffb52e", c: "#ffd96a", d: "#fff3b0" },
     },
   },

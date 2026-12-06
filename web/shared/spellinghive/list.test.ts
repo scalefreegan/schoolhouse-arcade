@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { KINDS, LIST_MAX, LIST_MIN, RUNGS, SENTENCE_MAX, TOP_RUNG, cleanKind, cleanList, cleanListName, defaultListName, LIST_NAME_MAX, cleanSentence, cleanWord, spokenOf, wordsFrom } from "./list.ts";
+import { KINDS, LADDER, LIST_MAX, LIST_MIN, RUNGS, SENTENCE_MAX, TOP_RUNG, cleanKind, cleanList, cleanListName, defaultListName, LIST_NAME_MAX, cleanSentence, cleanWord, spokenOf, wordsFrom } from "./list.ts";
 
 test("a word is two to twelve lower-case letters; capitals and spaces around it are put right", () => {
   assert.equal(cleanWord("  Friend "), "friend");
@@ -49,8 +49,9 @@ test("a word is said twice, with its sentence between when it has one", () => {
 });
 
 test("the ladder's rungs are in the order their places are stored", () => {
-  assert.deepEqual([...RUNGS], ["copy", "fill", "fix", "spell"]);
-  assert.equal(TOP_RUNG, 4);
+  // "look" came between fix and spell: a row from the ladder of four is read one higher from its spell up (scripts/db/spelling.ts, rungNow).
+  assert.deepEqual([...RUNGS], ["copy", "fill", "fix", "look", "spell"]);
+  assert.deepEqual([TOP_RUNG, LADDER], [5, 5]);
 });
 
 test("a word is a core word or a trick word; one that does not say is a core word, and nothing else is a kind", () => {

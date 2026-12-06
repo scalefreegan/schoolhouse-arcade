@@ -371,6 +371,12 @@ export const spellingProgress = pgTable(
       .references(() => players.id, { onDelete: "cascade" }),
     word: text("word").notNull(),
     rung: smallint("rung").notNull().default(0),
+    /**
+     * How many rungs the ladder had when `rung` was written. A row from
+     * before the column (and one written by code from before it) says 4:
+     * read through rungNow (scripts/db/spelling.ts), never as it stands.
+     */
+    ladder: smallint("ladder").notNull().default(4),
     sealed: boolean("sealed").notNull().default(false),
     updatedAt: tz("updated_at").notNull().defaultNow(),
   },

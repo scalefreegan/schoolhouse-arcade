@@ -8,7 +8,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, notInArray, sql } from "drizzle-orm";
 import { PLAIN_KIND, cleanKind, defaultListName, type WordKind } from "../../web/shared/spellinghive/list.ts";
 import type { Db } from "./players.ts";
-import { players, spellingClips, spellingLists, spellingProgress, spellingWordClips, spellingWords } from "./schema.ts";
+import { players, spellingClips, spellingLists, spellingProgress, spellingShares, spellingWordClips, spellingWords } from "./schema.ts";
 
 /** A word as it is kept: its spelling, its kind (core or trick: shared/spellinghive/list.ts), its sentence, and the clips that say them (spelling_clips.key). */
 export interface WordRow {
@@ -189,7 +189,11 @@ export async function saveList(tx: Db, playerId: string, words: WordRow[], how: 
     const renamed = name ?? (numbered ? defaultListName(await had()) : null);
     if (renamed !== null) await tx.update(spellingLists).set({ name: renamed }).where(eq(spellingLists.id, id));
   } else {
-    if (current) await tx.update(spellingLists).set({ retiredAt: sql`now()` }).where(eq(spellingLists.id, current.id));
+    if (current) {
+      // A list kept as an old one is no longer shared: its link was for the list in use, where it could be switched off.
+      await tx.update(spellingLists).set({ retiredAt: sql`now()` }).where(eq(spellingLists.id, current.id));
+      await tx.delete(spellingShares).where(eq(spellingShares.listId, current.id));
+    }
     [{ id }] = await tx
       .insert(spellingLists)
       .values({ playerId, name: name ?? defaultListName((await had()) + 1) })
@@ -289,4 +293,72 @@ export async function setRungs(tx: Db, playerId: string, rungs: Record<string, n
     .insert(spellingProgress)
     .values(rows)
     .onConflictDoUpdate({ target: [spellingProgress.playerId, spellingProgress.word], set: { rung: sql`excluded.rung`, sealed: sql`${spellingProgress.sealed} or excluded.sealed`, updatedAt: sql`now()` } });
+}
+
+/** The share tokens of some lists, by list id: only those that are shared. */
+export async function sharesOf(db: Db, listIds: string[]): Promise<Record<string, string>> {
+  if (!listIds.length) return {};
+  const rows = await db.select({ listId: spellingShares.listId, token: spellingShares.token }).from(spellingShares).where(inArray(spellingShares.listId, listIds));
+  return Object.fromEntries(rows.map((r) => [r.listId, r.token]));
+}
+
+/** Share a list under `token`, unless it is shared already: either way, the token it is shared under. */
+export async function shareList(db: Db, listId: string, token: string): Promise<string> {
+  await db.insert(spellingShares).values({ token, listId }).onConflictDoNothing({ target: spellingShares.listId });
+  const [row] = await db.select({ token: spellingShares.token }).from(spellingShares).where(eq(spellingShares.listId, listId));
+  return row.token;
+}
+
+/** Stop sharing every list of a player (one retired): their links read nothing from then on. */
+export async function unshareListsOf(db: Db, playerId: string): Promise<void> {
+  const lists = await db.select({ id: spellingLists.id }).from(spellingLists).where(eq(spellingLists.playerId, playerId));
+  if (lists.length)
+    await db.delete(spellingShares).where(
+      inArray(
+        spellingShares.listId,
+        lists.map((l) => l.id),
+      ),
+    );
+}
+
+/** Stop sharing a list: its link reads nothing from then on. */
+export async function unshareList(db: Db, listId: string): Promise<void> {
+  await db.delete(spellingShares).where(eq(spellingShares.listId, listId));
+}
+
+/** A shared list as whoever holds its token may read it: its name and its words. And the arcade it is of, for the server alone (its sentences' clips are copied from there). */
+export interface SharedList {
+  name: string;
+  arcadeId: string;
+  words: WordRow[];
+}
+
+/**
+ * The list shared under a token, or null. The one read here that crosses
+ * arcades, and the token is what allows it: the list's name and words,
+ * nothing of the player it is for. Never a list kept as an old one, nor a
+ * retired player's: a share ends with its list's use.
+ */
+export async function sharedList(db: Db, token: string): Promise<SharedList | null> {
+  const rows = await db
+    .select({ name: spellingLists.name, arcadeId: players.arcadeId, word: spellingWords.word, kind: spellingWords.kind, sentence: spellingWords.sentence, clip: spellingWords.clip, sentenceClip: spellingWords.sentenceClip })
+    .from(spellingShares)
+    .innerJoin(spellingLists, eq(spellingLists.id, spellingShares.listId))
+    .innerJoin(players, eq(players.id, spellingLists.playerId))
+    .innerJoin(spellingWords, eq(spellingWords.listId, spellingLists.id))
+    // Only a list in use, of a player still playing: those are the ones a grown-up sees, and can stop sharing.
+    .where(and(eq(spellingShares.token, token), isNull(spellingLists.retiredAt), isNull(players.retiredAt)))
+    .orderBy(asc(spellingWords.position));
+  if (!rows.length) return null;
+  return { name: rows[0].name ?? "Spelling List", arcadeId: rows[0].arcadeId, words: rows.map((r) => ({ word: r.word, kind: kindOf(r.kind), sentence: r.sentence, clip: r.clip, sentenceClip: r.sentenceClip })) };
+}
+
+/** Copy clips one arcade holds of its own (sentences) to another, by key. One the other holds already is left. Nothing is said again for a list that is shared. */
+export async function copyClips(db: Db, from: string, to: string, keys: string[]): Promise<void> {
+  if (!keys.length || from === to) return;
+  const rows = await db
+    .select({ key: spellingClips.key, audio: spellingClips.audio })
+    .from(spellingClips)
+    .where(and(eq(spellingClips.arcadeId, from), inArray(spellingClips.key, keys)));
+  await addClips(db, to, rows);
 }

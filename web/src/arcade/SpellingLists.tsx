@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { KINDS, LIST_MAX, LIST_MIN, LIST_NAME_MAX, cleanListName, SENTENCE_MAX, TOP_RUNG, WORD_MAX, cleanList, cleanSentence, cleanWord, wordsFrom, type ListWord, type WordKind } from "../../shared/spellinghive/list.ts";
-import { clipUrl, type GrownupPlayer, type GrownupSpellingReply, type SpellingList, type SpellingTest, type SpellingWord } from "../../shared/wire.ts";
-import { ApiError, getSpelling, hearSpelling, saveSpelling } from "../api/client.ts";
+import { clipUrl, shareLink, shareTokenFrom, type GrownupPlayer, type GrownupSpellingReply, type SharedSpellingReply, type SpellingList, type SpellingTest, type SpellingWord } from "../../shared/wire.ts";
+import { ApiError, getSharedSpelling, getSpelling, hearSpelling, importSpelling, saveSpelling, shareSpelling } from "../api/client.ts";
+import { forgetSharedList, pendingSharedList } from "../sharedlist.ts";
 import { Cell } from "../games/spellinghive/Hive.tsx";
 import { say } from "../speech.ts";
 import { AvatarSprite, Sprite } from "../sprites/Sprite.tsx";
@@ -254,6 +255,158 @@ function Words({ list, test }: { list: SpellingList; test: SpellingTest | undefi
   );
 }
 
+/**
+ * A list someone shared, by its link: looked at, then copied for players
+ * of this arcade. Opened from a link, the list is here already; a link can
+ * also be pasted. A copy: later changes to either list do not reach the other.
+ */
+function Import({ pin, players, onDone }: { pin: string; players: GrownupPlayer[]; onDone: (data: GrownupSpellingReply, said: string) => void }) {
+  const [link, setLink] = useState("");
+  const [found, setFound] = useState<{ token: string; list: SharedSpellingReply } | null>(null);
+  const [who, setWho] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [fault, setFault] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+
+  const look = async (token: string | null) => {
+    if (!token) return setFault("That is not a shared list's link.");
+    setBusy(true);
+    setFault(null);
+    try {
+      setFound({ token, list: await getSharedSpelling(pin, token) });
+    } catch (e) {
+      setFault(message(e));
+      forgetSharedList();
+    } finally {
+      setBusy(false);
+    }
+  };
+  // A link opened on this device: its list is looked up once, and shown.
+  useEffect(() => {
+    const waiting = pendingSharedList();
+    if (!waiting) return;
+    box.current?.scrollIntoView({ block: "center" });
+    getSharedSpelling(pin, waiting).then(
+      (list) => setFound({ token: waiting, list }),
+      (e) => {
+        setFault(message(e));
+        forgetSharedList();
+      },
+    );
+  }, [pin]);
+
+  const close = () => {
+    forgetSharedList();
+    setFound(null);
+    setWho([]);
+    setLink("");
+  };
+  const take = async () => {
+    if (!found || !who.length || busy) return;
+    setBusy(true);
+    setFault(null);
+    try {
+      const data = await importSpelling(pin, { token: found.token, playerIds: who });
+      const names = players.filter((p) => who.includes(p.id)).map((p) => p.name);
+      onDone(data, `${found.list.name} is now ${names.join(", ")}'s list. Press a word to hear it.`);
+      close();
+    } catch (e) {
+      setFault(message(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div ref={box} className="panel mt-3">
+      <p className="font-display m-0 text-xs text-cyan">A list someone shared</p>
+      {!found && (
+        <form
+          className="mt-2 flex flex-wrap items-end gap-3"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            void look(shareTokenFrom(link));
+          }}
+        >
+          <label className="block min-w-48 flex-1">
+            Paste its link
+            <input className="field field-plain block" value={link} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://…/#/list/…" onChange={(ev) => setLink(ev.target.value)} />
+          </label>
+          <button type="submit" className="btn btn-quiet" disabled={!link.trim() || busy}>
+            {busy ? "Looking…" : "Look"}
+          </button>
+        </form>
+      )}
+      {found && (
+        <>
+          <p className="mt-2 mb-0">
+            <span className="text-cyan">{found.list.name}</span>: {found.list.words.length} words
+          </p>
+          {KINDS.map((kind) => {
+            const words = ofKind(found.list.words, kind);
+            return words.length ? (
+              <p key={kind} className="mt-1 mb-0">
+                <span className="text-dim">{KIND_NAME[kind].title}: </span>
+                <span className="sm-letter">{words.map((w) => w.word).join("  ")}</span>
+              </p>
+            ) : null;
+          })}
+          {found.list.words.some((w) => w.sentence) && <p className="mt-1 mb-0 text-dim">Sentences: {found.list.words.flatMap((w) => (w.sentence ? [w.sentence] : [])).join(" ")}</p>}
+          <fieldset className="m-0 mt-3 border-0 p-0">
+            <legend className="p-0 text-dim">Give a copy to (a list they have now is kept as an old one)</legend>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {players.map((o) => (
+                <button key={o.id} type="button" className="panel pick flex items-center gap-2 py-1!" aria-pressed={who.includes(o.id)} onClick={() => setWho((ids) => (ids.includes(o.id) ? ids.filter((x) => x !== o.id) : [...ids, o.id]))}>
+                  <AvatarSprite avatar={o.avatar} colour={o.colour} size={24} />
+                  <span className="font-display text-xs">{o.name}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <div className="mt-3 flex flex-wrap justify-end gap-3">
+            <button type="button" className="btn btn-quiet" onClick={close}>
+              Not now
+            </button>
+            <button type="button" className="btn btn-cyan" disabled={!who.length || busy} onClick={() => void take()}>
+              {busy ? "Copying…" : "Use this list"}
+            </button>
+          </div>
+        </>
+      )}
+      {fault && (
+        <p role="alert" className="mt-2 mb-0 text-cyan">
+          {fault}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A list's link, to send to another grown-up, and the way to switch it off. */
+function Shared({ token, busy, onStop }: { token: string; busy: boolean; onStop: () => void }) {
+  const link = shareLink(window.location.origin, token);
+  const [copied, setCopied] = useState(false);
+  const copy = () =>
+    void navigator.clipboard?.writeText(link).then(
+      () => setCopied(true),
+      () => setCopied(false),
+    );
+  return (
+    <div className="mt-2 flex w-full flex-wrap items-end gap-3">
+      <label className="block min-w-48 flex-1">
+        <span className="text-dim">Anyone with this link who has an arcade can copy this list: its name, words and sentences, nothing of the player.</span>
+        <input className="field field-plain block" readOnly value={link} aria-label="The list's link" onFocus={(ev) => ev.target.select()} />
+      </label>
+      <button type="button" className="btn btn-quiet" onClick={copy}>
+        {copied ? "Copied" : "Copy"}
+      </button>
+      <button type="button" className="btn btn-quiet" disabled={busy} onClick={onStop}>
+        Stop sharing
+      </button>
+    </div>
+  );
+}
+
 export function SpellingLists({ pin, players }: { pin: string; players: GrownupPlayer[] }) {
   const [data, setData] = useState<GrownupSpellingReply | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -281,6 +434,19 @@ export function SpellingLists({ pin, players }: { pin: string; players: GrownupP
       setEditing(null);
       const names = players.filter((p) => playerIds.includes(p.id)).map((p) => p.name);
       setNotice(`Saved ${words.length} words for ${names.join(", ")}. Press a word to hear it.`);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const share = async (playerId: string, on: boolean) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      setData(await shareSpelling(pin, { playerId, on }));
+      setError(null);
     } catch (e) {
       setError(message(e));
     } finally {
@@ -332,13 +498,30 @@ export function SpellingLists({ pin, players }: { pin: string; players: GrownupP
                     <span className="text-dim">No list yet</span>
                   )}
                 </span>
+                {list && !data.shares[p.id] && (
+                  <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void share(p.id, true)}>
+                    Share
+                  </button>
+                )}
                 <button type="button" className="btn btn-quiet" disabled={editing !== null} onClick={() => setEditing(p.id)}>
                   {list ? "Change" : "Add a list"}
                 </button>
+                {list && data.shares[p.id] && <Shared token={data.shares[p.id]} busy={busy} onStop={() => void share(p.id, false)} />}
               </li>
             );
           })}
         </ul>
+      )}
+      {data && (
+        <Import
+          pin={pin}
+          players={players}
+          onDone={(d, said) => {
+            setData(d);
+            setError(null);
+            setNotice(said);
+          }}
+        />
       )}
     </>
   );

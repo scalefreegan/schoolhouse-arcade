@@ -1,16 +1,17 @@
+import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { MAX_PLAYERS } from "../shared/roster.ts";
-import { cleanList, cleanListName, cleanSentence, cleanWord } from "../shared/spellinghive/list.ts";
+import { cleanList, cleanListName, cleanSentence, cleanWord, type ListWord } from "../shared/spellinghive/list.ts";
 import { TOP_RUNG } from "../shared/spellinghive/list.ts";
 import { FULL_HIVE_BONUS, REVIEW_POOL, WRITE_PAY, WRITE_REST_MS, climbed, parseAnswer, sealedBy, type HiveGiven } from "../shared/spellinghive/rules.ts";
-import type { GrownupSpellingReply, HearSpellingReply, HearSpellingRequest, HiveReply, SaveSpellingRequest, SpellingList, SpellingTest } from "../shared/wire.ts";
+import { SHARE_TOKEN_RE, type GrownupSpellingReply, type HearSpellingReply, type HearSpellingRequest, type HiveReply, type ImportSpellingRequest, type SaveSpellingRequest, type ShareSpellingRequest, type SharedSpellingReply, type SpellingList, type SpellingTest } from "../shared/wire.ts";
 import type { PlayExtra } from "./playextra.ts";
 import { lockArcade } from "../../scripts/db/arcades.ts";
 import { countInWindow } from "../../scripts/db/limits.ts";
 import { findPlayer, listPlayers, lockPlayer } from "../../scripts/db/players.ts";
 import { finishedSince, latestIn } from "../../scripts/db/plays.ts";
 import { anyPaid } from "../../scripts/db/tickets.ts";
-import { addClips, addWordClips, clipOf, clipsHeld, dropUnsaidClips, fillLists, listOf, listsFilled, listsIn, oldWordsOf, saveList, setRungs, type HiveList, type WordRow } from "../../scripts/db/spelling.ts";
+import { addClips, addWordClips, copyClips, shareList, sharedList, sharesOf, unshareList, clipOf, clipsHeld, dropUnsaidClips, fillLists, listOf, listsFilled, listsIn, oldWordsOf, saveList, setRungs, type HiveList, type SaveHow, type WordRow } from "../../scripts/db/spelling.ts";
 import { SITE_SPEECH_KEY, speechKey } from "../../scripts/db/whole.ts";
 import { arcadeOf } from "./arcade.ts";
 import { rawDb, type Db } from "./db.ts";
@@ -23,6 +24,9 @@ import { clipKey, makeClips, speechReady, type ToSay } from "./speech.ts";
 // and, behind the PIN (web/server/grownup.ts hands these on):
 //   GET /api/grownup/spelling        every player's list in use, and how far each word has been taken
 //   POST /api/grownup/spelling/say   have one word (and its sentence) said before its list is saved { word, sentence? }
+//   POST /api/grownup/spelling/share   share a player's list in use by link, or stop { playerId, on }
+//   POST /api/grownup/spelling/shared  a list someone shared: its name and words { token }
+//   POST /api/grownup/spelling/import  a copy of a shared list for players of this arcade { token, playerIds }
 //   PUT /api/grownup/spelling        give players a list { playerIds, words: [{ word, kind?, sentence? }], fresh, name? }
 //
 // Saving a list is what makes its clips: each word and sentence the arcade
@@ -57,7 +61,12 @@ export async function grownupSpelling(db: Db, arcadeId: string): Promise<Grownup
     }
     tests[id] = { at: play.at.toISOString(), words };
   }
-  return { lists: Object.fromEntries(Object.entries(lists).map(([id, l]) => [id, toList(l)])), tests, voice: speechReady() };
+  const shared = await sharesOf(
+    db,
+    Object.values(lists).map((l) => l.id),
+  );
+  const shares = Object.fromEntries(Object.entries(lists).flatMap(([id, l]) => (shared[l.id] ? [[id, shared[l.id]]] : [])));
+  return { lists: Object.fromEntries(Object.entries(lists).map(([id, l]) => [id, toList(l)])), shares, tests, voice: speechReady() };
 }
 
 /**
@@ -119,16 +128,36 @@ export async function hearSpelling(db: Db, arcadeId: string, body: Partial<HearS
  * their list. Anyone else it is given to never loses a list by it.
  */
 export async function saveSpelling(db: Db, arcadeId: string, body: Partial<SaveSpellingRequest>, now: number = Date.now()): Promise<GrownupSpellingReply> {
-  const sent = body.playerIds;
-  if (!Array.isArray(sent) || sent.length === 0 || sent.length > MAX_PLAYERS) throw new HttpError(400, "Say whose list this is.");
-  const here = new Set((await listPlayers(db, arcadeId)).map((p) => p.id));
-  const playerIds = [...new Set(sent)];
-  for (const id of playerIds) if (!isUuid(id) || !here.has(id)) throw new HttpError(404, "no such player");
+  const playerIds = await playersSent(db, arcadeId, body.playerIds);
   const list = cleanList(body.words);
   if (typeof list === "string") throw new HttpError(400, list);
   const name = cleanListName(body.name);
   if (name === false) throw new HttpError(400, "A list's name is up to 40 letters, digits and plain marks.");
+  // The player whose list was typed is the first; anyone it is also given
+  // to keeps their own list as an old one (unless it was these very words).
+  const [edited] = playerIds;
+  await giveList(db, arcadeId, playerIds, list, now, (playerId) => ({ how: body.fresh === true ? "new" : playerId === edited ? "same" : "new-unless-same", name, numbered: typeof body.name === "string" && name === null }));
+  return grownupSpelling(db, arcadeId);
+}
 
+/** The players a list is for, as sent: each once, each one of this arcade's. */
+async function playersSent(db: Db, arcadeId: string, sent: unknown): Promise<string[]> {
+  if (!Array.isArray(sent) || sent.length === 0 || sent.length > MAX_PLAYERS) throw new HttpError(400, "Say whose list this is.");
+  const here = new Set((await listPlayers(db, arcadeId)).map((p) => p.id));
+  const playerIds = [...new Set(sent)];
+  for (const id of playerIds) if (!isUuid(id) || !here.has(id)) throw new HttpError(404, "no such player");
+  return playerIds;
+}
+
+/**
+ * Write a checked list for players of an arcade, typed or taken from a
+ * share: whatever of it nobody has said yet is said first (sayNew()), and
+ * the lists are written together or not at all. `as` says how each player
+ * is given it. `from`: the arcade a shared list is of, whose sentences'
+ * clips are copied here before anything is said, so a copy costs nothing
+ * of the voice.
+ */
+async function giveList(db: Db, arcadeId: string, playerIds: string[], list: ListWord[], now: number, as: (playerId: string) => { how: SaveHow; name: string | null; numbered: boolean }, from?: string): Promise<void> {
   const rows: WordRow[] = [];
   const say = new Map<string, ToSay>();
   for (const w of list) {
@@ -137,13 +166,11 @@ export async function saveSpelling(db: Db, arcadeId: string, body: Partial<SaveS
     for (const s of sentence ? [word, sentence] : [word]) say.set(clipKey(s), s);
     rows.push({ word: w.word, kind: w.kind, sentence: w.sentence, clip: clipKey(word), sentenceClip: sentence ? clipKey(sentence) : null });
   }
+  if (from) await copyClips(db, from, arcadeId, [...say.keys()]);
   const held = new Set(await clipsHeld(db, arcadeId, [...say.keys()]));
   const missing = [...say].filter(([key]) => !held.has(key)).map(([, s]) => s);
   await sayNew(db, arcadeId, missing, now);
 
-  // The player whose list was typed is the first; anyone it is also given
-  // to keeps their own list as an old one (unless it was these very words).
-  const [edited] = playerIds;
   await db.transaction(async (tx) => {
     // One save in an arcade at a time: what follows reads which clips the
     // arcade holds and which its lists say, then writes both.
@@ -155,10 +182,61 @@ export async function saveSpelling(db: Db, arcadeId: string, body: Partial<SaveS
     // Always in one order, so two saves for the same players cannot wait on each other.
     for (const playerId of [...playerIds].sort()) {
       if (!(await lockPlayer(tx, arcadeId, playerId))) throw new HttpError(404, "no such player");
-      await saveList(tx, playerId, rows, body.fresh === true ? "new" : playerId === edited ? "same" : "new-unless-same", TOP_RUNG, name, typeof body.name === "string" && name === null);
+      const { how, name, numbered } = as(playerId);
+      await saveList(tx, playerId, rows, how, TOP_RUNG, name, numbered);
     }
     await dropUnsaidClips(tx, arcadeId);
   });
+}
+
+const NOT_SHARED = "That link does not lead to a list. It may have been switched off.";
+
+/** A share token as sent, or a 404: what cannot be one is never looked up. */
+function tokenSent(sent: unknown): string {
+  if (typeof sent !== "string" || !SHARE_TOKEN_RE.test(sent)) throw new HttpError(404, NOT_SHARED, "not_shared");
+  return sent;
+}
+
+/**
+ * Share a player's list in use by link, or stop. Whoever is sent the link
+ * (a grown-up of any arcade, signed in, behind their own PIN) may read the
+ * list's name, words and sentences and take a copy; nothing of the player.
+ * Stopping makes the link read nothing; sharing again makes a new link. A
+ * share ends too when its list stops being the one in use (a new week, a
+ * copy taken, the player retired): only a list a grown-up can see shared,
+ * and stop, is ever read through a link.
+ */
+export async function shareSpelling(db: Db, arcadeId: string, body: Partial<ShareSpellingRequest>): Promise<GrownupSpellingReply> {
+  if (!isUuid(body.playerId) || !(await findPlayer(db, arcadeId, body.playerId))) throw new HttpError(404, "no such player");
+  const list = await listOf(db, body.playerId);
+  if (!list) throw new HttpError(409, "There is no list to share yet.", "no_list");
+  if (body.on === true) await shareList(db, list.id, randomBytes(16).toString("base64url"));
+  else await unshareList(db, list.id);
+  return grownupSpelling(db, arcadeId);
+}
+
+/** A shared list, to look at before taking a copy. */
+export async function sharedSpelling(db: Db, token: unknown): Promise<SharedSpellingReply> {
+  const shared = await sharedList(db, tokenSent(token));
+  if (!shared) throw new HttpError(404, NOT_SHARED, "not_shared");
+  return { name: shared.name, words: shared.words.map((w) => ({ word: w.word, kind: w.kind, sentence: w.sentence })) };
+}
+
+/**
+ * Take a copy of a shared list for players of this arcade: for each a new
+ * list under the shared one's name (theirs is kept as an old one, unless it
+ * was these very words). A copy as the list is now: later changes to
+ * either do not reach the other. What was kept is checked again as a typed
+ * list is, and its sentences' clips are copied, not said again.
+ */
+export async function importSpelling(db: Db, arcadeId: string, body: Partial<ImportSpellingRequest>, now: number = Date.now()): Promise<GrownupSpellingReply> {
+  const playerIds = await playersSent(db, arcadeId, body.playerIds);
+  const shared = await sharedList(db, tokenSent(body.token));
+  if (!shared) throw new HttpError(404, NOT_SHARED, "not_shared");
+  const list = cleanList(shared.words.map((w) => ({ word: w.word, kind: w.kind, sentence: w.sentence })));
+  if (typeof list === "string") throw new HttpError(409, "That list cannot be copied as it is.", "not_shared");
+  const name = cleanListName(shared.name) || null;
+  await giveList(db, arcadeId, playerIds, list, now, () => ({ how: "new-unless-same", name, numbered: false }), shared.arcadeId);
   return grownupSpelling(db, arcadeId);
 }
 

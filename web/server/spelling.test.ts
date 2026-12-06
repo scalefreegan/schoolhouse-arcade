@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import { clipUrl, type ErrorReply, type GrownupSpellingReply, type HiveReply, type Player } from "../shared/wire.ts";
+import { SHARE_TOKEN_RE, shareLink, shareTokenFrom, type SharedSpellingReply, clipUrl, type ErrorReply, type GrownupSpellingReply, type HiveReply, type Player } from "../shared/wire.ts";
 import { createArcade, homeArcade } from "../../scripts/db/arcades.ts";
 import { countInWindow } from "../../scripts/db/limits.ts";
 import { SITE_SPEECH_KEY, speechKey } from "../../scripts/db/whole.ts";
@@ -444,4 +444,83 @@ test("the whole site's new clips in a day have a ceiling, whichever arcade asks"
 
 test("one grown-up's arcades cannot between them use up the whole site's day", () => {
   assert.ok(MAX_OWNED_ARCADES * CLIPS_PER_DAY < SITE_CLIPS_PER_DAY);
+});
+
+test("a list is shared by link: another arcade looks at it and takes a copy, and nothing is said again", async (t) => {
+  const { home, club, as, join, save, read, clip, said, query } = await arcade(t);
+  const [pip, roo, kit] = [await join(home, "PIP"), await join(club, "ROO"), await join(club, "KIT")];
+  const post = (a: string, path: string, body: unknown, pin = true) => request<Reply<GrownupSpellingReply>>(grownup, "POST", path, body, as(a, pin));
+  const look = (a: string, token: string, pin = true) => request<Reply<SharedSpellingReply>>(grownup, "POST", "/spelling/shared", { token }, as(a, pin));
+  const words = [{ word: "their", kind: "trick", sentence: "Their dog is big." }, { word: "ship" }, { word: "fish" }];
+  await save(home, { playerIds: [pip], words, fresh: false, name: "Unit 3" });
+
+  // Behind the PIN, for a player of this arcade who has a list.
+  assert.equal((await post(home, "/spelling/share", { playerId: pip, on: true }, false)).status, 401);
+  assert.equal((await post(club, "/spelling/share", { playerId: pip, on: true })).status, 404, "another arcade's player");
+  assert.equal((await post(club, "/spelling/share", { playerId: roo, on: true })).status, 409, "no list to share");
+  const shared = await post(home, "/spelling/share", { playerId: pip, on: true });
+  assert.equal(shared.status, 200);
+  const token = shared.body.shares[pip];
+  assert.match(token, SHARE_TOKEN_RE);
+  assert.equal((await post(home, "/spelling/share", { playerId: pip, on: true })).body.shares[pip], token, "shared already: the same link");
+  assert.equal(shareTokenFrom(shareLink("https://example.test", token)), token);
+  assert.equal(shareTokenFrom(` ${token} `), token);
+  assert.equal(shareTokenFrom("https://example.test/#/list/nope"), null);
+
+  // Whoever has the link reads the name and the words: nothing of the player, no id.
+  assert.equal((await look(club, token, false)).status, 401);
+  const seen = await look(club, token);
+  assert.deepEqual(seen.body, { name: "Unit 3", words: [{ word: "their", kind: "trick", sentence: "Their dog is big." }, { word: "ship", kind: "core", sentence: null }, { word: "fish", kind: "core", sentence: null }] });
+  assert.ok(!JSON.stringify(seen.body).includes(pip) && !JSON.stringify(seen.body).includes("PIP"));
+  for (const bad of ["nope", "a".repeat(22), `${token}x`]) assert.equal((await look(club, bad)).status, 404, bad);
+
+  // A copy for two players of the other arcade: the voice is not asked for anything.
+  said.length = 0;
+  assert.equal((await post(club, "/spelling/import", { token, playerIds: [roo, kit] }, false)).status, 401);
+  assert.equal((await post(club, "/spelling/import", { token, playerIds: [pip] })).status, 404, "only for players of the arcade that asks");
+  const got = await post(club, "/spelling/import", { token, playerIds: [roo, kit] });
+  assert.equal(got.status, 200);
+  assert.equal(said.length, 0, "the words are the site's, the sentence was copied");
+  for (const id of [roo, kit]) {
+    assert.equal(got.body.lists[id].name, "Unit 3");
+    assert.deepEqual(got.body.lists[id].words.map((w) => `${w.word}:${w.kind}:${w.rung}`), ["their:trick:0", "ship:core:0", "fish:core:0"]);
+  }
+  assert.deepEqual(got.body.shares, {}, "a copy is not itself shared");
+  const sentence = got.body.lists[roo].words[0].sentenceClip!;
+  assert.equal((await clip(club, sentence)).status, 200, "the copied sentence plays in the arcade that took it");
+  // Taken again: the same words, so the list in use is put right in place, not doubled.
+  await post(club, "/spelling/import", { token, playerIds: [roo] });
+  assert.deepEqual(await query(`select count(*)::int as n from spelling_lists where player_id = $1`, [roo]), [{ n: 1 }]);
+
+  // A copy: the first list changing does not reach it; the link gives the list as it is now.
+  await save(home, { playerIds: [pip], words: [...words, { word: "dish" }], fresh: false });
+  assert.equal((await read(club)).body.lists[roo].words.length, 3);
+  assert.equal((await look(club, token)).body.words.length, 4);
+  // The copy outlives the first arcade's sentence: reworded there, it still plays here.
+  await save(home, { playerIds: [pip], words: [{ word: "their", kind: "trick" }, { word: "ship" }, { word: "fish" }], fresh: false });
+  assert.equal((await clip(home, sentence)).status, 404);
+  assert.equal((await clip(club, sentence)).status, 200);
+
+  // Switched off: the link leads nowhere, for looking and for copying; shared again, it is a new link.
+  const off = await post(home, "/spelling/share", { playerId: pip, on: false });
+  assert.deepEqual(off.body.shares, {});
+  assert.equal((await look(club, token)).status, 404);
+  assert.equal((await post(club, "/spelling/import", { token, playerIds: [kit] })).status, 404);
+  assert.notEqual((await post(home, "/spelling/share", { playerId: pip, on: true })).body.shares[pip], token);
+  // A new week retires the list: its link ends with it (there would be no way left to switch it off).
+  const kept = (await read(home)).body.shares[pip];
+  assert.equal((await look(club, kept)).status, 200);
+  await save(home, { playerIds: [pip], words: [{ word: "moon" }, { word: "soon" }, { word: "noon" }], fresh: true });
+  assert.deepEqual((await read(home)).body.shares, {}, "the new week's list is not shared");
+  assert.equal((await look(club, kept)).status, 404);
+  assert.equal((await post(club, "/spelling/import", { token: kept, playerIds: [kit] })).status, 404);
+  assert.deepEqual(await query(`select count(*)::int as n from spelling_shares`), [{ n: 0 }]);
+  // A player retired: their list's link ends too.
+  const last = (await post(home, "/spelling/share", { playerId: pip, on: true })).body.shares[pip];
+  assert.equal((await look(club, last)).status, 200);
+  assert.equal((await request(grownup, "DELETE", `/players/${pip}`, undefined, as(home, true))).status, 200);
+  assert.equal((await look(club, last)).status, 404);
+  assert.deepEqual(await query(`select count(*)::int as n from spelling_shares`), [{ n: 0 }]);
+  // A token is never in an address: the route with one in its path is no route.
+  assert.equal((await request(grownup, "GET", `/spelling/shared/${last}`, undefined, as(club, true))).status, 404);
 });

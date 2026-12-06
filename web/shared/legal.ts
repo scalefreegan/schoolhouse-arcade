@@ -70,7 +70,7 @@ export const PRIVACY: LegalDoc = {
       title: "What is kept about a child",
       body: [
         "What a grown-up or the child types and what the child plays:",
-        ["a first name or nickname, and the character and colour they chose", "each round played: the game, the level, the score, and each question with the answer given and how long it took", "stars, badges and tickets earned, and tickets spent", "prizes a grown-up put on the shelf, and prizes handed over", "spelling words and sentences a grown-up typed for them (and whether each is a core word or a trick word), the name given to each list, the recordings of those sentences being said (a single word is recorded once for every arcade, and that recording says nothing of who typed it), and how far each word has been learned"],
+        ["a first name or nickname, and the character and colour they chose", "each round played: the game, the level, the score, and each question with the answer given and how long it took", "stars, badges and tickets earned, and tickets spent", "prizes a grown-up put on the shelf, and prizes handed over", "spelling words and sentences a grown-up typed for them (and whether each is a core word or a trick word), the name given to each list and whether you have shared it by link, the recordings of those sentences being said (a single word is recorded once for every arcade, and that recording says nothing of who typed it), and how far each word has been learned"],
         "Please use a first name or a nickname, never a full name, and put no name in a spelling list.",
       ],
     },
@@ -92,7 +92,7 @@ export const PRIVACY: LegalDoc = {
     },
     {
       title: "Who can see it",
-      body: ["The grown-ups of an arcade see that arcade's players and what they have played, and nobody else's. No arcade can see another. The person who runs the service can reach the database to keep it working and to answer a request for help, and looks only when that is needed."],
+      body: ["The grown-ups of an arcade see that arcade's players and what they have played, and nobody else's. No arcade can see another, with one exception you choose: a spelling list you share by link. Whoever is given that link, and has an arcade of their own, can read the list's name, its words and its sentences, and take a copy; they see nothing about the player it was typed for, your arcade or you. Stop sharing and the link leads nowhere; it also ends by itself when that list is replaced by a new week's or the player is retired. A link opened on a device is remembered there for a day, until the list is used or put aside. The person who runs the service can reach the database to keep it working and to answer a request for help, and looks only when that is needed."],
     },
     {
       title: "Backups",
@@ -102,7 +102,7 @@ export const PRIVACY: LegalDoc = {
       title: "See it, take it, delete it",
       body: [
         "Everything is behind the Grown-ups button (the gear) and the arcade's PIN:",
-        ["Family, Download a copy: everything the arcade holds, as one file", "Players: change a name or a character, or retire a player", "Spelling: change a list; a sentence taken out has its recording deleted once no list in the arcade says it, this week or an earlier one. The recording of a single word is not yours alone: it holds only the word (ship), is shared by every arcade whose lists have that word, and is kept", "Family, Delete this arcade (its owner): every player, play, ticket, badge, prize, spelling list and sentence recording, and every grown-up's link to it, for good"],
+        ["Family, Download a copy: everything the arcade holds, as one file", "Players: change a name or a character, or retire a player", "Spelling: share a list by link, and stop sharing it (the link then leads nowhere; a copy someone already took is theirs). Change a list; a sentence taken out has its recording deleted once no list in the arcade says it, this week or an earlier one. The recording of a single word is not yours alone: it holds only the word (ship), is shared by every arcade whose lists have that word, and is kept", "Family, Delete this arcade (its owner): every player, play, ticket, badge, prize, spelling list and sentence recording, and every grown-up's link to it, for good"],
         `To delete your sign-in itself, or one child's records without deleting the arcade, or to ask anything else, write to ${SUPPORT_EMAIL}.`,
       ],
     },

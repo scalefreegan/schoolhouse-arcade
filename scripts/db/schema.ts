@@ -394,6 +394,21 @@ export const spellingClips = pgTable(
   (t) => [primaryKey({ columns: [t.arcadeId, t.key] })],
 ).enableRLS();
 
+/** A list a grown-up has shared: whoever has the token (in a link) may read
+ *  the list's name, words and sentences, and take a copy for players of
+ *  their own arcade (web/server/spelling.ts). Nothing of the player it was
+ *  typed for is read through it. One a list; switched off by deleting the
+ *  row; it goes with its list. The token is kept as it is: the grown-up is
+ *  shown the link again whenever they ask. */
+export const spellingShares = pgTable("spelling_shares", {
+  token: text("token").primaryKey(),
+  listId: uuid("list_id")
+    .notNull()
+    .unique()
+    .references(() => spellingLists.id, { onDelete: "cascade" }),
+  createdAt: tz("created_at").notNull().defaultNow(),
+}).enableRLS();
+
 /** The recording of one plain word (2 to 12 small letters), said once for the
  *  whole site and kept: every arcade whose list holds the word plays this
  *  one, so no word is recorded twice. `key` is spelling_clips' (a hash of

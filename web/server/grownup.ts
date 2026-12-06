@@ -5,7 +5,7 @@ import { openLevels } from "../shared/play.ts";
 import { ADJUST_MAX, MAX_PRIZES, NOTE_MAX, cleanPrize, type PrizeFields } from "../shared/prizes.ts";
 import { RULES } from "../shared/rules.ts";
 import { MAX_PLAYERS } from "../shared/roster.ts";
-import type { AdjustRequest, GrownupPlayer, GrownupReply, HearSpellingRequest, LevelState, OpenLevelRequest, PinState, PlayerInput, RedeemReply, RedeemRequest, RosterReply, RosterRequest, SaveSpellingRequest } from "../shared/wire.ts";
+import type { AdjustRequest, GrownupPlayer, GrownupReply, HearSpellingRequest, ImportSpellingRequest, LevelState, ShareSpellingRequest, OpenLevelRequest, PinState, PlayerInput, RedeemReply, RedeemRequest, RosterReply, RosterRequest, SaveSpellingRequest } from "../shared/wire.ts";
 import { renameArcade } from "../../scripts/db/arcades.ts";
 import { countPlayers, createPlayers, findPlayer, listPlayers, lockPlayer, retirePlayer, updatePlayer } from "../../scripts/db/players.ts";
 import { openLevel, opensIn, opensOf, starsIn, starsOf } from "../../scripts/db/plays.ts";
@@ -20,7 +20,8 @@ import { HttpError, isUuid, methodNotAllowed, pathSegments, readJsonBody, sendJs
 import { atThisMac } from "./origin.ts";
 import { changePin, mayChooseFirst, pinIsSet, requirePin, setFirstPin, type FirstPinBy } from "./pin.ts";
 import { lookFrom, nameFrom, patchFrom, toPlayer } from "./players.ts";
-import { grownupSpelling, hearSpelling, saveSpelling } from "./spelling.ts";
+import { unshareListsOf } from "../../scripts/db/spelling.ts";
+import { grownupSpelling, hearSpelling, importSpelling, saveSpelling, shareSpelling, sharedSpelling } from "./spelling.ts";
 
 // /api/grownup: everything that costs real money or overrides the game, in
 // the request's arcade (arcade.ts), behind that arcade's PIN.
@@ -45,6 +46,9 @@ import { grownupSpelling, hearSpelling, saveSpelling } from "./spelling.ts";
 //   GET    /api/grownup/export          everything the arcade holds, as one JSON file (any of its grown-ups)
 //   GET    /api/grownup/spelling        every player's spelling list in use (spelling.ts)
 //   POST   /api/grownup/spelling/say    one word (and its sentence) said before its list is saved { word, sentence? }
+//   POST   /api/grownup/spelling/share  share a player's list in use by link, or stop { playerId, on }
+//   POST   /api/grownup/spelling/shared a list someone shared, to look at { token }
+//   POST   /api/grownup/spelling/import a copy of a shared list for players { token, playerIds }
 //   PUT    /api/grownup/spelling        give players a list { playerIds, words, fresh }: its new words are said first
 
 function prizeFrom(body: Partial<PrizeFields>): PrizeFields {
@@ -237,6 +241,22 @@ export async function handleGrownup(req: IncomingMessage, res: ServerResponse): 
     if (req.method !== "POST") return methodNotAllowed(res, "POST");
     return sendJson(res, 200, await hearSpelling(db, arcade, await readJsonBody<Partial<HearSpellingRequest>>(req)));
   }
+  if (what === "spelling" && id === "share") {
+    // A list shared by link, or no longer. Behind the PIN: it lets someone outside the arcade read what was typed.
+    if (req.method !== "POST") return methodNotAllowed(res, "POST");
+    return sendJson(res, 200, await shareSpelling(db, arcade, await readJsonBody<Partial<ShareSpellingRequest>>(req)));
+  }
+  if (what === "spelling" && id === "shared") {
+    // A list someone shared, by its token: the one thing read here that is
+    // another arcade's. The token is in the body, never the address: a 500's
+    // log line holds the path (errlog.ts).
+    if (req.method !== "POST") return methodNotAllowed(res, "POST");
+    return sendJson(res, 200, await sharedSpelling(db, (await readJsonBody<{ token?: unknown }>(req)).token));
+  }
+  if (what === "spelling" && id === "import") {
+    if (req.method !== "POST") return methodNotAllowed(res, "POST");
+    return sendJson(res, 200, await importSpelling(db, arcade, await readJsonBody<Partial<ImportSpellingRequest>>(req)));
+  }
   if (what === "prizes" && id === undefined) {
     if (req.method !== "POST") return methodNotAllowed(res, "POST");
     const prize = prizeFrom(await readJsonBody(req));
@@ -267,6 +287,8 @@ export async function handleGrownup(req: IncomingMessage, res: ServerResponse): 
     }
     if (req.method !== "DELETE") return methodNotAllowed(res, "PATCH, DELETE");
     if (!isUuid(id) || !(await retirePlayer(db, arcade, id))) throw new HttpError(404, "no such player");
+    // A retired player's lists are no longer shared (nobody could switch the link off).
+    await unshareListsOf(db, id);
     return sendJson(res, 200, { ok: true });
   }
   if (id !== undefined || (what !== "redeem" && what !== "tickets" && what !== "levels")) throw new HttpError(404, "no such route");

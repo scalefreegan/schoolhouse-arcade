@@ -75,6 +75,7 @@ async function fill(query: Query, arcade: string, names: string[]): Promise<stri
       const [{ id: list }] = (await query(`insert into spelling_lists (player_id, created_at, retired_at) values ($1, ${retired ? "now() - interval '7 days', now()" : "now(), null"}) returning id::text as id`, [id])) as { id: string }[];
       ids.push(list);
       await query(`insert into spelling_words (list_id, position, word, kind, sentence, clip, sentence_clip) values ($1, 0, 'their', 'trick', 'Their dog is big.', 'k-their', 'k-sentence')`, [list]);
+      await query(`insert into spelling_shares (token, list_id) values (md5(random()::text), $1)`, [list]);
     }
     await query(`insert into spelling_progress (player_id, word, rung, sealed) values ($1, 'their', 3, false)`, [id]);
   }
@@ -141,6 +142,7 @@ test("any grown-up of an arcade downloads all it holds, and nothing of another's
       assert.deepEqual([p.stars.length, p.levelsOpenedByHand.length, p.badges.length, p.prizesHandedOver.length], [1, 1, 1, 1]);
       assert.deepEqual(p.spellingLists.map((l) => l.filledAt), [null, null], "neither filled");
       assert.ok("name" in p.spellingLists[0], "a list's name is in the copy");
+      assert.deepEqual(p.spellingLists.map((l) => l.sharedByLink), [true, true]);
       assert.deepEqual(p.spellingLists.map((l) => [l.retiredAt === null, l.words]), [[false, [{ word: "their", kind: "trick", sentence: "Their dog is big." }]], [true, [{ word: "their", kind: "trick", sentence: "Their dog is big." }]]], "last week's list, retired, then the one in use");
       assert.deepEqual(p.spellingWords.map((w) => [w.word, w.rung, w.writtenByHand]), [["their", 3, false]]);
     }

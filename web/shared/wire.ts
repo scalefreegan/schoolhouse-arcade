@@ -296,6 +296,8 @@ export interface SpellingTest {
 }
 export interface GrownupSpellingReply {
   lists: Record<string, SpellingList>;
+  /** By player id, for those whose list in use is shared: the token of its link (`shareLink()`). */
+  shares: Record<string, string>;
   /** By player id, for those who have taken one. */
   tests: Record<string, SpellingTest>;
   /** This server can make speech. Without it a list cannot be saved. */
@@ -310,6 +312,30 @@ export interface HearSpellingRequest {
 export interface HearSpellingReply {
   clip: string;
   sentenceClip: string | null;
+}
+/** A shared list's address in the app: opened signed in, it offers the list in Grown-ups, under Spelling. */
+export const shareLink = (origin: string, token: string): string => `${origin}/#/list/${token}`;
+/** What a share token looks like (the server makes them; never looked up otherwise). */
+export const SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
+/** A share token from what a grown-up pasted: the whole link, or the token alone. Null if neither. */
+export function shareTokenFrom(pasted: string): string | null {
+  const last = pasted.trim().replace(/\/+$/, "").split("/").pop() ?? "";
+  return SHARE_TOKEN_RE.test(last) ? last : null;
+}
+/** POST /api/grownup/spelling/share (needs the PIN): share the player's list in use by link (`on`), or stop. */
+export interface ShareSpellingRequest {
+  playerId: string;
+  on: boolean;
+}
+/** GET /api/grownup/spelling/shared/<token> (needs the PIN): a list someone shared, to look at before taking a copy. */
+export interface SharedSpellingReply {
+  name: string;
+  words: { word: string; kind: WordKind; sentence: string | null }[];
+}
+/** POST /api/grownup/spelling/import (needs the PIN): a copy of a shared list for each of these players, as a new list (theirs is kept as an old one). */
+export interface ImportSpellingRequest {
+  token: string;
+  playerIds: string[];
 }
 /** PUT /api/grownup/spelling (needs the PIN): the same list for each of these players. The first is the one whose list was typed; for the others their own list is kept as an old one. */
 export interface SaveSpellingRequest {

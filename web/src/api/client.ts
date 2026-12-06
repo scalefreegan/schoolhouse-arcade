@@ -4,7 +4,7 @@ import type { PlayConfig } from "../../shared/play.ts";
 import type { ArcadeSummary, InvitePeek, JoinRequest, MadeInvite, MakeArcadeRequest, MembersReply, MeReply } from "../../shared/wire.ts";
 import { ARCADE_GONE_EVENT, SIGNED_OUT_EVENT, accessToken, authOn, storedArcadeId } from "../auth.ts";
 import type { PrizeFields } from "../../shared/prizes.ts";
-import type { AdjustRequest, BoardReply, CounterReply, ErrorReply, GrownupReply, GrownupSpellingReply, HearSpellingReply, HearSpellingRequest, HiveReply, LevelState, OpenLevelRequest, PinState, PlayReply, PlayRequest, Player, PlayerInput, PlayersReply, Prize, ProgressReply, RedeemReply, RosterReply, RosterRequest, RedeemRequest, RoundStartReply, RoundStartRequest, SaveSpellingRequest } from "../../shared/wire.ts";
+import type { AdjustRequest, BoardReply, CounterReply, ErrorReply, GrownupReply, GrownupSpellingReply, HearSpellingReply, HearSpellingRequest, HiveReply, ImportSpellingRequest, ShareSpellingRequest, SharedSpellingReply, LevelState, OpenLevelRequest, PinState, PlayReply, PlayRequest, Player, PlayerInput, PlayersReply, Prize, ProgressReply, RedeemReply, RosterReply, RosterRequest, RedeemRequest, RoundStartReply, RoundStartRequest, SaveSpellingRequest } from "../../shared/wire.ts";
 
 // The one fetch. Every call to the server goes through here, so an error is
 // always an ApiError carrying the server's own sentence.
@@ -108,6 +108,9 @@ export const openLevelFor = (pin: string, req: OpenLevelRequest) => api<{ levels
 /** Spelling Hive's lists: every player's list in use; and the same list given to some players (its new words are said as it is saved). */
 export const getSpelling = (pin: string) => api<GrownupSpellingReply>("/api/grownup/spelling", undefined, "GET", withPin(pin));
 export const hearSpelling = (pin: string, req: HearSpellingRequest) => api<HearSpellingReply>("/api/grownup/spelling/say", req, "POST", withPin(pin));
+export const shareSpelling = (pin: string, req: ShareSpellingRequest) => api<GrownupSpellingReply>("/api/grownup/spelling/share", req, "POST", withPin(pin));
+export const getSharedSpelling = (pin: string, token: string) => api<SharedSpellingReply>(`/api/grownup/spelling/shared/${token}`, undefined, "GET", withPin(pin));
+export const importSpelling = (pin: string, req: ImportSpellingRequest) => api<GrownupSpellingReply>("/api/grownup/spelling/import", req, "POST", withPin(pin));
 export const saveSpelling = (pin: string, req: SaveSpellingRequest) => api<GrownupSpellingReply>("/api/grownup/spelling", req, "PUT", withPin(pin));
 export const changePlayerAsGrownup = (pin: string, id: string, input: PlayerInput) => api<Player>(`/api/grownup/players/${id}`, input, "PATCH", withPin(pin));
 export const addPlayers = (pin: string, players: PlayerInput[]) => api<RosterReply>("/api/grownup/players", { players } satisfies RosterRequest, "POST", withPin(pin));

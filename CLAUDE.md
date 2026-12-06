@@ -420,7 +420,9 @@ other rule here holds in both.
   once round the whole screen and away (`BlastOff`), inside `PACE.done`,
   which is as long as the flight: the one wait a scene sets, after the last card.
 - **Letters to be read are lower case in `--font-letters`** (`.sm-letter`):
-  the display face has no true small letters.
+  Andika, a smooth schoolbook face, in every game. It is the one thing on a
+  child's screen that is not pixels, on purpose: a pixel face draws e, c and
+  o alike, and the display face has no true small letters.
 - Each table is read and written by one module under `scripts/db/`, whose
   functions take the player id. `scripts/db/whole.ts` alone reads across
   them all, for one arcade.

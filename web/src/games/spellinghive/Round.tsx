@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useReducer, useRef, useState, type CSSProperties } from "react";
 import type { AnswerInput } from "../../../shared/play.ts";
+import { letterUrl } from "../../../shared/spellinghive/letters.ts";
 import { MADE_MAX, climb, parseAnswer, sealedBy } from "../../../shared/spellinghive/rules.ts";
 import { PACE, SAY_DELAY_MS, advance, lettersOf, lookMs, madeOf, revealDone, sealable, startSession, typedKind } from "../../../shared/spellinghive/session.ts";
 import type { Player } from "../../../shared/wire.ts";
@@ -30,6 +31,10 @@ import type { HiveWord } from "./words.ts";
 //          hidden, and typed from memory; a letter typed hides it at once
 //   spell  nothing to see: the word is heard and typed
 //   write  the word is written above; a pad to write it on by hand
+//
+// A letter put in the word (a tile tapped, a key pressed) is said by its
+// name, as a word is spelled aloud (shared/spellinghive/letters.ts): it
+// says nothing of whether the letter is right.
 //
 // The pad (Pad.tsx) is also there after a miss, under the word spelled
 // right, to write it once; and after a word is typed right from hearing in
@@ -180,13 +185,24 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
     next();
   };
   const tap = () => sfx.tap();
+  /** A letter going into the word is said by its name; whatever was being said stops for it. */
+  const sayLetter = (letter: string | undefined) => {
+    const url = letter ? letterUrl(letter) : null;
+    if (url) void say([url]);
+  };
+  /** Put a tile in the word, or type a letter: said only if the session will take it. */
+  const put = (ev: { type: "place"; tile: number } | { type: "key"; letter: string }) => {
+    if (s.phase !== "ask" || !ask) return;
+    if (ev.type === "place" ? !s.placed.includes(ev.tile) && s.placed.includes(null) : s.typed.length < MADE_MAX) sayLetter(ev.type === "place" ? ask.tray[ev.tile] : ev.letter);
+    send(ev);
+  };
   const place = (tile: number) => {
     tap();
-    send({ type: "place", tile });
+    put({ type: "place", tile });
   };
   const key = (letter: string) => {
     tap();
-    send({ type: "key", letter });
+    put({ type: "key", letter });
   };
   const go = () => {
     if (s.phase !== "ask" || made === null) return;
@@ -216,10 +232,10 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
     else if (ev.key === "Backspace" && s.phase === "ask") send({ type: "back" });
     else if (s.phase === "ask" && ask && /^[a-z]$/.test(letter)) {
       // A letter typed: the keyboard's own, or the first tile still in the tray that holds it.
-      if (typing) send({ type: "key", letter });
+      if (typing) put({ type: "key", letter });
       else {
         const tile = ask.tray.findIndex((t, i) => t === letter && !s.placed.includes(i));
-        if (tile >= 0) send({ type: "place", tile });
+        if (tile >= 0) put({ type: "place", tile });
       }
     } else return;
     ev.preventDefault();

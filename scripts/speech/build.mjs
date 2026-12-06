@@ -1,11 +1,12 @@
 // npm run speech:build: every clip Sound Machine, Rhyme Time, Sight Word
-// Sprint and Word Families can play, spoken by one voice and written with a
+// Sprint, Word Families and Spelling Hive (its letters' names; a list's own
+// words are said by the server) can play, spoken by one voice and written with a
 // manifest to web/public/speech/sound-machine/ (Sound Machine's sounds and
 // words, which Rhyme Time and Word Families say too),
 // web/public/speech/rhyme-time/ (the words only Rhyme Time has),
-// web/public/speech/sight-word-sprint/ (its sight words) and
+// web/public/speech/sight-word-sprint/ (its sight words),
 // web/public/speech/word-families/ (the endings, and the words no other
-// game says). The clips are committed; the app only ever fetches them.
+// game says) and web/public/speech/spelling-hive/ (the letters' names). The clips are committed; the app only ever fetches them.
 // Nothing at run time needs a key or leaves the house.
 //
 //   node scripts/speech/build.mjs              make what is missing or out of date
@@ -43,6 +44,7 @@ import { fileURLToPath } from "node:url";
 import { SPEECH_DIR as RHYME_DIR, WORDS as RHYME_WORDS, ownClips } from "../../web/shared/rhymetime/words.ts";
 import { SPEECH_DIR as SIGHT_DIR, WORDS as SIGHT_WORDS, allClips as sightClips, sightClip } from "../../web/shared/sightwords/words.ts";
 import { SOUNDS, SPEECH_DIR, TILE_SOUND, WORDS, allClips, slowClip, soundClip, wordClip } from "../../web/shared/soundmachine/words.ts";
+import { LETTERS, SPEECH_DIR as HIVE_DIR, allClips as hiveClips, letterClip } from "../../web/shared/spellinghive/letters.ts";
 import { FAMILIES, SPEECH_DIR as FAMILY_DIR, ownClips as familyClips, ownWords as familyWords, rimeClip } from "../../web/shared/wordfamilies/words.ts";
 import { RATE, finish, measure, pcmOfS16, pcmOfWav, s16Of } from "./audio.mjs";
 
@@ -209,12 +211,33 @@ function wordFamilyRecipes() {
   return out;
 }
 
+/** A letter's name, by its sounds: what is said when a word is spelled
+ *  aloud. Asked for by its sounds and not as the letter written down, so
+ *  that "a" is never the "uh" of "a dog", and each is said the same way
+ *  every time: a sentence of its own, as a word is. */
+const LETTER_NAME_IPA = {
+  a: "ˈeɪ", b: "ˈbi", c: "ˈsi", d: "ˈdi", e: "ˈi", f: "ˈɛf", g: "ˈdʒi", h: "ˈeɪtʃ", i: "ˈaɪ", j: "ˈdʒeɪ", k: "ˈkeɪ", l: "ˈɛl", m: "ˈɛm",
+  n: "ˈɛn", o: "ˈoʊ", p: "ˈpi", q: "ˈkju", r: "ˈɑɹ", s: "ˈɛs", t: "ˈti", u: "ˈju", v: "ˈvi", w: "ˈdʌbəlju", x: "ˈɛks", y: "ˈwaɪ", z: "ˈzi",
+};
+
+/** Spelling Hive's own clips: each letter's name. `letter` is what --verify holds the clip to. */
+function spellingHiveRecipes() {
+  const out = {};
+  for (const letter of LETTERS) {
+    const ph = LETTER_NAME_IPA[letter];
+    if (!ph) throw new Error(`no name for the letter "${letter}" (scripts/speech/build.mjs LETTER_NAME_IPA)`);
+    out[letterClip(letter)] = { kind: "letter", letter, provider: "azure", voice: VOICE, ssml: speak(`${ipa(ph, letter.toUpperCase())}.`), post: { cut: "all", levelDb: LEVEL.word, ...FADES.all } };
+  }
+  return out;
+}
+
 /** Each folder of clips: where it is, which clips belong there, and their recipes. */
 const SETS = [
   { name: "Sound Machine", out: path.join(ROOT, "web/public", SPEECH_DIR), clips: allClips, recipes: soundMachineRecipes },
   { name: "Rhyme Time", out: path.join(ROOT, "web/public", RHYME_DIR), clips: ownClips, recipes: rhymeTimeRecipes },
   { name: "Sight Word Sprint", out: path.join(ROOT, "web/public", SIGHT_DIR), clips: sightClips, recipes: sightWordRecipes },
   { name: "Word Families", out: path.join(ROOT, "web/public", FAMILY_DIR), clips: familyClips, recipes: wordFamilyRecipes },
+  { name: "Spelling Hive", out: path.join(ROOT, "web/public", HIVE_DIR), clips: hiveClips, recipes: spellingHiveRecipes },
 ];
 
 // ---------- the outside world ----------
@@ -446,13 +469,21 @@ const HEARD_BESIDE = {
   "word-hop": { clips: ["word-hop", "word-pin"], phrase: "hop pin" },
   "word-pet": { clips: ["word-pet", "word-pin"], phrase: "pet pin" },
 };
+/** What speech-to-text may write for a letter's name said alone: the letter, or a word that sounds the same. */
+const LETTER_HEARD = {
+  a: ["a", "ay", "eh", "hey"], b: ["b", "be", "bee"], c: ["c", "see", "sea"], d: ["d", "dee"], e: ["e", "ee"], f: ["f", "eff", "ef"], g: ["g", "gee", "jee"],
+  h: ["h", "aitch", "age"], i: ["i", "eye", "aye"], j: ["j", "jay"], k: ["k", "kay", "okay", "ok"], l: ["l", "el", "elle"], m: ["m", "em"], n: ["n", "en"],
+  o: ["o", "oh", "owe"], p: ["p", "pee", "pea"], q: ["q", "queue", "cue"], r: ["r", "are"], s: ["s", "ess", "es"], t: ["t", "tee", "tea"], u: ["u", "you", "ewe"],
+  v: ["v", "vee"], w: ["w", "double u", "double you"], x: ["x", "ex"], y: ["y", "why"], z: ["z", "zee"],
+};
 const VOICELESS = ["f", "s", "sh", "th", "h", "k", "p", "t", "ch"];
 
 /**
  * Every clip as it is on disk, measured, and what speech-to-text hears in
  * it. A word must be heard as itself. A sound is held to its kind: a
  * voiceless one has no voice in it, a held one lasts, a stop is short, and
- * none is heard as a letter's name. What it cannot say is whether a sound
+ * none is heard as a letter's name; a letter's name must be heard as that
+ * letter. What it cannot say is whether a sound
  * is the right sound: a person has to listen for that (the Sound check page).
  */
 async function verify({ only, match }) {
@@ -488,6 +519,10 @@ async function verify({ only, match }) {
       // An ending is not a word speech-to-text can be held to ("ig", "ock"): only that something of a word's length is there, with a voice in it.
       if (m.soundMs < 200 || m.soundMs > 1500) flags.push("an odd length for an ending");
       if (m.voicedMs < 80) flags.push("an ending with no voice in it");
+    } else if (entry.kind === "letter") {
+      if (!guesses.some((g) => LETTER_HEARD[entry.letter].includes(g.replace(/[^a-z ]/g, "")))) flags.push(`heard as "${said}", not the letter ${entry.letter}`);
+      if (m.soundMs < 120 || m.soundMs > 1200) flags.push("an odd length for a letter's name");
+      if (m.voicedMs < 60) flags.push("a letter's name with no voice in it");
     } else {
       const s = held.get(clip);
       if (LETTER_NAMES.includes(said) && said !== "") flags.push(`heard as "${said}", which could be a letter's name`);

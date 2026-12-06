@@ -2153,9 +2153,11 @@ select.field {
   pointer-events: none;
   fill: var(--cyan);
   opacity: 0.4;
-  /* As tall as the pad lets it be, and no wider than the pad for its letters. */
-  font-size: min(52cqh, calc(140cqw / var(--n, 5)));
-  letter-spacing: 0.06em;
+  /* Most of the pad: as tall as it lets a tall letter and a tail be (the
+     line is the baseline), and no wider than the pad for its letters, set
+     apart so each has room to be written over. */
+  font-size: min(84cqh, calc(132cqw / var(--n, 5)));
+  letter-spacing: 0.12em;
 }
 .sh-pad {
   display: block;
@@ -2225,6 +2227,20 @@ select.field {
   background: var(--raised);
 }
 button.sh-box { cursor: pointer; }
+/* The place whose letter is being said back: the game's cyan round it. */
+.sh-box[data-lit="true"] {
+  --edge: var(--cyan);
+  background: var(--raised);
+}
+/* Hear my letters: beside OK, a speaker and "abc". */
+.sh-back {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+  min-height: max(56px, calc(var(--px) * 18));
+  text-transform: none;
+}
+.sh-back .sm-letter { font-size: 1.5rem; }
 .sh-box[data-state="right"] {
   --edge: var(--good);
   color: var(--good);

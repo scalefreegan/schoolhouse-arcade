@@ -10,7 +10,7 @@ import type { AnswerInput } from "../play.ts";
 import { RuleError } from "../play.ts";
 import { RULES } from "../rules.ts";
 import { sayUrl, wordById } from "../sightwords/words.ts";
-import { LETTERS, SPEECH_DIR, allClips, letterClip, letterUrl } from "./letters.ts";
+import { LETTERS, OWN_SOUNDS, PAIRS, SPEECH_DIR, allClips, letterClip, letterUrl, soundClip, soundUrl, soundUrls, soundsOf } from "./letters.ts";
 import { LIST_MAX, RUNGS, TOP_RUNG, WORD_MAX, cleanWord, type Rung } from "./list.ts";
 import { askFor, blanksFor, roundPlan, testPlan, writePlan } from "./pick.ts";
 import { FULL_HIVE_BONUS, REVIEW_POOL, KIND_CODE, MADE_MAX, MIN_ANSWER_MS, ROUND_WORDS, SAMPLE_WORDS, WRITE_PAY, answerText, climb, climbed, kindAt, mayAsk, parseAnswer, pay, roundLength, sealedBy, settle, starsFor } from "./rules.ts";
@@ -44,6 +44,37 @@ test("every letter a word may hold has a clip that says its name; what is not a 
     assert.equal(cleanWord(letter.repeat(2)), letter.repeat(2), "and is a letter a word may hold");
   }
   for (const not of ["", "A", "ab", "1", "é", "-"]) assert.equal(letterUrl(not), null);
+});
+
+test("every letter and pair has a sound with a clip on disk: Sound Machine's, or one of the game's own", () => {
+  const manifest = JSON.parse(fs.readFileSync(new URL(`../../public/${SPEECH_DIR}/manifest.json`, import.meta.url), "utf8")) as { clips: Record<string, { kind: string; unit: string }> };
+  for (const unit of [...LETTERS, ...PAIRS]) {
+    const url = soundUrl(unit);
+    assert.ok(url && fs.statSync(new URL(`../../public${url}`, import.meta.url)).size > 500, `${unit} has a sound`);
+  }
+  for (const unit of OWN_SOUNDS) assert.deepEqual([manifest.clips[soundClip(unit)].kind, manifest.clips[soundClip(unit)].unit, soundUrl(unit)], ["letter-sound", unit, `/${SPEECH_DIR}/sound-${unit}.mp3`]);
+  // c is the hard one, ck and a lone q are k; a pair is not the sum of its letters.
+  assert.equal(soundUrl("c"), soundUrl("k"));
+  assert.equal(soundUrl("ck"), soundUrl("k"));
+  assert.equal(soundUrl("q"), soundUrl("k"));
+  assert.notEqual(soundUrl("sh"), soundUrl("s"));
+  for (const not of ["", "A", "ab", "1", "é", "constructor"]) assert.equal(soundUrl(not), null);
+  assert.equal(new Set(soundUrls()).size, soundUrls().length);
+  assert.ok(soundUrls().length >= 26);
+});
+
+test("what has been made is sounded a letter at a time, a pair side by side as one, an empty place parting it", () => {
+  const units = (made: string) => soundsOf([...made].map((c) => (c === "_" ? null : c))).map((u) => [u.from, u.to]);
+  assert.deepEqual(units("ship"), [[0, 1], [2, 2], [3, 3]]);
+  assert.deepEqual(units("duck"), [[0, 0], [1, 1], [2, 3]]);
+  assert.deepEqual(units("quit"), [[0, 1], [2, 2], [3, 3]]);
+  assert.deepEqual(units("match"), [[0, 0], [1, 1], [2, 2], [3, 4]], "left to right: t, then ch");
+  assert.deepEqual(units("s_h"), [[0, 0], [2, 2]], "a gap between them: two letters");
+  assert.deepEqual(units("_s"), [[1, 1]]);
+  assert.deepEqual(units("hs"), [[0, 0], [1, 1]], "the other way round is no pair");
+  assert.deepEqual(units(""), []);
+  assert.equal(soundsOf(["s", "h"])[0].url, soundUrl("sh"));
+  assert.equal(soundsOf(["t", "h", "e", "i", "r"]).length, 4, "their: th, e, i, r (the usual sounds, not the word's)");
 });
 
 test("an answer is written as its rung and the letters made, and read back the same; anything else is not an answer", () => {

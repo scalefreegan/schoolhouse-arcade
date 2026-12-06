@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnswerInput, PlayConfig } from "../../../shared/play.ts";
-import { LETTERS, letterUrl } from "../../../shared/spellinghive/letters.ts";
+import { LETTERS, letterUrl, soundUrls } from "../../../shared/spellinghive/letters.ts";
 import { TOP_RUNG } from "../../../shared/spellinghive/list.ts";
 import { climbed, parseAnswer, sealedBy, spellingHiveRules } from "../../../shared/spellinghive/rules.ts";
 import { ApiError, getHive } from "../../api/client.ts";
@@ -16,7 +16,7 @@ import { guestHive, hiveOf, type HiveWord } from "./words.ts";
 import { RoundScreen } from "./Round.tsx";
 
 /** The clips that say the letters' names (shared/spellinghive/letters.ts). */
-const LETTER_URLS = LETTERS.flatMap((l) => letterUrl(l) ?? []);
+const LETTER_URLS = [...LETTERS.flatMap((l) => letterUrl(l) ?? []), ...soundUrls()];
 
 const GAME: CabinetGame = {
   id: "spelling-hive",

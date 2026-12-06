@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useReducer, useRef, useState, type CSSProperties } from "react";
 import type { AnswerInput } from "../../../shared/play.ts";
-import { letterUrl } from "../../../shared/spellinghive/letters.ts";
+import { letterUrl, soundsOf } from "../../../shared/spellinghive/letters.ts";
 import { MADE_MAX, climb, parseAnswer, sealedBy } from "../../../shared/spellinghive/rules.ts";
 import { PACE, SAY_DELAY_MS, advance, lettersOf, lookMs, madeOf, revealDone, sealable, startSession, typedKind } from "../../../shared/spellinghive/session.ts";
 import type { Player } from "../../../shared/wire.ts";
@@ -50,6 +50,13 @@ const seed = () => Math.floor(Math.random() * 2 ** 32);
 /** An answer is said this long after it goes up: the right or wrong beep first. */
 const REVEAL_DELAY_MS = 380;
 
+/** The quiet between a word, its sentence and the word again (seconds: speech.ts say()). */
+const WORD_GAP = 0.3;
+/** The quiet between the letters of what has been made, said back one by one, and between a letter's name and its sound (seconds). */
+const LETTER_GAP = 0.12;
+/** The quiet between the sounds of what has been made, said back one by one (seconds). */
+const SOUND_GAP = 0.3;
+
 const KEYS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 
 /** More words than this (the Test of a long list) and the lamps along the top give way to a count. */
@@ -83,7 +90,7 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
     const seq = s.seq;
     const w = clips(word);
     if (!w) return Promise.resolve();
-    return say(whole ? w.say : [w.clip], { gap: 300, onEach: () => setLitAt(seq), onStop: () => setLitAt((at) => (at === seq ? -1 : at)) });
+    return say(whole ? w.say : [w.clip], { gap: WORD_GAP, onEach: () => setLitAt(seq), onStop: () => setLitAt((at) => (at === seq ? -1 : at)) });
   };
 
   // The pause box (and the sound-off box, which pauses) stops the voice at
@@ -191,10 +198,32 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
     next();
   };
   const tap = () => sfx.tap();
-  /** A letter going into the word is said by its name; whatever was being said stops for it. */
-  const sayLetter = (letter: string | undefined) => {
-    const url = letter ? letterUrl(letter) : null;
-    if (url) void say([url]);
+  /** The places whose letter or sound is being said back (with the step they belong to, so the light does not outlive its word). */
+  const [spoken, setSpoken] = useState<{ seq: number; from: number; to: number } | null>(null);
+  const saidAt = (at: number) => spoken !== null && spoken.seq === s.seq && at >= spoken.from && at <= spoken.to;
+  /**
+   * Say back what has been made so far, each place lit as it is said: to
+   * check a word before OK. By the letters' names ("double-u, ee, en, tee")
+   * or by their sounds (letters.ts soundsOf: a letter's usual sound, a pair
+   * such as sh as one), one at a time. Nothing says whether they are right,
+   * and the word is not said as made: the arcade has no voice for a word
+   * nobody has typed before, and never calls for one from a child's screen.
+   */
+  const sayMade = (how: "names" | "sounds") => {
+    const seq = s.seq;
+    const letters = lettersOf(s);
+    const made =
+      how === "sounds"
+        ? soundsOf(letters)
+        : letters.flatMap((c, at) => {
+            const url = c ? letterUrl(c) : null;
+            return url ? [{ from: at, to: at, url }] : [];
+          });
+    if (s.phase !== "ask" || !made.length) return;
+    void say(
+      made.map((m) => m.url),
+      { gap: how === "sounds" ? SOUND_GAP : LETTER_GAP, onEach: (i) => setSpoken({ seq, from: made[i].from, to: made[i].to }), onStop: () => setSpoken((now) => (now?.seq === seq ? null : now)) },
+    );
   };
   /**
    * Put a tile in the word, or type a letter: said only if the session
@@ -202,8 +231,17 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
    * when an event changes nothing), so the two cannot disagree.
    */
   const put = (ev: { type: "place"; tile: number } | { type: "key"; letter: string }) => {
-    if (!ask || advance(s, ev) === s) return;
-    sayLetter(ev.type === "place" ? ask.tray[ev.tile] : ev.letter);
+    const after = ask ? advance(s, ev) : s;
+    if (after === s) return;
+    // The letter's name, then the sound it makes where it now stands (with
+    // the letter before it, if the two make one sound: "aitch, sh").
+    // Whatever was being said stops for it.
+    const was = lettersOf(s);
+    const now = lettersOf(after);
+    const at = now.findIndex((c, i) => c !== was[i]);
+    const name = at < 0 ? null : letterUrl(now[at] ?? "");
+    const sound = soundsOf(now).find((u) => at >= u.from && at <= u.to);
+    if (name) void say(sound ? [name, sound.url] : [name], { gap: LETTER_GAP });
     send(ev);
   };
   const place = (tile: number) => {
@@ -362,11 +400,11 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
               <div className="sh-places" style={{ "--n": Math.max(places.length, 3) } as CSSProperties} role="group" aria-label={judged ? ask.word : "The word so far"}>
                 {places.map((p) =>
                   !judged && p.from === "made" && !typing ? (
-                    <button key={p.at} type="button" className="sh-box" data-state="made" aria-label={`Take ${p.letter} back`} onClick={() => send({ type: "take", place: p.at })}>
+                    <button key={p.at} type="button" className="sh-box" data-state="made" data-lit={saidAt(p.at)} aria-label={`Take ${p.letter} back`} onClick={() => send({ type: "take", place: p.at })}>
                       {p.letter}
                     </button>
                   ) : (
-                    <span key={p.at} className="sh-box" data-state={judged ? "right" : p.from}>
+                    <span key={p.at} className="sh-box" data-state={judged ? "right" : p.from} data-lit={!judged && saidAt(p.at)}>
                       {p.letter ?? ""}
                     </span>
                   ),
@@ -426,6 +464,20 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
               ))}
 
             <div className={`sm-after${offer ? " sh-offer" : ""}`}>
+              {/* Before OK: hear what has been made, by its letters' names or by their sounds. The game talking, so cyan. */}
+              {s.phase === "ask" && !writing && (
+                <>
+                  <button type="button" className="btn btn-cyan sh-back" disabled={!letters.some((c) => c !== null)} aria-label="Hear my letters" onClick={() => sayMade("names")}>
+                    <Sprite id="speaker" palette="ink" size={32} />
+                    <span className="sm-letter" aria-hidden>
+                      abc
+                    </span>
+                  </button>
+                  <button type="button" className="btn btn-cyan sh-back" disabled={!letters.some((c) => c !== null)} aria-label="Hear my sounds" onClick={() => sayMade("sounds")}>
+                    <Sprite id="blend" palette="ink" size={32} />
+                  </button>
+                </>
+              )}
               {s.phase === "ask" && (
                 <button type="button" className="btn btn-lg sm-go" disabled={made === null} onClick={go}>
                   {writing ? "It matches" : "OK"}

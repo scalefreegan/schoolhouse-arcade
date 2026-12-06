@@ -32,6 +32,29 @@ export function Pad({ ref, label, guide = null, onInk }: { ref?: Ref<PadHandle>;
     tell.current = onInk;
   }, [onInk]);
 
+  // The guide is sized by the pad (index.css .sh-guide: its height, or its
+  // width shared among the letters at a usual letter's width). A word of
+  // wide letters ("mummy") can still be wider than the pad at that size, so
+  // it is measured as drawn and made smaller until it fits, with a margin.
+  const word = useRef<SVGTextElement>(null);
+  useEffect(() => {
+    const text = word.current;
+    const svg = text?.ownerSVGElement;
+    if (!text || !svg) return;
+    const fit = () => {
+      text.style.fontSize = "";
+      const room = svg.clientWidth * 0.92;
+      const wide = text.getComputedTextLength();
+      if (room > 0 && wide > room) text.style.fontSize = `${(parseFloat(getComputedStyle(text).fontSize) * room) / wide}px`;
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(svg);
+    // The letters' face may arrive after the first drawing, and is wider than what stands in for it.
+    void document.fonts?.ready.then(fit);
+    return () => watch.disconnect();
+  }, [guide]);
+
   /** Fit the canvas to its box at the screen's density. Sizing it wipes it, so only when the box changes. A new pad is empty, and says so. */
   useEffect(() => {
     const el = canvas.current;
@@ -98,7 +121,7 @@ export function Pad({ ref, label, guide = null, onInk }: { ref?: Ref<PadHandle>;
       {/* Over the canvas, and drawn through (it takes no pointer). Its baseline is the pad's line. The canvas keeps its place among the children, so bringing the guide up wipes nothing. */}
       {guide && (
         <svg className="sh-guide sm-letter" aria-hidden style={{ "--n": Math.max(guide.length, 3) } as CSSProperties}>
-          <text x="50%" y="72%" textAnchor="middle">
+          <text ref={word} x="50%" y="72%" textAnchor="middle">
             {guide}
           </text>
         </svg>

@@ -230,11 +230,16 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
    * takes it. The session itself is asked (it hands back the same round
    * when an event changes nothing), so the two cannot disagree.
    */
+  /** Take a letter back out. Whatever was being said back stops: it may be naming the letter that has gone. */
+  const undo = (ev: { type: "back" } | { type: "take"; place: number }) => {
+    hush();
+    send(ev);
+  };
   const put = (ev: { type: "place"; tile: number } | { type: "key"; letter: string }) => {
     const after = ask ? advance(s, ev) : s;
     if (after === s) return;
     // The letter's name, then the sound it makes where it now stands (with
-    // the letter before it, if the two make one sound: "aitch, sh").
+    // the letter beside it, if the two make one sound: "aitch, sh").
     // Whatever was being said stops for it.
     const was = lettersOf(s);
     const now = lettersOf(after);
@@ -277,7 +282,7 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
     if (ev.key === "Escape") send({ type: "toggle", now: performance.now() });
     else if (ev.key === "Enter" && (s.phase === "wrong" || offer) && mayGo && !s.wantPause) next();
     else if (ev.key === "Enter" && s.phase === "ask") go();
-    else if (ev.key === "Backspace" && s.phase === "ask") send({ type: "back" });
+    else if (ev.key === "Backspace" && s.phase === "ask") undo({ type: "back" });
     else if (s.phase === "ask" && ask && /^[a-z]$/.test(letter)) {
       // A letter typed: the keyboard's own, or the first tile still in the tray that holds it.
       if (typing) put({ type: "key", letter });
@@ -400,7 +405,7 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
               <div className="sh-places" style={{ "--n": Math.max(places.length, 3) } as CSSProperties} role="group" aria-label={judged ? ask.word : "The word so far"}>
                 {places.map((p) =>
                   !judged && p.from === "made" && !typing ? (
-                    <button key={p.at} type="button" className="sh-box" data-state="made" data-lit={saidAt(p.at)} aria-label={`Take ${p.letter} back`} onClick={() => send({ type: "take", place: p.at })}>
+                    <button key={p.at} type="button" className="sh-box" data-state="made" data-lit={saidAt(p.at)} aria-label={`Take ${p.letter} back`} onClick={() => undo({ type: "take", place: p.at })}>
                       {p.letter}
                     </button>
                   ) : (
@@ -446,7 +451,7 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
                         </button>
                       ))}
                       {row === KEYS[2] && (
-                        <button type="button" className="sh-key sh-key-wide" aria-label="Rub out" disabled={!s.typed} onClick={() => send({ type: "back" })}>
+                        <button type="button" className="sh-key sh-key-wide" aria-label="Rub out" disabled={!s.typed} onClick={() => undo({ type: "back" })}>
                           <Sprite id="arrow" size={28} className="sh-flip" />
                         </button>
                       )}

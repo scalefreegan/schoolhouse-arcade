@@ -39,7 +39,8 @@ uses, which is why an id never changes once live. Mirrors Lean Into It's `docs/D
 | `spelling_lists` | a player's spelling list for Spelling Hive, typed by a grown-up behind the PIN, and its `name` (typed, or "Spelling List 3"). One is in use (`retired_at` null, a unique index); starting a new week retires it, and it is kept (migration `0011`). `full_at` is when a play first took its last word to the top: its bonus was paid then, once (migration `0012`) | `scripts/db/spelling.ts` |
 | `spelling_words` | one word of a list, in the order typed: its spelling (lower case), its kind (`core` or `trick`: the group it is shown in, and nothing else), the sentence said with it if any, and the keys of the clips that say them | `scripts/db/spelling.ts` |
 | `spelling_progress` | how far a player has taken a word up the ladder (`rung`, 0 to 4) and whether it has been written by hand since (`sealed`). Keyed by player and word, not by list: a word that comes back keeps its place | `scripts/db/spelling.ts` |
-| `spelling_clips` | an mp3 of one word or sentence, made for one arcade when a list was saved, or when a grown-up pressed a word's speaker while typing one. `key` is a hash of the voice and the text, so a word on forty lists is made and kept once; a clip no list says any more is deleted on the next save | `scripts/db/spelling.ts` |
+| `spelling_clips` | an mp3 of one sentence, made for one arcade when a list was saved or a grown-up pressed a word's speaker while typing one (and the words said before migration `0015`). `key` is a hash of the voice and the text; one no list of the arcade says any more is deleted at the arcade's next save, or within the hour at its next hear | `scripts/db/spelling.ts` |
+| `spelling_word_clips` | an mp3 of one plain word (2 to 12 small letters), said once for the whole site and kept: no arcade on it, played by any arcade that asks for its key, never dropped, not deleted with an arcade. So no word is recorded twice | `scripts/db/spelling.ts` |
 
 The four spelling tables have row level security turned on in their own
 migration (no policy: only the server's role, their owner, reads them), so
@@ -293,7 +294,7 @@ and 48 kbit/s as it comes, with none of the cutting `speech:build` does),
 and keeps the list only if every clip came back. The clips are rows
 (`spelling_clips`), served by `GET /api/spelling/clip/<key>` to the
 arcade's own devices, and cached there for good: a key names its sound. An
-arcade may have 400 new clips made in a day (`CLIPS_PER_DAY`), counted in
+arcade may have 150 new clips made in a day (`CLIPS_PER_DAY`) and the whole site 1000 (`SITE_CLIPS_PER_DAY`), counted in
 `rate_windows` only for clips that were made. The server needs
 `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION` (`docs/HOSTING.md`); without
 them a list cannot be saved, and the editor says so. What is sent is the

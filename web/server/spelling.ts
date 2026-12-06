@@ -10,8 +10,8 @@ import { countInWindow } from "../../scripts/db/limits.ts";
 import { findPlayer, listPlayers, lockPlayer } from "../../scripts/db/players.ts";
 import { finishedSince, latestIn } from "../../scripts/db/plays.ts";
 import { anyPaid } from "../../scripts/db/tickets.ts";
-import { addClips, clipOf, clipsHeld, dropUnsaidClips, fillLists, listOf, listsFilled, listsIn, oldWordsOf, saveList, setRungs, type HiveList, type WordRow } from "../../scripts/db/spelling.ts";
-import { speechKey } from "../../scripts/db/whole.ts";
+import { addClips, addWordClips, clipOf, clipsHeld, dropUnsaidClips, fillLists, listOf, listsFilled, listsIn, oldWordsOf, saveList, setRungs, type HiveList, type WordRow } from "../../scripts/db/spelling.ts";
+import { SITE_SPEECH_KEY, speechKey } from "../../scripts/db/whole.ts";
 import { arcadeOf } from "./arcade.ts";
 import { rawDb, type Db } from "./db.ts";
 import { HttpError, isUuid, methodNotAllowed, pathSegments, queryParams, sendJson } from "./http.ts";
@@ -30,10 +30,19 @@ import { clipKey, makeClips, speechReady, type ToSay } from "./speech.ts";
 // list is kept only if every one came back. So a list that is there can
 // always be said.
 
-/** How many clips one arcade may have made in a day: a class's lists many
- *  times over, and a ceiling on what a mistake or a loop can spend. */
-export const CLIPS_PER_DAY = 400;
+/** How many clips one arcade may have made in a day: a class's longest
+ *  list, a sentence with every word, several times over, and a ceiling on
+ *  what a mistake or a loop can spend. */
+export const CLIPS_PER_DAY = 150;
+/** And every arcade together: what the whole site may have said new in a
+ *  day, so that no number of arcades can spend more of the voice than this.
+ *  More than one grown-up's arcades can reach between them
+ *  (MAX_OWNED_ARCADES of CLIPS_PER_DAY), so no one account can shut the
+ *  voice for everybody; a test holds the two to that. */
+export const SITE_CLIPS_PER_DAY = 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** A sentence heard and never saved is dropped once it is this old (hearSpelling()). */
+const UNSAVED_KEPT_MS = 60 * 60 * 1000;
 
 const toList = (l: HiveList): SpellingList => ({ name: l.name, startedAt: l.createdAt.toISOString(), words: l.words });
 
@@ -51,17 +60,37 @@ export async function grownupSpelling(db: Db, arcadeId: string): Promise<Grownup
   return { lists: Object.fromEntries(Object.entries(lists).map(([id, l]) => [id, toList(l)])), tests, voice: speechReady() };
 }
 
-/** New clips an arcade may still have made today: refused past CLIPS_PER_DAY. Asked first, counted after, so a try that fails spends nothing of the day. */
-async function roomFor(db: Db, arcadeId: string, wanted: number, now: number): Promise<void> {
-  if (wanted && (await countInWindow(db, speechKey(arcadeId), DAY_MS, now, 0)) + wanted > CLIPS_PER_DAY) throw new HttpError(429, "This arcade has had a great many new words said today. Try again tomorrow.", "slow_down");
+/**
+ * Have said what nobody has said yet, and keep it: a plain word for the
+ * whole site (it is recorded once, ever, whoever's list it is on), a
+ * sentence for the arcade that typed it. Refused past the arcade's day
+ * (CLIPS_PER_DAY) or the whole site's (SITE_CLIPS_PER_DAY): asked first,
+ * counted after, so a try that fails spends nothing. What was made is kept
+ * and counted even if one failed (it was paid for, and a second try then
+ * asks only for the rest); the failure is thrown after.
+ */
+async function sayNew(db: Db, arcadeId: string, missing: ToSay[], now: number): Promise<void> {
+  if (!missing.length) return;
+  if ((await countInWindow(db, speechKey(arcadeId), DAY_MS, now, 0)) + missing.length > CLIPS_PER_DAY) throw new HttpError(429, "This arcade has had a great many new words said today. Try again tomorrow.", "slow_down");
+  if ((await countInWindow(db, SITE_SPEECH_KEY, DAY_MS, now, 0)) + missing.length > SITE_CLIPS_PER_DAY) throw new HttpError(429, "The arcade's voice has said all the new words it can today. Try again tomorrow.", "slow_down");
+  const { clips, failed } = await makeClips(missing);
+  const words = new Set(missing.filter((s) => s.kind === "word").map(clipKey));
+  await addWordClips(db, clips.filter((c) => words.has(c.key)));
+  await addClips(db, arcadeId, clips.filter((c) => !words.has(c.key)));
+  if (clips.length) {
+    await countInWindow(db, speechKey(arcadeId), DAY_MS, now, clips.length);
+    await countInWindow(db, SITE_SPEECH_KEY, DAY_MS, now, clips.length);
+  }
+  if (failed !== null) throw failed;
 }
 
 /**
  * Have one word said, and its sentence, before its list is saved: a
  * grown-up hears how the voice says it while they type the list. What is
  * made is the very clip a save would make: kept for the arcade and counted
- * in its day, so saving the list then makes nothing again. One that no
- * list comes to say is dropped by the arcade's next save (dropUnsaidClips).
+ * in its day, so saving the list then makes nothing again. A word is the
+ * whole site's from then on; a sentence that no list comes to say is
+ * dropped by the arcade's next save, or within the hour by its next hear.
  */
 export async function hearSpelling(db: Db, arcadeId: string, body: Partial<HearSpellingRequest>, now: number = Date.now()): Promise<HearSpellingReply> {
   const text = cleanWord(body.word);
@@ -71,13 +100,14 @@ export async function hearSpelling(db: Db, arcadeId: string, body: Partial<HearS
   const word: ToSay = { text, kind: "word" };
   const sentence: ToSay | null = said ? { text: said, kind: "sentence" } : null;
   const say = sentence ? [word, sentence] : [word];
+  // Sentences heard here and never saved do not pile up: those from an
+  // earlier sitting go now (the arcade's next save would take them too).
+  // Never the one asked for now: heard again, it is neither lost nor made twice.
+  await db.transaction(async (tx) => {
+    if (await lockArcade(tx, arcadeId)) await dropUnsaidClips(tx, arcadeId, new Date(now - UNSAVED_KEPT_MS), say.map(clipKey));
+  });
   const held = new Set(await clipsHeld(db, arcadeId, say.map(clipKey)));
-  const missing = say.filter((s) => !held.has(clipKey(s)));
-  await roomFor(db, arcadeId, missing.length, now);
-  const { clips, failed } = await makeClips(missing);
-  await addClips(db, arcadeId, clips);
-  if (clips.length) await countInWindow(db, speechKey(arcadeId), DAY_MS, now, clips.length);
-  if (failed !== null) throw failed;
+  await sayNew(db, arcadeId, say.filter((s) => !held.has(clipKey(s))), now);
   return { clip: clipKey(word), sentenceClip: sentence ? clipKey(sentence) : null };
 }
 
@@ -109,14 +139,7 @@ export async function saveSpelling(db: Db, arcadeId: string, body: Partial<SaveS
   }
   const held = new Set(await clipsHeld(db, arcadeId, [...say.keys()]));
   const missing = [...say].filter(([key]) => !held.has(key)).map(([, s]) => s);
-  await roomFor(db, arcadeId, missing.length, now);
-  // What was made is kept and counted even if one failed: it was paid for,
-  // and a second try then asks only for the rest. (A clip kept that no list
-  // comes to say is dropped by the next save.)
-  const { clips, failed } = await makeClips(missing);
-  await addClips(db, arcadeId, clips);
-  if (clips.length) await countInWindow(db, speechKey(arcadeId), DAY_MS, now, clips.length);
-  if (failed !== null) throw failed;
+  await sayNew(db, arcadeId, missing, now);
 
   // The player whose list was typed is the first; anyone it is also given
   // to keeps their own list as an old one (unless it was these very words).

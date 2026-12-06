@@ -5,10 +5,10 @@
 //
 // Erasable TypeScript only, like schema.ts: `node --test` imports it as is.
 
-import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, notInArray, sql } from "drizzle-orm";
 import { PLAIN_KIND, cleanKind, defaultListName, type WordKind } from "../../web/shared/spellinghive/list.ts";
 import type { Db } from "./players.ts";
-import { players, spellingClips, spellingLists, spellingProgress, spellingWords } from "./schema.ts";
+import { players, spellingClips, spellingLists, spellingProgress, spellingWordClips, spellingWords } from "./schema.ts";
 
 /** A word as it is kept: its spelling, its kind (core or trick: shared/spellinghive/list.ts), its sentence, and the clips that say them (spelling_clips.key). */
 export interface WordRow {
@@ -210,17 +210,22 @@ export async function saveList(tx: Db, playerId: string, words: WordRow[], how: 
   return id;
 }
 
-/** Which of these clips an arcade already holds. */
+/**
+ * Which of these clips an arcade can already play: its own (a sentence, or
+ * a word said for it before words were the whole site's) and the site's
+ * words (spelling_word_clips).
+ */
 export async function clipsHeld(db: Db, arcadeId: string, keys: string[]): Promise<string[]> {
   if (!keys.length) return [];
-  const rows = await db
+  const own = await db
     .select({ key: spellingClips.key })
     .from(spellingClips)
     .where(and(eq(spellingClips.arcadeId, arcadeId), inArray(spellingClips.key, keys)));
-  return rows.map((r) => r.key);
+  const site = await db.select({ key: spellingWordClips.key }).from(spellingWordClips).where(inArray(spellingWordClips.key, keys));
+  return [...new Set([...own, ...site].map((r) => r.key))];
 }
 
-/** Keep clips for an arcade. One it already holds is left as it is. */
+/** Keep clips for an arcade: its sentences. One it already holds is left as it is. */
 export async function addClips(db: Db, arcadeId: string, clips: { key: string; audio: Uint8Array }[]): Promise<void> {
   if (!clips.length) return;
   await db
@@ -229,31 +234,45 @@ export async function addClips(db: Db, arcadeId: string, clips: { key: string; a
     .onConflictDoNothing();
 }
 
-/** One of an arcade's clips, or null: another arcade's key is not found here. */
+/** Keep the recordings of plain words for the whole site. One already there is left as it is. */
+export async function addWordClips(db: Db, clips: { key: string; audio: Uint8Array }[]): Promise<void> {
+  if (!clips.length) return;
+  await db
+    .insert(spellingWordClips)
+    .values(clips.map((c) => ({ key: c.key, audio: c.audio })))
+    .onConflictDoNothing();
+}
+
+/** A clip an arcade can play, or null: its own, or one of the site's words. Another arcade's sentence is not found here. */
 export async function clipOf(db: Db, arcadeId: string, key: string): Promise<Uint8Array | null> {
-  const [row] = await db
+  const [own] = await db
     .select({ audio: spellingClips.audio })
     .from(spellingClips)
     .where(and(eq(spellingClips.arcadeId, arcadeId), eq(spellingClips.key, key)));
-  return row?.audio ?? null;
+  if (own) return own.audio;
+  const [site] = await db.select({ audio: spellingWordClips.audio }).from(spellingWordClips).where(eq(spellingWordClips.key, key));
+  return site?.audio ?? null;
 }
 
 /**
- * Drop the clips of an arcade that none of its lists says any more (a word
- * taken out, a sentence reworded), in use or retired. Returns how many went.
+ * Drop the clips of an arcade's own that none of its lists says any more (a
+ * sentence reworded or taken out), in use or retired. Returns how many
+ * went. With `before`, only those made before then: a sentence a grown-up
+ * has just heard, and not yet saved, is left. The site's words are never
+ * dropped: a word that comes back is not recorded again. `spare`: keys
+ * left alone whatever their age (what is being heard now).
  */
-export async function dropUnsaidClips(db: Db, arcadeId: string): Promise<number> {
+export async function dropUnsaidClips(db: Db, arcadeId: string, before?: Date, spare: string[] = []): Promise<number> {
   const said = await db
     .select({ clip: spellingWords.clip, sentenceClip: spellingWords.sentenceClip })
     .from(spellingWords)
     .innerJoin(spellingLists, eq(spellingLists.id, spellingWords.listId))
     .innerJoin(players, eq(players.id, spellingLists.playerId))
     .where(eq(players.arcadeId, arcadeId));
-  const keep = [...new Set(said.flatMap((w) => (w.sentenceClip ? [w.clip, w.sentenceClip] : [w.clip])))];
-  const mine = eq(spellingClips.arcadeId, arcadeId);
+  const keep = [...new Set([...spare, ...said.flatMap((w) => (w.sentenceClip ? [w.clip, w.sentenceClip] : [w.clip]))])];
   const gone = await db
     .delete(spellingClips)
-    .where(keep.length ? and(mine, notInArray(spellingClips.key, keep)) : mine)
+    .where(and(eq(spellingClips.arcadeId, arcadeId), keep.length ? notInArray(spellingClips.key, keep) : undefined, before ? lt(spellingClips.createdAt, before) : undefined))
     .returning({ key: spellingClips.key });
   return gone.length;
 }

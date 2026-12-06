@@ -308,15 +308,20 @@ other rule here holds in both.
   word's speaker while typing it, and only then** (Spelling
   Hive; `web/server/spelling.ts`, `speech.ts`): the one place the running
   server calls out. A word heard before the save (`hearSpelling()`) is the
-  clip the save would make, kept and counted the same, so it is made once;
-  one no list comes to say is dropped by the arcade's next save. Behind the PIN; only the words and sentences a grown-up
+  clip the save would make, kept and counted the same, so it is made once.
+  **Nothing is recorded twice**: a plain word's clip is the whole site's
+  (`spelling_word_clips`: no arcade on it, never dropped, played by any
+  arcade that asks for its key), so a word is said once, ever; a sentence's
+  is its arcade's own (`spelling_clips`), dropped when no list of the arcade
+  says it (at its next save, or within the hour at its next hear). Behind the PIN; only the words and sentences a grown-up
   typed are sent, never a name or an id; every clip is made before anything
   is written, so a saved list can always be said; an arcade's new clips in a
-  day are capped (`CLIPS_PER_DAY`, counted in the database). A sentence may
+  day are capped (`CLIPS_PER_DAY`), and so are the whole site's
+  (`SITE_CLIPS_PER_DAY`), both counted in the database. A sentence may
   hold only letters, digits and plain punctuation (`cleanSentence()`), and
   is escaped as text for the voice. The key is `AZURE_SPEECH_KEY`, in the
   environment only. No test calls the speech service (`setSpeech()`); a test
-  that saves a list takes the key out of its environment first. A clip is
+  that saves a list takes the key out of its environment first. A sentence's clip is
   its arcade's own: another arcade asking for its key gets a 404.
 - **Rhyme Time writes no word before the answer**: pictures and voices
   only. A rhyme is data (`rhymeOf()`, the vowel and last sound), never the

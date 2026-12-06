@@ -135,6 +135,8 @@ export const roundStartKey = (playerId: string): string => `round-start:${player
 
 /** The key an arcade's spoken clips made in a day are counted under (web/server/spelling.ts). */
 export const speechKey = (arcadeId: string): string => `speech:${arcadeId}`;
+/** The key every arcade's new clips in a day are counted under together: the whole site's ceiling. Nobody's row: it stays when an arcade goes. */
+export const SITE_SPEECH_KEY = "speech:site";
 
 /**
  * Delete an arcade and every row of it, in one transaction: its players and

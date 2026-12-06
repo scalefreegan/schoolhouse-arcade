@@ -728,13 +728,20 @@ the voice the other games were recorded with, and the list is kept only if
 all of them came back (`docs/DATA.md`). A word is said, then its sentence
 if it has one, then the word again, as a teacher gives a test; that is what
 tells there from their. Only what the grown-up typed is sent, so a list
-should hold no child's name. An arcade may have 400 new clips made in a
-day.
+should hold no child's name. An arcade may have 150 new clips made in a
+day, and the whole site 1000 (more than one grown-up's five arcades can reach).
+
+Nothing is recorded twice (decided 2026-12-06): a plain word is said once
+for the whole site and kept for good, whichever arcade first typed it, so a
+word that comes back, or that another family's list has, costs nothing. A
+sentence is its arcade's own, and goes when no list of the arcade says it.
+(A button to record a word again was asked for and not built: the voice
+gives the same sound for the same letters, so it would change nothing.)
 
 A grown-up can hear a word before the list is saved (decided 2026-12-06):
 a row's speaker has that word, and its sentence, said by the same voice
 then and there. It is the clip the save would make, kept and counted in the
-same 400, so nothing is made twice; one that no list comes to say is
+same daily count, so nothing is made twice; one that no list comes to say is
 dropped at the arcade's next save. In a saved list, pressing a word says it.
 
 Decided against: the device's own voice (robotic, and different on every

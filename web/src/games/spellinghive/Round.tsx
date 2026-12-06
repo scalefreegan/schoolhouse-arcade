@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useReducer, useRef, useState, type CSSProperties } from "react";
 import type { AnswerInput } from "../../../shared/play.ts";
-import { letterUrl, soundsOf } from "../../../shared/spellinghive/letters.ts";
+import { letterUrl } from "../../../shared/spellinghive/letters.ts";
 import { MADE_MAX, climb, parseAnswer, sealedBy } from "../../../shared/spellinghive/rules.ts";
 import { PACE, SAY_DELAY_MS, advance, lettersOf, lookMs, madeOf, revealDone, sealable, startSession, typedKind } from "../../../shared/spellinghive/session.ts";
 import type { Player } from "../../../shared/wire.ts";
@@ -52,10 +52,8 @@ const REVEAL_DELAY_MS = 380;
 
 /** The quiet between a word, its sentence and the word again (seconds: speech.ts say()). */
 const WORD_GAP = 0.3;
-/** The quiet between the letters of what has been made, said back one by one, and between a letter's name and its sound (seconds). */
+/** The quiet between the letters of what has been made, said back one by one (seconds). */
 const LETTER_GAP = 0.12;
-/** The quiet between the sounds of what has been made, said back one by one (seconds). */
-const SOUND_GAP = 0.3;
 
 const KEYS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 
@@ -202,27 +200,23 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
   const [spoken, setSpoken] = useState<{ seq: number; from: number; to: number } | null>(null);
   const saidAt = (at: number) => spoken !== null && spoken.seq === s.seq && at >= spoken.from && at <= spoken.to;
   /**
-   * Say back what has been made so far, each place lit as it is said: to
-   * check a word before OK. By the letters' names ("double-u, ee, en, tee")
-   * or by their sounds (letters.ts soundsOf: a letter's usual sound, a pair
-   * such as sh as one), one at a time. Nothing says whether they are right,
-   * and the word is not said as made: the arcade has no voice for a word
-   * nobody has typed before, and never calls for one from a child's screen.
+   * Say back what has been made so far, letter by letter by name ("double-u,
+   * ee, en, tee"), each place lit as it is named: to check a word before
+   * OK. Names only: a letter's usual sound is wrong in too many words to
+   * help (tried and taken out, 2026-12). Nothing says whether the letters
+   * are right, and the word is not said as made.
    */
-  const sayMade = (how: "names" | "sounds") => {
+  const sayMade = () => {
     const seq = s.seq;
     const letters = lettersOf(s);
-    const made =
-      how === "sounds"
-        ? soundsOf(letters)
-        : letters.flatMap((c, at) => {
-            const url = c ? letterUrl(c) : null;
-            return url ? [{ from: at, to: at, url }] : [];
-          });
+    const made = letters.flatMap((c, at) => {
+      const url = c ? letterUrl(c) : null;
+      return url ? [{ from: at, to: at, url }] : [];
+    });
     if (s.phase !== "ask" || !made.length) return;
     void say(
       made.map((m) => m.url),
-      { gap: how === "sounds" ? SOUND_GAP : LETTER_GAP, onEach: (i) => setSpoken({ seq, from: made[i].from, to: made[i].to }), onStop: () => setSpoken((now) => (now?.seq === seq ? null : now)) },
+      { gap: LETTER_GAP, onEach: (i) => setSpoken({ seq, from: made[i].from, to: made[i].to }), onStop: () => setSpoken((now) => (now?.seq === seq ? null : now)) },
     );
   };
   /**
@@ -238,15 +232,12 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
   const put = (ev: { type: "place"; tile: number } | { type: "key"; letter: string }) => {
     const after = ask ? advance(s, ev) : s;
     if (after === s) return;
-    // The letter's name, then the sound it makes where it now stands (with
-    // the letter beside it, if the two make one sound: "aitch, sh").
-    // Whatever was being said stops for it.
+    // The letter's name, where it now stands. Whatever was being said stops for it.
     const was = lettersOf(s);
     const now = lettersOf(after);
     const at = now.findIndex((c, i) => c !== was[i]);
     const name = at < 0 ? null : letterUrl(now[at] ?? "");
-    const sound = soundsOf(now).find((u) => at >= u.from && at <= u.to);
-    if (name) void say(sound ? [name, sound.url] : [name], { gap: LETTER_GAP });
+    if (name) void say([name]);
     send(ev);
   };
   const place = (tile: number) => {
@@ -469,19 +460,14 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
               ))}
 
             <div className={`sm-after${offer ? " sh-offer" : ""}`}>
-              {/* Before OK: hear what has been made, by its letters' names or by their sounds. The game talking, so cyan. */}
+              {/* Before OK: hear what has been made, letter by letter. The game talking, so cyan. */}
               {s.phase === "ask" && !writing && (
-                <>
-                  <button type="button" className="btn btn-cyan sh-back" disabled={!letters.some((c) => c !== null)} aria-label="Hear my letters" onClick={() => sayMade("names")}>
-                    <Sprite id="speaker" palette="ink" size={32} />
-                    <span className="sm-letter" aria-hidden>
-                      abc
-                    </span>
-                  </button>
-                  <button type="button" className="btn btn-cyan sh-back" disabled={!letters.some((c) => c !== null)} aria-label="Hear my sounds" onClick={() => sayMade("sounds")}>
-                    <Sprite id="blend" palette="ink" size={32} />
-                  </button>
-                </>
+                <button type="button" className="btn btn-cyan sh-back" disabled={!letters.some((c) => c !== null)} aria-label="Hear my letters" onClick={sayMade}>
+                  <Sprite id="speaker" palette="ink" size={32} />
+                  <span className="sm-letter" aria-hidden>
+                    abc
+                  </span>
+                </button>
               )}
               {s.phase === "ask" && (
                 <button type="button" className="btn btn-lg sm-go" disabled={made === null} onClick={go}>

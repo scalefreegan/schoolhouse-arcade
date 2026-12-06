@@ -792,19 +792,13 @@ at the top; a hive that is full is still played, every word typed. One try
 a word: tiles go to the first empty place and a tap takes one back, then
 OK. After a miss the word is shown spelled right, with what was made under
 it, and said. Each letter put in the word (a tile tapped, a key pressed) is
-said by its name, as a word is spelled aloud, and then by its sound:
-"double-u, w". Before OK two buttons say back what has been made, each
-place lit as it is said: one by the letters' names, one by their sounds, one
-at a time. A name is true in any word; a sound is not (the gh of night,
-every letter of their), and a list is any word a grown-up types. So a sound
-is the letter's usual one (short vowels, hard c and g, as in Sound Machine),
-and ch, ck, sh, th and qu are said as one sound where the two letters stand
-together (typing h after s says "aitch, sh"). It is a help for sounding
-out and is wrong for a trick word; none of it says whether a letter is the
-right one. The sounds are never run together into a word, and what a child
-typed is never sent to a voice: a misspelling has no recording, and the
-arcade calls nowhere from a child's screen. (Names added 2026-12; sounds
-and the two buttons decided with the family the same month.)
+said by its name, as a word is spelled aloud: "ess, aitch, eye, pee".
+Before OK a button says back what has been made the same way, each place
+lit as it is named; the word and its sentence are on the speaker, as ever.
+Names and not sounds: a name is true in any word (the h of ship, the gh of
+night). Each letter's usual sound was tried beside its name in 2026-12 and
+taken out the same day: it did not work well for the words a list holds.
+None of it says whether a letter is the right one.
 
 The server judges each answer against the player's own list (what was made
 is the word, or it is not) and moves the rungs in the play's own

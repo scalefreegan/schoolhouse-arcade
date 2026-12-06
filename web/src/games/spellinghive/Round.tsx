@@ -13,7 +13,7 @@ import { fmtScore } from "../format.ts";
 import { SoundOff } from "../NeedsSound.tsx";
 import { Cell } from "./Hive.tsx";
 import { Pad, type PadHandle } from "./Pad.tsx";
-import type { HiveWord } from "./words.ts";
+import { guideKept, keepGuide, type HiveWord } from "./words.ts";
 
 // One round: some of the list's words, each asked on the rung it stands on
 // (Practice), or every one of them heard and typed (the Test), or some of
@@ -68,6 +68,12 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
   const [inkAt, setInkAt] = useState(-1);
   const padInk = inkAt === s.seq;
   const pad = useRef<PadHandle>(null);
+  /** The word is shown on the pad's line: to trace (left on), or to check what was written (brought up after). Kept on the device. */
+  const [guide, setGuide] = useState(guideKept);
+  const showGuide = () => {
+    keepGuide(!guide);
+    setGuide(!guide);
+  };
 
   const next = () => send({ type: "next", now: performance.now(), seed: seed() });
   const clips = (word: string) => list.find((w) => w.word === word);
@@ -377,10 +383,16 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
             {padUp && (
               <div className="sh-write">
                 {/* A new pad for each step of the round (the key): what was written does not outlive its word. */}
-                <Pad key={s.seq} ref={pad} label={`Write ${writing ? ask.word : "the word"} here`} onInk={onInk} />
-                <button type="button" className="btn btn-quiet sh-wipe" disabled={!padInk} onClick={() => pad.current?.wipe()}>
-                  Wipe
-                </button>
+                <Pad key={s.seq} ref={pad} label={`Write ${writing ? ask.word : "the word"} here`} guide={guide ? ask.word : null} onInk={onInk} />
+                <div className="sh-padkeys">
+                  {/* The word on the pad's line: on from the start it is traced; pressed after writing it is checked against. */}
+                  <button type="button" className="btn btn-quiet" aria-pressed={guide} aria-label="Show the word on the pad" onClick={showGuide}>
+                    Trace
+                  </button>
+                  <button type="button" className="btn btn-quiet sh-wipe" disabled={!padInk} onClick={() => pad.current?.wipe()}>
+                    Wipe
+                  </button>
+                </div>
               </div>
             )}
 

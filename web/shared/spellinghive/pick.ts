@@ -73,13 +73,14 @@ export interface Asked {
  *   copy   every place empty; the word's letters and two more, mixed
  *   fill   some letters shown; the missing ones and two more, mixed
  *   fix    every place empty; the word's own letters, mixed (never already in order, when they can be mixed)
+ *   look   every place empty; no tiles (the word is shown whole first, then hidden: session.ts)
  *   spell  every place empty; no tiles
  *   write  the same: the word is shown whole beside a pad to write it on
  */
 export function askFor(word: string, kind: Kind, rng: Rng): Asked {
   const letters = [...word];
   const empty = letters.map(() => null);
-  if (kind === "spell" || kind === "write") return { fixed: empty, tray: [] };
+  if (kind === "look" || kind === "spell" || kind === "write") return { fixed: empty, tray: [] };
   if (kind === "fix") {
     let tray = shuffled(letters, rng);
     // A few tries is enough for any word whose letters are not all one.

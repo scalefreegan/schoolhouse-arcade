@@ -8,6 +8,7 @@
 
 import { asc, eq, inArray } from "drizzle-orm";
 import type { Db } from "./players.ts";
+import { rungNow } from "./spelling.ts";
 import { answers, arcadeMembers, arcades, badgesEarned, levelOpens, levelStars, players, plays, prizes, rateWindows, redemptions, spellingLists, spellingProgress, spellingShares, spellingWords, ticketEvents } from "./schema.ts";
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
@@ -80,7 +81,7 @@ export async function exportArcade(db: Db, arcadeId: string, now: Date = new Dat
   const listIds = allLists.map((l) => l.id);
   const allListWords = listIds.length ? await db.select().from(spellingWords).where(inArray(spellingWords.listId, listIds)).orderBy(asc(spellingWords.position)) : [];
   const sharedIds = new Set(listIds.length ? (await db.select({ listId: spellingShares.listId }).from(spellingShares).where(inArray(spellingShares.listId, listIds))).map((r) => r.listId) : []);
-  const allSpelt = await of(() => db.select().from(spellingProgress).where(inArray(spellingProgress.playerId, ids)).orderBy(asc(spellingProgress.word)));
+  const allSpelt = await of(() => db.select({ playerId: spellingProgress.playerId, word: spellingProgress.word, rung: rungNow, sealed: spellingProgress.sealed, updatedAt: spellingProgress.updatedAt }).from(spellingProgress).where(inArray(spellingProgress.playerId, ids)).orderBy(asc(spellingProgress.word)));
 
   const answersOf = new Map<number, typeof allAnswers>();
   for (const a of allAnswers) answersOf.set(a.playId, [...(answersOf.get(a.playId) ?? []), a]);
@@ -108,7 +109,7 @@ export async function exportArcade(db: Db, arcadeId: string, now: Date = new Dat
         spellingLists: allLists
           .filter((l) => l.playerId === p.id)
           .map((l) => ({ name: l.name, sharedByLink: sharedIds.has(l.id), startedAt: l.createdAt.toISOString(), retiredAt: iso(l.retiredAt), filledAt: iso(l.fullAt), words: allListWords.filter((w) => w.listId === l.id).map((w) => ({ word: w.word, kind: w.kind, sentence: w.sentence })) })),
-        spellingWords: allSpelt.filter((w) => w.playerId === p.id).map((w) => ({ word: w.word, rung: w.rung, writtenByHand: w.sealed, at: w.updatedAt.toISOString() })),
+        spellingWords: allSpelt.filter((w) => w.playerId === p.id).map((w) => ({ word: w.word, rung: w.rung ?? 0, writtenByHand: w.sealed, at: w.updatedAt.toISOString() })),
         plays: allPlays
           .filter((pl) => pl.playerId === p.id)
           .map((pl) => ({

@@ -53,7 +53,7 @@ web/shared/wordfamilies/session.ts a round as events: next, pick, pause (the scr
 web/shared/spellinghive/list.ts  Spelling Hive: what a spelling list may be (cleanList(), wordsFrom()), its name (cleanListName(), defaultListName()), a word's kind (core or trick), what is said for a word, the ladder's rungs
 web/shared/spellinghive/rules.ts  its four games (practice, test, write, review), an answer as text (the rung and the letters made), climb() (the ladder), the sample list, and settle(): a play judged against a list handed in
 web/shared/spellinghive/pick.ts   a round's words (Practice: up to eight, those still climbing first; the Test: all; Write it: up to eight, full cells without wax first; Review: as Practice, of the words from before) and what each rung shows (askFor(): letters shown, tiles)
-web/shared/spellinghive/session.ts a round as events: next, place, take, key, back, ink, seal, go, pause (the screen's reducer); PACE, REVEAL_WAIT_MS
+web/shared/spellinghive/session.ts a round as events: next, place, take, key, back, hide, ink, seal, go, pause (the screen's reducer); PACE, REVEAL_WAIT_MS, lookMs()
 web/server/api.ts        wrap(), the route table (ROUTES) and apiDispatch(): all of /api as one handler (dev and hosted)
 web/server/vercel.ts     the hosted API: the Vercel function's entry (docs/HOSTING.md)
 scripts/vercel-build.mjs npm run vercel:build: the app and the bundled function as Vercel's Build Output API
@@ -373,7 +373,12 @@ other rule here holds in both.
   its ladder in the play's own transaction (`spellingPlay.after()`,
   `climb()`), read again under the player's lock: a round sent twice climbs
   once. The rung is the server's to say: a word asked on a rung above the
-  one it stands on is refused (it decides the pay and the climb). A
+  one it stands on is refused (it decides the pay and the climb). The
+  rungs are copy, fill, fix, look (the word shown for `lookMs()`, then
+  hidden and typed: it pays as a word made with help) and spell; a rung is
+  stored beside the ladder's length when it was written
+  (`spelling_progress.ladder`) and read only through `rungNow`, so a rung
+  can be added without rewriting a row. A
   step down for a miss is the ladder's rule, and the only thing here a miss
   costs. The Test (`test`) is every word typed: right is the top from any
   rung, a miss moves nothing, and an answer not typed is refused.

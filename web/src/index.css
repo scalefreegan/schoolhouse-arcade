@@ -2097,6 +2097,27 @@ select.field {
   font-size: clamp(2rem, 9vw, 4rem);
   letter-spacing: 0.08em;
 }
+/* Look, then type: the word is up while the bar under it runs down, in
+   steps, then both are gone (their room is kept). */
+.sh-look {
+  position: relative;
+  padding-bottom: calc(var(--px) * 3);
+}
+.sh-look::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: var(--px);
+  background: var(--cyan);
+  transform-origin: left;
+  animation: sh-look var(--look, 3s) steps(8, end) forwards;
+}
+.sh-look[data-gone="true"] { visibility: hidden; }
+@keyframes sh-look {
+  to { transform: scaleX(0); }
+}
 /* The pad a word is written on by hand: ink in the player's colour, on a
    line to write along. Nothing on it is read or kept (Pad.tsx). */
 .sh-write {
@@ -2256,7 +2277,7 @@ button.sh-box { cursor: pointer; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hop, .blink, .starfield, .card[data-state="wrong"], .lamp[data-state="now"], .sm-belt[data-run="true"], .sm-choice[data-state="wrong"], .rt-choice[data-state="wrong"], .sw-choice[data-state="wrong"], .wf-tray .sm-tile[data-state="wrong"], .sw-strip, .sw-runner, .sw-trick[data-trick], .gm-drop, .cc-stars, .cc-rider[data-hop="true"], .sm-line-belt[data-run="true"], .sm-line-row[data-new="true"], .sm-line-mach[data-on="true"], .rt-box[data-on="true"], .rt-dancer[data-dance], .wf-home[data-arrive="true"], .wf-yard > span[data-new="true"] > svg, .wf-walker .sw-trick[data-trick], .sh-cells > li[data-new="true"] > svg { animation: none; }
+  .hop, .blink, .starfield, .card[data-state="wrong"], .lamp[data-state="now"], .sm-belt[data-run="true"], .sm-choice[data-state="wrong"], .rt-choice[data-state="wrong"], .sw-choice[data-state="wrong"], .wf-tray .sm-tile[data-state="wrong"], .sw-strip, .sw-runner, .sw-trick[data-trick], .gm-drop, .cc-stars, .cc-rider[data-hop="true"], .sm-line-belt[data-run="true"], .sm-line-row[data-new="true"], .sm-line-mach[data-on="true"], .rt-box[data-on="true"], .rt-dancer[data-dance], .wf-home[data-arrive="true"], .wf-yard > span[data-new="true"] > svg, .wf-walker .sw-trick[data-trick], .sh-cells > li[data-new="true"] > svg, .sh-look::after { animation: none; }
   .cc-burst > i { animation: none; opacity: 0; }
   .cc-blast { display: none; }
   .cc-sky[data-away="true"] > .cc-comet { visibility: visible; }

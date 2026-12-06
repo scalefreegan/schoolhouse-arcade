@@ -132,8 +132,17 @@ export function spokenOf(w: Pick<ListWord, "word" | "sentence">): string[] {
   return w.sentence ? [w.word, w.sentence, w.word] : [w.word, w.word];
 }
 
-/** The ladder's rungs, lowest first. A rung's place is stored (spelling_progress.rung): never reorder them. */
-export const RUNGS = ["copy", "fill", "fix", "spell"] as const;
+/**
+ * The ladder's rungs, lowest first. A rung's place is stored
+ * (spelling_progress.rung) beside how many rungs the ladder had when it was
+ * written (spelling_progress.ladder), so a rung may be added and a row from
+ * before still be read aright (rungNow in scripts/db/spelling.ts): "look"
+ * came between fix and spell, and a row written on the ladder of four has
+ * its spell and its top one higher. Never take a rung out or move one.
+ */
+export const RUNGS = ["copy", "fill", "fix", "look", "spell"] as const;
 export type Rung = (typeof RUNGS)[number];
 /** A word that has been typed right from hearing it: its cell is full of honey. */
 export const TOP_RUNG = RUNGS.length;
+/** How many rungs the ladder has: written beside every rung stored. */
+export const LADDER = RUNGS.length;

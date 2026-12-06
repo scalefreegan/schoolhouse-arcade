@@ -1,0 +1,1 @@
+ALTER TABLE "spelling_progress" ADD COLUMN "ladder" smallint DEFAULT 4 NOT NULL;

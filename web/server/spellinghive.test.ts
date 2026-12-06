@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import type { AnswerInput } from "../shared/play.ts";
+import { LADDER } from "../shared/spellinghive/list.ts";
 import type { CounterReply, ErrorReply, GrownupSpellingReply, HiveReply, PlayReply, Player, ProgressReply } from "../shared/wire.ts";
 import { createArcade, homeArcade } from "../../scripts/db/arcades.ts";
 import { freshDb } from "../../scripts/tests/testdb.mjs";
@@ -66,9 +67,9 @@ async function arcade(t: { after: (fn: () => unknown) => void }) {
   const results = async (a = home) => (await request<Reply<GrownupSpellingReply>>(grownup, "GET", "/spelling", undefined, as(a, true))).body;
   const hive = (playerId: string, a = home) => request<Reply<HiveReply>>(spelling, "GET", `/?player=${playerId}`, undefined, as(a));
   const rungs = async (playerId: string) => Object.fromEntries((await hive(playerId)).body.list!.words.map((w) => [w.word, w.rung]));
-  /** Put a player's words where a test needs them, as plays would have. */
+  /** Put a player's words where a test needs them, as plays would have (on today's ladder). */
   const stand = async (playerId: string, at: Record<string, number>) => {
-    for (const [word, rung] of Object.entries(at)) await fresh.query(`insert into spelling_progress (player_id, word, rung) values ($1, $2, $3) on conflict (player_id, word) do update set rung = excluded.rung`, [playerId, word, rung]);
+    for (const [word, rung] of Object.entries(at)) await fresh.query(`insert into spelling_progress (player_id, word, rung, ladder) values ($1, $2, $3, ${LADDER}) on conflict (player_id, word) do update set rung = excluded.rung, ladder = excluded.ladder`, [playerId, word, rung]);
   };
   const count = async (table: string) => Number(((await fresh.query(`select count(*)::int as n from ${table}`)) as { n: number }[])[0].n);
   return { ...fresh, home, club, as, join, give, play, sit, write, review, results, hive, rungs, stand, count };
@@ -110,13 +111,17 @@ test("a round is judged against the player's own list and stored as text; each w
   assert.equal((await play(pip, made("x", { their: "their" }))).status, 201);
   assert.equal((await play(pip, made("c", { their: "their" }))).status, 201);
   assert.deepEqual((await rungs(pip)).their, 3, "fixed, then copied again: still where fixing took it");
+  assert.equal((await play(pip, made("s", { their: "their" }))).status, 400, "not yet typed from hearing alone: it is looked at first");
+  assert.equal((await play(pip, made("l", { their: "their" }))).status, 201);
+  assert.equal((await rungs(pip)).their, 4, "looked at, hidden and typed: one more rung");
   assert.equal((await play(pip, made("s", { their: "their" }))).status, 201);
-  assert.equal((await rungs(pip)).their, 4, "typed from hearing it: the top");
+  assert.equal((await rungs(pip)).their, 5, "typed from hearing it: the top");
   assert.equal((await play(pip, made("s", { their: "thier" }))).status, 201);
-  assert.equal((await rungs(pip)).their, 3);
+  assert.equal((await rungs(pip)).their, 4);
   // Tickets: one for a word made with help, two for one typed from hearing it (the arcade's own bonuses are other rows).
   const paid = await query("select delta from ticket_events where reason = 'play' order by id");
-  assert.deepEqual(paid.map((p) => p.delta), [3, 2, 1, 1, 2]);
+  assert.deepEqual(paid.map((p) => p.delta), [3, 2, 1, 1, 1, 2], "a word looked at first pays as one made with help");
+  assert.deepEqual(await query("select distinct ladder from spelling_progress"), [{ ladder: LADDER }], "and every place is written on today's ladder");
 });
 
 test("the rung is the server's to say: a word claimed on a rung above the one it stands on is refused, stores nothing and climbs nothing", async (t) => {
@@ -176,13 +181,13 @@ test("a word keeps its place when the list changes around it; a new week's words
   const { join, give, play, rungs, stand, count } = await arcade(t);
   const pip = await join("PIP");
   await give([pip], WEEK);
-  await stand(pip, { their: 3, there: 3, two: 3, friend: 3 });
+  await stand(pip, { their: 4, there: 4, two: 4, friend: 4 });
   const answers = made("s", { their: "their", there: "there", two: "two", friend: "friend" });
   const roundId = randomUUID();
   const first = await play(pip, answers, roundId);
   assert.equal(first.status, 201);
   await give([pip], ["their", "night", "light"], true);
-  assert.deepEqual(await rungs(pip), { their: 4, night: 0, light: 0 }, "a word carried over is still where the player took it");
+  assert.deepEqual(await rungs(pip), { their: 5, night: 0, light: 0 }, "a word carried over is still where the player took it");
   // The reply to the first round was lost and it is sent again, after the list changed: its play is given back.
   const again = await play(pip, answers, roundId);
   assert.deepEqual([again.status, again.body.playId, again.body.right], [201, first.body.playId, 4]);
@@ -193,7 +198,7 @@ test("a word keeps its place when the list changes around it; a new week's words
   assert.equal(await count("plays"), 1);
   const short = await play(pip, made("c", { their: "their", night: "night", light: "light" }));
   assert.deepEqual([short.status, short.body.finished, short.body.starsAfter], [201, true, 3], "three words are a whole round of a three-word list");
-  assert.deepEqual(await rungs(pip), { their: 4, night: 1, light: 1 });
+  assert.deepEqual(await rungs(pip), { their: 5, night: 1, light: 1 });
 });
 
 test("the cabinet's progress and the counter work as for any game: stars on its one level, no table, tickets on the ledger", async (t) => {
@@ -209,16 +214,37 @@ test("the cabinet's progress and the counter work as for any game: stars on its 
   assert.ok(held.tickets >= 4);
 });
 
+test("a place written on the ladder of four is read on today's: its spell and its top are one higher, so nothing climbed is lost; a play writes it on today's", async (t) => {
+  const { join, give, play, sit, rungs, results, query } = await arcade(t);
+  const pip = await join("PIP");
+  await give([pip], WEEK);
+  // As the rows of before the "look" rung stand, and as code from before it writes them: no ladder said.
+  for (const [word, rung] of Object.entries({ their: 4, there: 3, two: 2, friend: 1 })) await query(`insert into spelling_progress (player_id, word, rung) values ($1, $2, $3)`, [pip, word, rung]);
+  const rows = async () => (await query("select word, rung, ladder from spelling_progress order by word")).map((r) => [r.word, r.rung, r.ladder]);
+  assert.deepEqual(await rungs(pip), { their: 5, there: 4, two: 2, friend: 1 }, "the top is still the top, and a word that was to be typed from hearing still is");
+  assert.deepEqual((await results()).lists[pip].words.map((w) => w.rung), [5, 4, 2, 1]);
+  // there stood on spell: it is asked so, pays so, and is at the top. two stood on fix: Look is next for it.
+  const typed = await play(pip, [...made("s", { there: "there" }), ...made("x", { two: "two" })]);
+  assert.deepEqual([typed.status, typed.body.tickets.lines.find((l) => l.reason === "play")?.amount], [201, 3]);
+  assert.deepEqual(await rungs(pip), { their: 5, there: 5, two: 3, friend: 1 });
+  assert.deepEqual(await rows(), [["friend", 1, 4], ["their", 4, 4], ["there", 5, LADDER], ["two", 3, LADDER]], "a word played is written on today's ladder; one not played is left as it was");
+  assert.equal((await play(pip, made("s", { two: "two" }))).status, 400, "three on today's ladder is Look, not yet Spell");
+  // The Test takes the rest to the top: the word that was there all along counts, and the list is full.
+  const sat = await sit(pip, made("s", { their: "their", there: "there", two: "two", friend: "friend" }));
+  assert.deepEqual([sat.status, sat.body.tickets.lines.filter((l) => l.reason === "hive").length], [201, 1]);
+  assert.deepEqual(await rows(), [["friend", 5, LADDER], ["their", 5, LADDER], ["there", 5, LADDER], ["two", 5, LADDER]]);
+});
+
 test("the Test: every word typed, from any rung; a word spelled right goes to the top and a miss takes nothing; a word not typed is refused", async (t) => {
   const { join, give, sit, rungs, stand, query, count } = await arcade(t);
   const pip = await join("PIP");
   await give([pip], WEEK);
-  await stand(pip, { two: 2, friend: 3 });
+  await stand(pip, { two: 2, friend: 4 });
   assert.equal((await sit(pip, made("c", { their: "their" }))).status, 400);
   assert.equal(await count("plays"), 0);
   const sat = await sit(pip, made("s", { their: "their", there: "their", two: "too", friend: "friend" }));
   assert.deepEqual([sat.status, sat.body.right, sat.body.wrong, sat.body.finished, sat.body.starsAfter], [201, 2, 2, true, 0]);
-  assert.deepEqual(await rungs(pip), { their: 4, there: 0, two: 2, friend: 4 });
+  assert.deepEqual(await rungs(pip), { their: 5, there: 0, two: 2, friend: 5 });
   assert.deepEqual((await query("select mode, finished from plays")).map((p) => [p.mode, p.finished]), [["test", true]]);
   assert.deepEqual((await query("select delta from ticket_events where reason = 'play'")).map((p) => p.delta), [4]);
   // Three of four is not the whole Test: stored and paid, not finished.
@@ -239,7 +265,7 @@ test("Grown-ups shows each player's newest Test word by word, and each word's ru
   assert.deepEqual(Object.keys(first.tests).sort(), [pip, max].sort());
   assert.deepEqual(first.tests[pip].words, { their: { made: "thier", correct: false }, there: { made: "there", correct: true }, two: { made: "two", correct: true }, friend: { made: "frend", correct: false } });
   assert.ok(!Number.isNaN(Date.parse(first.tests[pip].at)));
-  assert.deepEqual(first.lists[pip].words.map((w) => [w.word, w.rung]), [["their", 1], ["there", 4], ["two", 4], ["friend", 1]]);
+  assert.deepEqual(first.lists[pip].words.map((w) => [w.word, w.rung]), [["their", 1], ["there", 5], ["two", 5], ["friend", 1]]);
   assert.ok(Object.values(first.tests[max].words).every((w) => w.correct));
   // A newer Test is the one shown, whole.
   await sit(pip, made("s", { their: "their", friend: "friend" }));
@@ -256,13 +282,13 @@ test("Write it: a finished round pays a flat 5 once a day, whatever was written;
   const { join, give, write, play, hive, rungs, stand, query } = await arcade(t);
   const pip = await join("PIP");
   await give([pip], WEEK);
-  await stand(pip, { their: 4, there: 2 });
+  await stand(pip, { their: 5, there: 2 });
   const all = made("w", { their: "their", there: "there", two: "two", friend: "friend" });
   const paid = async () => (await query("select delta from ticket_events where reason = 'play' order by id")).map((p) => p.delta);
   const one = await write(pip, all);
   assert.deepEqual([one.status, one.body.right, one.body.score, one.body.finished, one.body.starsAfter], [201, 0, 0, true, 0]);
   assert.deepEqual(await paid(), [5]);
-  assert.deepEqual(await rungs(pip), { their: 4, there: 2, two: 0, friend: 0 });
+  assert.deepEqual(await rungs(pip), { their: 5, there: 2, two: 0, friend: 0 });
   const sealed = async () => Object.fromEntries((await hive(pip)).body.list!.words.map((w) => [w.word, w.sealed]));
   assert.deepEqual(await sealed(), { their: true, there: false, two: false, friend: false });
   // Again the same day: stored, and paid nothing. An unfinished one never pays.
@@ -280,21 +306,21 @@ test("Write it: a finished round pays a flat 5 once a day, whatever was written;
   assert.equal((await play(pip, made("w", { two: "two" }))).status, 400, "nor is a word written in Practice");
   // A miss in Practice steps the word down; its mark is kept, and shows again when it is back at the top.
   await play(pip, made("s", { their: "thier" }));
-  assert.deepEqual([(await rungs(pip)).their, (await sealed()).their], [3, true]);
+  assert.deepEqual([(await rungs(pip)).their, (await sealed()).their], [4, true]);
 });
 
 test("a word typed right in Practice and then written by hand is sealed; one marked so below the top is not", async (t) => {
   const { join, give, play, hive, stand } = await arcade(t);
   const pip = await join("PIP");
   await give([pip], WEEK);
-  await stand(pip, { their: 3, there: 4 });
+  await stand(pip, { their: 4, there: 5 });
   const sent = await play(pip, [
     { fact: "their", given: "s:their+", ms: 3000 },
     { fact: "there", given: "s:thier+", ms: 3000 },
     { fact: "two", given: "c:two", ms: 3000 },
   ]);
   assert.deepEqual([sent.status, sent.body.right], [201, 2]);
-  assert.deepEqual((await hive(pip)).body.list!.words.map((w) => [w.word, w.rung, w.sealed]), [["their", 4, true], ["there", 3, false], ["two", 1, false], ["friend", 0, false]]);
+  assert.deepEqual((await hive(pip)).body.list!.words.map((w) => [w.word, w.rung, w.sealed]), [["their", 5, true], ["there", 4, false], ["two", 1, false], ["friend", 0, false]]);
   assert.equal((await play(pip, [{ fact: "two", given: "c:two+", ms: 3000 }])).status, 400);
 });
 
@@ -318,7 +344,7 @@ test("Review asks the words of earlier weeks that are not at the top, and not th
   await give([pip], WEEK);
   assert.deepEqual((await hive(pip)).body.review, [], "one list, nothing from before");
   assert.equal((await review(pip, made("c", { their: "their" }))).status, 400);
-  await stand(pip, { their: 4, there: 2, two: 3 });
+  await stand(pip, { their: 5, there: 2, two: 4 });
   // A new week: two stays on the list, the others are from before. their is at the top.
   await give([pip], ["two", "night", "would"], true);
   const before = async () => (await hive(pip)).body.review.map((w) => [w.word, w.rung]);
@@ -335,14 +361,16 @@ test("Review asks the words of earlier weeks that are not at the top, and not th
   for (const bad of [made("c", { night: "night" }), made("s", { their: "their" }), made("s", { friend: "friend" })]) assert.equal((await review(pip, bad)).status, 400);
   // Nor is a word from before asked in Practice.
   assert.equal((await play(pip, made("c", { there: "there" }))).status, 400);
-  // Typed right from hearing, a word is at the top and leaves the review.
+  // Looked at and typed, then typed right from hearing: a word is at the top and leaves the review.
+  assert.equal((await review(pip, [{ fact: "there", given: "l:there", ms: 3000 }, { fact: "friend", given: "c:friend", ms: 3000 }])).status, 201);
+  assert.deepEqual(await before(), [["there", 4], ["friend", 1]]);
   assert.equal((await review(pip, [{ fact: "there", given: "s:there", ms: 3000 }, { fact: "friend", given: "c:friend", ms: 3000 }])).status, 201);
   assert.deepEqual(await before(), [["friend", 1]]);
   // A third week: last week's words that are not done join it, newest list first; a word on two old lists is there once.
   await give([pip], ["could", "friend", "said"], true);
-  assert.deepEqual(await before(), [["two", 3], ["night", 0], ["would", 0]]);
+  assert.deepEqual(await before(), [["two", 4], ["night", 0], ["would", 0]]);
   await give([pip], ["people", "because", "said"], true);
-  assert.deepEqual(await before(), [["could", 0], ["friend", 1], ["two", 3], ["night", 0], ["would", 0]]);
+  assert.deepEqual(await before(), [["could", 0], ["friend", 1], ["two", 4], ["night", 0], ["would", 0]]);
   assert.equal(Number((await query("select count(*)::int as n from spelling_lists where retired_at is not null"))[0].n), 3);
 });
 
@@ -350,7 +378,7 @@ test("a list filled pays its bonus once, to the play that took its last word to 
   const { join, give, play, sit, review, stand, query } = await arcade(t);
   const pip = await join("PIP");
   await give([pip], WEEK);
-  await stand(pip, { their: 4, there: 4, two: 3 });
+  await stand(pip, { their: 5, there: 5, two: 4 });
   const hiveLines = (r: { body: PlayReply }) => r.body.tickets.lines.filter((l) => l.reason === "hive").map((l) => l.amount);
   const full = async () => (await query("select (full_at is not null) as full from spelling_lists order by created_at, id")).map((l) => l.full);
   // Three of four at the top: nothing yet.
@@ -372,7 +400,7 @@ test("a list filled pays its bonus once, to the play that took its last word to 
   await give([pip], ["night", "would", "said"], true);
   await give([pip], ["could", "because", "people"], true);
   assert.deepEqual(await full(), [true, false, false]);
-  await stand(pip, { night: 4, said: 4, would: 3, could: 3, because: 4, people: 4 });
+  await stand(pip, { night: 5, said: 5, would: 4, could: 4, because: 5, people: 5 });
   const old = await review(pip, [{ fact: "would", given: "s:would", ms: 3000 }]);
   assert.deepEqual([old.status, hiveLines(old), old.body.badges, await full()], [201, [25], [], [true, true, false]], "its own bonus; the badge is won once");
   // The same round sent again is the stored play: told the same, paid nothing more.
@@ -390,7 +418,7 @@ test("wax fills no list, and a list given with every word already at the top has
   const { join, give, play, write, stand, query } = await arcade(t);
   const pip = await join("PIP");
   await give([pip], ["their", "there", "two"]);
-  await stand(pip, { their: 4, there: 4, two: 3 });
+  await stand(pip, { their: 5, there: 5, two: 4 });
   const full = async () => (await query("select (full_at is not null) as full from spelling_lists order by created_at, id")).map((l) => l.full);
   const hive = async () => Number((await query("select count(*)::int as n from ticket_events where reason = 'hive'"))[0].n);
   const wrote = await write(pip, made("w", { their: "their", there: "there", two: "two" }));
@@ -411,17 +439,17 @@ test("wax fills no list, and a list given with every word already at the top has
   // A list put right in place is the same list. One that was paid is not paid again for a word added to it;
   const max = await join("MAX");
   await give([max], ["two", "night", "would"]);
-  await stand(max, { two: 4, night: 4, would: 3 });
+  await stand(max, { two: 5, night: 5, would: 4 });
   const paid = await play(max, made("s", { would: "would" }));
   assert.deepEqual([paid.status, paid.body.tickets.lines.filter((l) => l.reason === "hive").length, await hive()], [201, 1, 2]);
   await give([max], ["two", "night", "would", "could"]);
-  await stand(max, { could: 3 });
+  await stand(max, { could: 4 });
   const more = await play(max, made("s", { could: "could" }));
   assert.deepEqual([more.status, more.body.tickets.lines.some((l) => l.reason === "hive"), await hive()], [201, false, 2]);
   // and one not yet full, whose unfinished word is taken out, is marked as it is saved and pays nothing.
   const roo = await join("ROO");
   await give([roo], ["two", "night", "would", "could"]);
-  await stand(roo, { two: 4, night: 4, would: 4, could: 1 });
+  await stand(roo, { two: 5, night: 5, would: 5, could: 1 });
   await give([roo], ["two", "night", "would"]);
   assert.deepEqual((await query("select (l.full_at is not null) as full from spelling_lists l join players p on p.id = l.player_id where p.name = 'ROO'")).map((l) => l.full), [true]);
   assert.equal(await hive(), 2);

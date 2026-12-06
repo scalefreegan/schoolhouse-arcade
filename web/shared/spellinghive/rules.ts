@@ -80,7 +80,7 @@ export function stepTally(t: Tally, a: { correct: boolean; ms: number }): Tally 
 export type Kind = Rung | "write";
 
 /** How a kind is written on an answer. Stored: never change one. */
-export const KIND_CODE: Record<Kind, string> = { copy: "c", fill: "f", fix: "x", spell: "s", write: "w" };
+export const KIND_CODE: Record<Kind, string> = { copy: "c", fill: "f", fix: "x", look: "l", spell: "s", write: "w" };
 const KIND_OF: Record<string, Kind> = Object.fromEntries((Object.keys(KIND_CODE) as Kind[]).map((k) => [KIND_CODE[k], k]));
 
 /** The longest thing a child can make: a word and a few letters too many. */
@@ -254,7 +254,7 @@ export function settle(config: PlayConfig, inputs: AnswerInput[], given?: unknow
   return { answers, score: tally.score, right: tally.right, wrong: tally.wrong, bestCombo: tally.bestStreak, timeMs: tally.ms, finished, stars: finished && config.mode !== "write" ? starsFor(tally.right, asks) : 0, board: null };
 }
 
-/** Tickets for a right answer: one with help on the screen, two typed from hearing alone. */
+/** Tickets for a right answer: one with help on the screen (tiles, or the word shown first), two typed from hearing alone. */
 export const TICKETS_HELPED = 1;
 export const TICKETS_SPELLED = 2;
 /**

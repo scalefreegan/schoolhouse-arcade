@@ -144,7 +144,8 @@ test("any grown-up of an arcade downloads all it holds, and nothing of another's
       assert.ok("name" in p.spellingLists[0], "a list's name is in the copy");
       assert.deepEqual(p.spellingLists.map((l) => l.sharedByLink), [true, true]);
       assert.deepEqual(p.spellingLists.map((l) => [l.retiredAt === null, l.words]), [[false, [{ word: "their", kind: "trick", sentence: "Their dog is big." }]], [true, [{ word: "their", kind: "trick", sentence: "Their dog is big." }]]], "last week's list, retired, then the one in use");
-      assert.deepEqual(p.spellingWords.map((w) => [w.word, w.rung, w.writtenByHand]), [["their", 3, false]]);
+      // Seeded as a row from the ladder of four (no ladder said): its 3 was "typed from hearing next", which is 4 today.
+      assert.deepEqual(p.spellingWords.map((w) => [w.word, w.rung, w.writtenByHand]), [["their", 4, false]]);
     }
     const text = JSON.stringify(all);
     for (const id of [...mine, ...theirs]) assert.ok(!text.includes(id), "no id of ours, and nothing of the other arcade");

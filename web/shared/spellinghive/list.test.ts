@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LIST_MAX, LIST_MIN, RUNGS, SENTENCE_MAX, TOP_RUNG, cleanList, cleanSentence, cleanWord, spokenOf, wordsFrom } from "./list.ts";
+import { KINDS, LIST_MAX, LIST_MIN, RUNGS, SENTENCE_MAX, TOP_RUNG, cleanKind, cleanList, cleanSentence, cleanWord, spokenOf, wordsFrom } from "./list.ts";
 
 test("a word is two to twelve lower-case letters; capitals and spaces around it are put right", () => {
   assert.equal(cleanWord("  Friend "), "friend");
@@ -22,9 +22,9 @@ test("a sentence is optional, short, and plain text: nothing that could be marku
 test("a list is three to twenty different words, in the order typed", () => {
   const list = cleanList([{ word: "Their", sentence: "Their dog is big." }, { word: "there" }, { word: " two ", sentence: "" }]);
   assert.deepEqual(list, [
-    { word: "their", sentence: "Their dog is big." },
-    { word: "there", sentence: null },
-    { word: "two", sentence: null },
+    { word: "their", kind: "core", sentence: "Their dog is big." },
+    { word: "there", kind: "core", sentence: null },
+    { word: "two", kind: "core", sentence: null },
   ]);
   const words = (n: number) => Array.from({ length: n }, (_, i) => ({ word: `w${"abcdefghijklmnopqrstuvwxyz"[i]}x` }));
   assert.equal(typeof cleanList(words(LIST_MIN - 1)), "string");
@@ -51,4 +51,19 @@ test("a word is said twice, with its sentence between when it has one", () => {
 test("the ladder's rungs are in the order their places are stored", () => {
   assert.deepEqual([...RUNGS], ["copy", "fill", "fix", "spell"]);
   assert.equal(TOP_RUNG, 4);
+});
+
+test("a word is a core word or a trick word; one that does not say is a core word, and nothing else is a kind", () => {
+  assert.deepEqual([...KINDS], ["core", "trick"], "stored on a list's words: never renamed");
+  assert.equal(cleanKind(undefined), "core");
+  assert.equal(cleanKind(null), "core");
+  assert.equal(cleanKind("trick"), "trick");
+  for (const bad of ["", "Trick", "sight", 1, {}, []]) assert.equal(cleanKind(bad), null, JSON.stringify(bad));
+  const list = cleanList([{ word: "ship", kind: "core" }, { word: "said", kind: "trick", sentence: "She said yes." }, { word: "fish" }]);
+  assert.deepEqual(list, [
+    { word: "ship", kind: "core", sentence: null },
+    { word: "said", kind: "trick", sentence: "She said yes." },
+    { word: "fish", kind: "core", sentence: null },
+  ]);
+  assert.match(String(cleanList([{ word: "ship" }, { word: "said", kind: "hard" }, { word: "fish" }])), /"said" is a core word or a trick word/);
 });

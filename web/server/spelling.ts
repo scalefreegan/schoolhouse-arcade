@@ -22,7 +22,7 @@ import { clipKey, makeClips, speechReady, type ToSay } from "./speech.ts";
 //   GET /api/spelling/clip/<key>     one of the arcade's spoken clips (an mp3)
 // and, behind the PIN (web/server/grownup.ts hands these on):
 //   GET /api/grownup/spelling        every player's list in use, and how far each word has been taken
-//   PUT /api/grownup/spelling        give players a list { playerIds, words: [{ word, sentence? }], fresh }
+//   PUT /api/grownup/spelling        give players a list { playerIds, words: [{ word, kind?, sentence? }], fresh }
 //
 // Saving a list is what makes its clips: each word and sentence the arcade
 // has not had said before is sent to the voice (speech.ts) first, and the
@@ -72,7 +72,7 @@ export async function saveSpelling(db: Db, arcadeId: string, body: Partial<SaveS
     const word: ToSay = { text: w.word, kind: "word" };
     const sentence: ToSay | null = w.sentence ? { text: w.sentence, kind: "sentence" } : null;
     for (const s of sentence ? [word, sentence] : [word]) say.set(clipKey(s), s);
-    rows.push({ word: w.word, sentence: w.sentence, clip: clipKey(word), sentenceClip: sentence ? clipKey(sentence) : null });
+    rows.push({ word: w.word, kind: w.kind, sentence: w.sentence, clip: clipKey(word), sentenceClip: sentence ? clipKey(sentence) : null });
   }
   const held = new Set(await clipsHeld(db, arcadeId, [...say.keys()]));
   const missing = [...say].filter(([key]) => !held.has(key)).map(([, s]) => s);

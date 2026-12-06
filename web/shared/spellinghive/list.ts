@@ -19,8 +19,27 @@ export const WORD_MAX = 12;
 /** The longest sentence said with a word, in characters. */
 export const SENTENCE_MAX = 80;
 
+/**
+ * The two kinds of word a list holds, as a school's spelling sheet has
+ * them: a core word follows the week's pattern (ship, fish); a trick word
+ * does not, and is learned by heart (said, was). Both are asked the same
+ * way, on the same ladder: the kind only says which group a word is shown
+ * in. Stored (spelling_words.kind): never rename one.
+ */
+export const KINDS = ["core", "trick"] as const;
+export type WordKind = (typeof KINDS)[number];
+/** What a word is when nothing says: every list from before there were kinds. */
+export const PLAIN_KIND: WordKind = "core";
+
+/** A kind as sent, or null if it is not one. Not said at all is a core word. */
+export function cleanKind(sent: unknown): WordKind | null {
+  if (sent === undefined || sent === null) return PLAIN_KIND;
+  return KINDS.find((k) => k === sent) ?? null;
+}
+
 export interface ListWord {
   word: string;
+  kind: WordKind;
   /** Said after the word, as a teacher does on a test ("Their dog is big."). Null: the word alone. */
   sentence: string | null;
 }
@@ -55,14 +74,16 @@ export function cleanList(sent: unknown): ListWord[] | string {
   if (sent.length > LIST_MAX) return `A list has at most ${LIST_MAX} words.`;
   const out: ListWord[] = [];
   for (const [i, one] of sent.entries()) {
-    const entry = (typeof one === "object" && one !== null ? one : {}) as { word?: unknown; sentence?: unknown };
+    const entry = (typeof one === "object" && one !== null ? one : {}) as { word?: unknown; sentence?: unknown; kind?: unknown };
     const word = cleanWord(entry.word);
     const shown = typeof entry.word === "string" && entry.word.trim() ? `"${entry.word.trim().slice(0, 20)}"` : `Word ${i + 1}`;
     if (!word) return `${shown}: a word is ${WORD_MIN} to ${WORD_MAX} letters, with no spaces, capitals or marks.`;
     if (out.some((w) => w.word === word)) return `"${word}" is in the list twice.`;
     const sentence = cleanSentence(entry.sentence);
     if (sentence === false) return `The sentence for "${word}": up to ${SENTENCE_MAX} letters, with only . , ' ! ? and -`;
-    out.push({ word, sentence });
+    const kind = cleanKind(entry.kind);
+    if (!kind) return `"${word}" is a core word or a trick word.`;
+    out.push({ word, kind, sentence });
   }
   return out;
 }
@@ -90,7 +111,7 @@ export function wordsFrom(text: string): { words: string[]; skipped: string[] } 
 }
 
 /** What is said for a word, in the order it is said: the word, its sentence if it has one, and the word again. */
-export function spokenOf(w: ListWord): string[] {
+export function spokenOf(w: Pick<ListWord, "word" | "sentence">): string[] {
   return w.sentence ? [w.word, w.sentence, w.word] : [w.word, w.word];
 }
 

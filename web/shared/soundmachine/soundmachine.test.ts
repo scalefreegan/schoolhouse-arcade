@@ -10,7 +10,7 @@ import type { AnswerInput, PlayConfig } from "../play.ts";
 import { RULES } from "../rules.ts";
 import { DISTRACTORS, PICTURES, picturesFor, roundWords, trayFor } from "./pick.ts";
 import { MAX_ANSWER_MS, MIN_ANSWER_MS, MODES, SKILLS, answerOf, gemsOf, pay, poolOf, settle, soundMachineRules, type Mode, type Skill } from "./rules.ts";
-import { PACE, advance, built, gemsMayFly, cutEnough, full, pieces, startSession, waited, type Session } from "./session.ts";
+import { PACE, advance, built, gemsMayFly, cutEnough, cutsLeft, full, pieces, startSession, waited, type Session } from "./session.ts";
 import { DIGRAPHS, LEVELS, LOOKALIKES, ROUND_WORDS, SOUNDS, SPEECH_DIR, TILE_SOUND, VOWELS, WORDS, allClips, levelById, lookalike, piecesOf, reviewOf, reviewRoom, slowClip, soundClip, soundOf, splitKey, tileClip, tilesKey, wordById, wordClip } from "./words.ts";
 
 const level = (id: string) => levelById(id)!;
@@ -496,14 +496,33 @@ test("Split: a word comes up whole; a tap on a gap cuts it there and another joi
   s = answerAt(s, 9000, false);
   assert.deepEqual([s.phase, s.last?.correct, s.round.score, s.round.streak, gemsOf("gems", s.answers)], ["wrong", false, 100, 0, 3]);
   assert.equal(String(s.answers[1].given).split("|").length, 3, "the wrong split had as many pieces as the word has sounds");
-  // Every gap cut: one piece a letter. Every word here has th, so that is wrong.
+  // Easy: a word takes one cut fewer than it has sounds, so its pieces never outnumber its gem slots. The third
+  // word of this round has th (four letters, three sounds: the next line says so, should the deal ever change):
+  // two gaps are cut, the third is refused until one is joined.
   s = advance(s, { type: "next", now: 9000 + PACE.wrong, seed: 5 });
   const third = s.word!;
-  for (let g = 0; g < third.id.length - 1; g++) s = advance(s, { type: "cut", at: g });
-  assert.deepEqual(pieces(s), [...third.id]);
+  assert.deepEqual([third.id.length, third.tiles.length, cutsLeft(s)], [4, 3, 2]);
+  // Two cuts that are not its sounds: th cut through, wherever it stands.
+  const [one, two, other] = third.id.startsWith("th") ? [0, 1, 2] : [1, 2, 0];
+  s = advance(advance(s, { type: "cut", at: one }), { type: "cut", at: two });
+  assert.deepEqual([pieces(s).length, cutsLeft(s)], [3, 0]);
+  assert.equal(advance(s, { type: "cut", at: other }), s, "no room for a fourth piece");
+  const joined = advance(s, { type: "cut", at: one });
+  assert.deepEqual([pieces(joined).length, cutsLeft(joined), pieces(advance(joined, { type: "cut", at: other })).length], [2, 1, 3], "a cut joined makes room for another");
+  const before = s;
   s = advance(s, { type: "go", now: 12_000 });
-  assert.deepEqual([s.phase, s.answers[2].given, s.round.score, gemsOf("gems", s.answers)], ["wrong", [...third.id].join("|"), 100, 3]);
-  // Easy and Arcade play alike: the lever waits for a first cut, not for the right number of pieces.
+  assert.deepEqual([s.phase, s.answers[2].given, s.round.score, gemsOf("gems", s.answers), cutsLeft(s)], ["wrong", splitKey(pieces(before)), 100, 3, 0]);
+  // Arcade shows no slots and takes every gap: one piece a letter, which for a word with th is wrong.
+  let all = advance(startSession(level("th"), "gems", "arcade", {}, 4), { type: "next", now: 0, seed: 5 });
+  const whole = all.word!;
+  assert.equal(cutsLeft(all), whole.id.length - 1);
+  for (let g = 0; g < whole.id.length - 1; g++) all = advance(all, { type: "cut", at: g });
+  assert.deepEqual([pieces(all), cutsLeft(all)], [[...whole.id], 0]);
+  all = advance(all, { type: "go", now: 3000 });
+  assert.deepEqual([all.phase, all.answers[0].given], ["wrong", [...whole.id].join("|")]);
+  // On every level, Easy's limit still lets the word be cut into its sounds.
+  for (const w of WORDS) assert.ok(w.tiles.length >= 2 && w.tiles.length <= w.id.length, w.id);
+  // Easy and Arcade alike: the lever waits for a first cut, not for the right number of pieces.
   let a = advance(startSession(level("cvc"), "gems", "arcade", {}, 4), { type: "next", now: 0, seed: 1 });
   a = advance(a, { type: "cut", at: 0 });
   assert.equal(advance(a, { type: "go", now: 2000 }).phase, "wrong");

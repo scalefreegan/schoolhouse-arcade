@@ -240,6 +240,10 @@ word is said whole, and the gems fly into the round's tray. Wrong: the cut
 tried is crossed out above, the right pieces are shown in the game's cyan
 and sounded out the same way, and no gem is taken from the tray.
 
+On Easy the gems set in the slots while cutting (added 2026-12) are the
+answer so far, not gems won: a right answer sends the word's gems to the
+tray as before, and a wrong one takes nothing from it.
+
 **Gems are for the round only.** Each sound of a word split right is one
 gem (three a word). They fill the tray during the round and are counted on
 the results, where they stand for the same right words as the score, the
@@ -303,7 +307,7 @@ word they know) and the ones never seen (three times).
 
 | Skill | Build it | Read it | Split it |
 |---|---|---|---|
-| Easy | exactly the tiles the word needs, mixed up | three pictures | an empty gem slot for each of the word's sounds, as a hint; the lever still takes any cut |
+| Easy | exactly the tiles the word needs, mixed up | three pictures | a gem slot for each of the word's sounds, as a hint: a gem goes in a slot for each piece as the word is cut (none while it is whole), and the word takes no more cuts than fill them (a cut joined makes room again). The lever still takes fewer pieces, and the wrong ones |
 | Arcade | up to three more tiles that tempt: another vowel, a consonant that looks or sounds like one of the word's, and, once ck is taught, another spelling of its k sound | four pictures, the wrong ones starting or ending with the same sound where the level has any | no slots |
 
 Split's lever does not wait on Easy for as many pieces as there are slots:

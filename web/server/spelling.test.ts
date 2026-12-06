@@ -378,6 +378,14 @@ test("a list has a name: numbered in the order a player was given them unless a 
   await save(home, { playerIds: [pip, max], words: [{ word: "moon" }, { word: "soon" }, { word: "noon" }], fresh: true });
   assert.deepEqual([await name(pip), await name(max)], ["Spelling List 4", "Spelling List 2"]);
   assert.deepEqual(await query(`select name from spelling_lists where player_id = $1 order by created_at, retired_at nulls last`, [pip]), [{ name: "Unit 3: -nk" }, { name: "Spelling List 2" }, { name: "Unit 4" }, { name: "Spelling List 4" }]);
+  // Put right in place and given to another too, no name sent: each keeps or gets their own.
+  await save(home, { playerIds: [pip, max], words: [{ word: "moon" }, { word: "soon" }, { word: "room" }], fresh: false });
+  assert.deepEqual([await name(pip), await name(max)], ["Spelling List 4", "Spelling List 3"]);
+  // A typed name cleared (sent empty) is numbered again: the list in use is the player's newest.
+  await save(home, { playerIds: [pip], words: WEEK, fresh: false, name: "Unit 5" });
+  assert.equal(await name(pip), "Unit 5");
+  await save(home, { playerIds: [pip], words: WEEK, fresh: false, name: "  " });
+  assert.equal(await name(pip), "Spelling List 4");
   // A name that may not be kept is refused, and nothing changes.
   assert.equal((await save(home, { playerIds: [pip], words: WEEK, fresh: false, name: "<b>" })).status, 400);
   assert.equal(await name(pip), "Spelling List 4");

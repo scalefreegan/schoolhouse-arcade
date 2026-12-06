@@ -163,10 +163,19 @@ export type SaveHow = "new" | "same" | "new-unless-same";
  *
  * `name` is what the grown-up called it. With none, a new list is numbered
  * (the player's third list ever is "Spelling List 3"), and one put right in
- * place keeps the name it has.
+ * place keeps the name it has, unless `numbered`: a name cleared, so the
+ * list is numbered again.
  */
-export async function saveList(tx: Db, playerId: string, words: WordRow[], how: SaveHow, top: number, name: string | null = null): Promise<string> {
+export async function saveList(tx: Db, playerId: string, words: WordRow[], how: SaveHow, top: number, name: string | null = null, numbered: boolean = false): Promise<string> {
   const [current] = await tx.select({ id: spellingLists.id }).from(spellingLists).where(inUse(playerId));
+  /** How many lists the player has had, in use or kept. */
+  const had = async () =>
+    (
+      await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(spellingLists)
+        .where(eq(spellingLists.playerId, playerId))
+    )[0]?.n ?? 0;
   let inPlace = how === "same";
   if (current && how === "new-unless-same") {
     const had = await tx.select({ word: spellingWords.word }).from(spellingWords).where(eq(spellingWords.listId, current.id)).orderBy(asc(spellingWords.position));
@@ -176,16 +185,14 @@ export async function saveList(tx: Db, playerId: string, words: WordRow[], how: 
   if (current && inPlace) {
     id = current.id;
     await tx.delete(spellingWords).where(eq(spellingWords.listId, id));
-    if (name !== null) await tx.update(spellingLists).set({ name }).where(eq(spellingLists.id, id));
+    // The list in use is the player's newest: its number is how many they have had.
+    const renamed = name ?? (numbered ? defaultListName(await had()) : null);
+    if (renamed !== null) await tx.update(spellingLists).set({ name: renamed }).where(eq(spellingLists.id, id));
   } else {
     if (current) await tx.update(spellingLists).set({ retiredAt: sql`now()` }).where(eq(spellingLists.id, current.id));
-    const [had] = await tx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(spellingLists)
-      .where(eq(spellingLists.playerId, playerId));
     [{ id }] = await tx
       .insert(spellingLists)
-      .values({ playerId, name: name ?? defaultListName((had?.n ?? 0) + 1) })
+      .values({ playerId, name: name ?? defaultListName((await had()) + 1) })
       .returning({ id: spellingLists.id });
   }
   await tx.insert(spellingWords).values(words.map((w, position) => ({ listId: id, position, ...w })));

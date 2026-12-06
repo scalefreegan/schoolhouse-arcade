@@ -64,8 +64,10 @@ function Editor({ pin, voice, player, others, list, busy, onSave, onCancel }: { 
   const adding = Math.min(pasted.words.length, Math.max(room, 0));
   const submit = (fresh: boolean) => (ev: FormEvent) => {
     ev.preventDefault();
-    // A new week under the old week's name is numbered afresh; a name typed for it is kept.
-    if (typeof clean !== "string" && named !== false && !busy) onSave([player.id, ...also], clean, fresh, fresh && named === list?.name ? null : named);
+    // A name left as it was is not sent: the list keeps it, a new week is
+    // numbered afresh, and anyone else given the list is numbered in their
+    // own order. A name typed is sent; one cleared is sent empty: numbered.
+    if (typeof clean !== "string" && named !== false && !busy) onSave([player.id, ...also], clean, fresh, list && named === list.name ? null : (named ?? ""));
   };
   /** The saved word a row still spells, sentence and all: it is heard without asking for anything. */
   const savedAs = (r: Row) => list?.words.find((w) => w.word === cleanWord(r.word) && (w.sentence ?? null) === cleanSentence(r.sentence));

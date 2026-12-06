@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { KINDS, LIST_MAX, LIST_MIN, SENTENCE_MAX, TOP_RUNG, WORD_MAX, cleanList, cleanSentence, cleanWord, wordsFrom, type ListWord, type WordKind } from "../../shared/spellinghive/list.ts";
+import { KINDS, LIST_MAX, LIST_MIN, LIST_NAME_MAX, cleanListName, SENTENCE_MAX, TOP_RUNG, WORD_MAX, cleanList, cleanSentence, cleanWord, wordsFrom, type ListWord, type WordKind } from "../../shared/spellinghive/list.ts";
 import { clipUrl, type GrownupPlayer, type GrownupSpellingReply, type SpellingList, type SpellingTest, type SpellingWord } from "../../shared/wire.ts";
 import { ApiError, getSpelling, hearSpelling, saveSpelling } from "../api/client.ts";
 import { Cell } from "../games/spellinghive/Hive.tsx";
@@ -39,8 +39,10 @@ const ofKind = <W extends { kind: WordKind }>(words: W[], kind: WordKind): W[] =
 /** What is said for a word: the word, its sentence, the word again. */
 const hear = (w: Pick<SpellingWord, "clip" | "sentenceClip">) => void say(w.sentenceClip ? [clipUrl(w.clip), clipUrl(w.sentenceClip), clipUrl(w.clip)] : [clipUrl(w.clip)], { gap: 0.35 });
 
-function Editor({ pin, voice, player, others, list, busy, onSave, onCancel }: { pin: string; voice: boolean; player: GrownupPlayer; others: GrownupPlayer[]; list: SpellingList | undefined; busy: boolean; onSave: (playerIds: string[], words: ListWord[], fresh: boolean) => void; onCancel: () => void }) {
+function Editor({ pin, voice, player, others, list, busy, onSave, onCancel }: { pin: string; voice: boolean; player: GrownupPlayer; others: GrownupPlayer[]; list: SpellingList | undefined; busy: boolean; onSave: (playerIds: string[], words: ListWord[], fresh: boolean, name: string | null) => void; onCancel: () => void }) {
   const [rows, setRows] = useState<Row[]>(() => rowsOf(list));
+  const [name, setName] = useState(list?.name ?? "");
+  const named = cleanListName(name);
   const [paste, setPaste] = useState("");
   const [also, setAlso] = useState<string[]>([]);
   // Rows left empty are not part of the list. It is kept a group at a time: the core words, then the trick words.
@@ -48,7 +50,7 @@ function Editor({ pin, voice, player, others, list, busy, onSave, onCancel }: { 
   const clean = cleanList(typed.map((r) => ({ word: r.word, kind: r.kind, sentence: r.sentence })));
   // A sentence typed with no word: told by its place in its own group, which is how the rows are numbered here.
   const wordless = typed.find((r) => !r.word.trim());
-  const fault = wordless ? `${KIND_NAME[wordless.kind].title}, row ${ofKind(rows, wordless.kind).indexOf(wordless) + 1}: type the word this sentence goes with.` : typeof clean === "string" ? clean : null;
+  const fault = named === false ? `The list's name: up to ${LIST_NAME_MAX} letters, digits and plain marks.` : wordless ? `${KIND_NAME[wordless.kind].title}, row ${ofKind(rows, wordless.kind).indexOf(wordless) + 1}: type the word this sentence goes with.` : typeof clean === "string" ? clean : null;
   const pasted = wordsFrom(paste);
   const room = LIST_MAX - typed.length;
 
@@ -62,7 +64,8 @@ function Editor({ pin, voice, player, others, list, busy, onSave, onCancel }: { 
   const adding = Math.min(pasted.words.length, Math.max(room, 0));
   const submit = (fresh: boolean) => (ev: FormEvent) => {
     ev.preventDefault();
-    if (typeof clean !== "string" && !busy) onSave([player.id, ...also], clean, fresh);
+    // A new week under the old week's name is numbered afresh; a name typed for it is kept.
+    if (typeof clean !== "string" && named !== false && !busy) onSave([player.id, ...also], clean, fresh, fresh && named === list?.name ? null : named);
   };
   /** The saved word a row still spells, sentence and all: it is heard without asking for anything. */
   const savedAs = (r: Row) => list?.words.find((w) => w.word === cleanWord(r.word) && (w.sentence ?? null) === cleanSentence(r.sentence));
@@ -104,6 +107,10 @@ function Editor({ pin, voice, player, others, list, busy, onSave, onCancel }: { 
       <p className="mt-2 mb-0 text-dim">
         {LIST_MIN} to {LIST_MAX} words in all, in small letters, up to {WORD_MAX} letters each. A sentence is optional: it is said between the word and the word again, which tells there from their. Press a speaker to hear a word as the arcade will say it.
       </p>
+      <label className="mt-3 block">
+        Name
+        <input className="field field-plain block" value={name} maxLength={LIST_NAME_MAX} autoComplete="off" placeholder="Spelling List (numbered if left empty)" onChange={(ev) => setName(ev.target.value)} />
+      </label>
       {KINDS.map((kind) => {
         const name = KIND_NAME[kind];
         const mine = ofKind(rows, kind);
@@ -263,11 +270,11 @@ export function SpellingLists({ pin, players }: { pin: string; players: GrownupP
     };
   }, [pin]);
 
-  const save = async (playerIds: string[], words: ListWord[], fresh: boolean) => {
+  const save = async (playerIds: string[], words: ListWord[], fresh: boolean, name: string | null) => {
     setBusy(true);
     setNotice(null);
     try {
-      setData(await saveSpelling(pin, { playerIds, words, fresh }));
+      setData(await saveSpelling(pin, { playerIds, words, fresh, name }));
       setError(null);
       setEditing(null);
       const names = players.filter((p) => playerIds.includes(p.id)).map((p) => p.name);
@@ -302,7 +309,7 @@ export function SpellingLists({ pin, players }: { pin: string; players: GrownupP
             if (editing === p.id) {
               return (
                 <li key={p.id}>
-                  <Editor pin={pin} voice={data.voice} player={p} others={players.filter((o) => o.id !== p.id)} list={list} busy={busy} onSave={(ids, words, fresh) => void save(ids, words, fresh)} onCancel={() => setEditing(null)} />
+                  <Editor pin={pin} voice={data.voice} player={p} others={players.filter((o) => o.id !== p.id)} list={list} busy={busy} onSave={(ids, words, fresh, name) => void save(ids, words, fresh, name)} onCancel={() => setEditing(null)} />
                 </li>
               );
             }
@@ -315,7 +322,7 @@ export function SpellingLists({ pin, players }: { pin: string; players: GrownupP
                     <>
                       <Words list={list} test={data.tests[p.id]} />
                       <span className="block text-dim">
-                        {list.words.length} words, since {day(list.startedAt)}
+                        <span className="text-cyan">{list.name}</span>: {list.words.length} words, since {day(list.startedAt)}
                         {tested(list, data.tests[p.id])}. Press a word to hear it.
                       </span>
                     </>

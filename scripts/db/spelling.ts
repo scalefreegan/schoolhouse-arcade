@@ -6,7 +6,7 @@
 // Erasable TypeScript only, like schema.ts: `node --test` imports it as is.
 
 import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
-import { PLAIN_KIND, cleanKind, type WordKind } from "../../web/shared/spellinghive/list.ts";
+import { PLAIN_KIND, cleanKind, defaultListName, type WordKind } from "../../web/shared/spellinghive/list.ts";
 import type { Db } from "./players.ts";
 import { players, spellingClips, spellingLists, spellingProgress, spellingWords } from "./schema.ts";
 
@@ -27,6 +27,7 @@ export interface HiveWord extends WordRow {
 
 export interface HiveList {
   id: string;
+  name: string;
   createdAt: Date;
   words: HiveWord[];
 }
@@ -43,6 +44,7 @@ async function listsOf(db: Db, playerIds: string[]): Promise<Record<string, Hive
     .select({
       playerId: spellingLists.playerId,
       id: spellingLists.id,
+      name: spellingLists.name,
       createdAt: spellingLists.createdAt,
       word: spellingWords.word,
       kind: spellingWords.kind,
@@ -59,7 +61,7 @@ async function listsOf(db: Db, playerIds: string[]): Promise<Record<string, Hive
     .orderBy(asc(spellingLists.playerId), asc(spellingWords.position));
   const out: Record<string, HiveList> = {};
   for (const r of rows) {
-    const list = (out[r.playerId] ??= { id: r.id, createdAt: r.createdAt, words: [] });
+    const list = (out[r.playerId] ??= { id: r.id, name: r.name ?? "Spelling List", createdAt: r.createdAt, words: [] });
     list.words.push({ word: r.word, kind: kindOf(r.kind), sentence: r.sentence, clip: r.clip, sentenceClip: r.sentenceClip, rung: r.rung ?? 0, sealed: r.sealed ?? false });
   }
   return out;
@@ -158,8 +160,12 @@ export type SaveHow = "new" | "same" | "new-unless-same";
  * fill: it is marked full now (fillLists() marks, and pays, only a list a
  * play fills), so a later miss and recovery is not paid as filling it. A
  * list put right in place is the same list: a mark it has is kept.
+ *
+ * `name` is what the grown-up called it. With none, a new list is numbered
+ * (the player's third list ever is "Spelling List 3"), and one put right in
+ * place keeps the name it has.
  */
-export async function saveList(tx: Db, playerId: string, words: WordRow[], how: SaveHow, top: number): Promise<string> {
+export async function saveList(tx: Db, playerId: string, words: WordRow[], how: SaveHow, top: number, name: string | null = null): Promise<string> {
   const [current] = await tx.select({ id: spellingLists.id }).from(spellingLists).where(inUse(playerId));
   let inPlace = how === "same";
   if (current && how === "new-unless-same") {
@@ -170,9 +176,17 @@ export async function saveList(tx: Db, playerId: string, words: WordRow[], how: 
   if (current && inPlace) {
     id = current.id;
     await tx.delete(spellingWords).where(eq(spellingWords.listId, id));
+    if (name !== null) await tx.update(spellingLists).set({ name }).where(eq(spellingLists.id, id));
   } else {
     if (current) await tx.update(spellingLists).set({ retiredAt: sql`now()` }).where(eq(spellingLists.id, current.id));
-    [{ id }] = await tx.insert(spellingLists).values({ playerId }).returning({ id: spellingLists.id });
+    const [had] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(spellingLists)
+      .where(eq(spellingLists.playerId, playerId));
+    [{ id }] = await tx
+      .insert(spellingLists)
+      .values({ playerId, name: name ?? defaultListName((had?.n ?? 0) + 1) })
+      .returning({ id: spellingLists.id });
   }
   await tx.insert(spellingWords).values(words.map((w, position) => ({ listId: id, position, ...w })));
   const [below] = await tx

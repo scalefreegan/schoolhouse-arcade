@@ -37,6 +37,23 @@ export function cleanKind(sent: unknown): WordKind | null {
   return KINDS.find((k) => k === sent) ?? null;
 }
 
+/** The longest name a list has, in characters. */
+export const LIST_NAME_MAX = 40;
+/** What a name may hold: letters, digits, spaces and plain punctuation. */
+const LIST_NAME = /^[A-Za-z0-9 ,.'!?#:()&-]+$/;
+
+/** A list's name as typed, made ready (spaces closed up), or null for none typed. `false` if it may not be kept. */
+export function cleanListName(typed: unknown): string | null | false {
+  if (typed === undefined || typed === null) return null;
+  if (typeof typed !== "string") return false;
+  const name = typed.replace(/\s+/g, " ").trim();
+  if (!name) return null;
+  return name.length <= LIST_NAME_MAX && LIST_NAME.test(name) ? name : false;
+}
+
+/** The name a list is given when a grown-up types none: the player's first is "Spelling List 1", their next "Spelling List 2". */
+export const defaultListName = (nth: number): string => `Spelling List ${nth}`;
+
 export interface ListWord {
   word: string;
   kind: WordKind;

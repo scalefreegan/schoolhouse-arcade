@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { KINDS, LIST_MAX, LIST_MIN, RUNGS, SENTENCE_MAX, TOP_RUNG, cleanKind, cleanList, cleanSentence, cleanWord, spokenOf, wordsFrom } from "./list.ts";
+import { KINDS, LIST_MAX, LIST_MIN, RUNGS, SENTENCE_MAX, TOP_RUNG, cleanKind, cleanList, cleanListName, defaultListName, LIST_NAME_MAX, cleanSentence, cleanWord, spokenOf, wordsFrom } from "./list.ts";
 
 test("a word is two to twelve lower-case letters; capitals and spaces around it are put right", () => {
   assert.equal(cleanWord("  Friend "), "friend");
@@ -66,4 +66,12 @@ test("a word is a core word or a trick word; one that does not say is a core wor
     { word: "fish", kind: "core", sentence: null },
   ]);
   assert.match(String(cleanList([{ word: "ship" }, { word: "said", kind: "hard" }, { word: "fish" }])), /"said" is a core word or a trick word/);
+});
+
+test("a list's name is optional, short and plain; with none it is numbered", () => {
+  assert.equal(cleanListName("  Unit 3:   -nk and -ng "), "Unit 3: -nk and -ng");
+  for (const none of ["", "   ", null, undefined]) assert.equal(cleanListName(none), null);
+  for (const bad of ["<b>week</b>", "x".repeat(LIST_NAME_MAX + 1), 4, {}]) assert.equal(cleanListName(bad), false, JSON.stringify(bad));
+  assert.equal(cleanListName("x".repeat(LIST_NAME_MAX)), "x".repeat(LIST_NAME_MAX));
+  assert.equal(defaultListName(3), "Spelling List 3");
 });

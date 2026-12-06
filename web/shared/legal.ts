@@ -70,7 +70,7 @@ export const PRIVACY: LegalDoc = {
       title: "What is kept about a child",
       body: [
         "What a grown-up or the child types and what the child plays:",
-        ["a first name or nickname, and the character and colour they chose", "each round played: the game, the level, the score, and each question with the answer given and how long it took", "stars, badges and tickets earned, and tickets spent", "prizes a grown-up put on the shelf, and prizes handed over", "spelling words and sentences a grown-up typed for them (and whether each is a core word or a trick word), the recordings of those words being said, and how far each word has been learned"],
+        ["a first name or nickname, and the character and colour they chose", "each round played: the game, the level, the score, and each question with the answer given and how long it took", "stars, badges and tickets earned, and tickets spent", "prizes a grown-up put on the shelf, and prizes handed over", "spelling words and sentences a grown-up typed for them, and the name given to each list (and whether each is a core word or a trick word), the recordings of those words being said, and how far each word has been learned"],
         "Please use a first name or a nickname, never a full name, and put no name in a spelling list.",
       ],
     },

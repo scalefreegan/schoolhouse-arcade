@@ -332,6 +332,8 @@ export const spellingLists = pgTable(
       .references(() => players.id, { onDelete: "cascade" }),
     createdAt: tz("created_at").notNull().defaultNow(),
     retiredAt: tz("retired_at"),
+    /** What a grown-up calls it, or "Spelling List 3" (shared/spellinghive/list.ts). Null only on a row an older server wrote. */
+    name: text("name"),
     /** When a play first took its last word to the top of its ladder: the list's one bonus was paid then (web/server/spelling.ts). */
     fullAt: tz("full_at"),
   },

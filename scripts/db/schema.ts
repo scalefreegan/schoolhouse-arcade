@@ -348,6 +348,8 @@ export const spellingWords = pgTable(
       .references(() => spellingLists.id, { onDelete: "cascade" }),
     position: smallint("position").notNull(),
     word: text("word").notNull(),
+    /** A core word or a trick word (shared/spellinghive/list.ts KINDS): which group it is shown in, and nothing else. */
+    kind: text("kind").notNull().default("core"),
     sentence: text("sentence"),
     /** The clips that say the word and its sentence (spelling_clips.key, in the player's arcade). */
     clip: text("clip").notNull(),

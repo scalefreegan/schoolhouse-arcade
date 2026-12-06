@@ -92,6 +92,13 @@
       "when": 1796499032505,
       "tag": "0012_spelling_full",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796574023088,
+      "tag": "0013_spelling_word_kind",
+      "breakpoints": true
     }
   ]
 }

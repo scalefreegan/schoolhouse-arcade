@@ -696,6 +696,15 @@ apostrophes yet), each with an optional sentence of up to 80 characters
 is dropped. The same list can be given to several players at once: a list
 is a player's own, so siblings may differ and a class can share.
 
+A word is a **core word** or a **trick word**, as a school's sheet has them
+(decided 2026-12-06): a core word follows the week's pattern, a trick word
+does not sound out and is learned by heart. Each kind is typed in its own
+group, and the list and the newest Test's results are read a group at a
+time ("4 of 5 core words, 1 of 1 trick words right"). It is a label only:
+both kinds climb the same ladder in the same rounds, and a trick word has a
+small mark ("Trick word") on the child's screen. A list from before is all
+core words.
+
 *Save changes* puts the list in use right in place. *Save as a new week*
 retires it and starts another; a retired list is kept, for review. A word's
 place on the ladder is kept by player and word, not by list, so a word that

@@ -6,12 +6,14 @@
 // Erasable TypeScript only, like schema.ts: `node --test` imports it as is.
 
 import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
+import { PLAIN_KIND, cleanKind, type WordKind } from "../../web/shared/spellinghive/list.ts";
 import type { Db } from "./players.ts";
 import { players, spellingClips, spellingLists, spellingProgress, spellingWords } from "./schema.ts";
 
-/** A word as it is kept: its spelling, its sentence, and the clips that say them (spelling_clips.key). */
+/** A word as it is kept: its spelling, its kind (core or trick: shared/spellinghive/list.ts), its sentence, and the clips that say them (spelling_clips.key). */
 export interface WordRow {
   word: string;
+  kind: WordKind;
   sentence: string | null;
   clip: string;
   sentenceClip: string | null;
@@ -29,6 +31,9 @@ export interface HiveList {
   words: HiveWord[];
 }
 
+/** A kind as the table holds it. */
+const kindOf = (kept: string): WordKind => cleanKind(kept) ?? PLAIN_KIND;
+
 const inUse = (playerId: string) => and(eq(spellingLists.playerId, playerId), isNull(spellingLists.retiredAt));
 
 /** The lists in use of some players, with each word's place on the ladder, by player id. */
@@ -40,6 +45,7 @@ async function listsOf(db: Db, playerIds: string[]): Promise<Record<string, Hive
       id: spellingLists.id,
       createdAt: spellingLists.createdAt,
       word: spellingWords.word,
+      kind: spellingWords.kind,
       sentence: spellingWords.sentence,
       clip: spellingWords.clip,
       sentenceClip: spellingWords.sentenceClip,
@@ -54,7 +60,7 @@ async function listsOf(db: Db, playerIds: string[]): Promise<Record<string, Hive
   const out: Record<string, HiveList> = {};
   for (const r of rows) {
     const list = (out[r.playerId] ??= { id: r.id, createdAt: r.createdAt, words: [] });
-    list.words.push({ word: r.word, sentence: r.sentence, clip: r.clip, sentenceClip: r.sentenceClip, rung: r.rung ?? 0, sealed: r.sealed ?? false });
+    list.words.push({ word: r.word, kind: kindOf(r.kind), sentence: r.sentence, clip: r.clip, sentenceClip: r.sentenceClip, rung: r.rung ?? 0, sealed: r.sealed ?? false });
   }
   return out;
 }
@@ -80,7 +86,7 @@ export async function listsIn(db: Db, arcadeId: string): Promise<Record<string, 
  */
 export async function oldWordsOf(db: Db, playerId: string, top: number, limit: number): Promise<HiveWord[]> {
   const rows = await db
-    .select({ word: spellingWords.word, sentence: spellingWords.sentence, clip: spellingWords.clip, sentenceClip: spellingWords.sentenceClip, rung: spellingProgress.rung, sealed: spellingProgress.sealed })
+    .select({ word: spellingWords.word, kind: spellingWords.kind, sentence: spellingWords.sentence, clip: spellingWords.clip, sentenceClip: spellingWords.sentenceClip, rung: spellingProgress.rung, sealed: spellingProgress.sealed })
     .from(spellingLists)
     .innerJoin(spellingWords, eq(spellingWords.listId, spellingLists.id))
     .leftJoin(spellingProgress, and(eq(spellingProgress.playerId, spellingLists.playerId), eq(spellingProgress.word, spellingWords.word)))
@@ -93,7 +99,7 @@ export async function oldWordsOf(db: Db, playerId: string, top: number, limit: n
   for (const r of rows) {
     if (seen.has(r.word)) continue;
     seen.add(r.word);
-    out.push({ ...r, rung: r.rung ?? 0, sealed: r.sealed ?? false });
+    out.push({ ...r, kind: kindOf(r.kind), rung: r.rung ?? 0, sealed: r.sealed ?? false });
     if (out.length >= limit) break;
   }
   return out;

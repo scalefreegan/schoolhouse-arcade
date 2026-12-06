@@ -305,6 +305,8 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
               </span>
             </div>
 
+            {/* A trick word is told as one, on any rung: it says nothing of the spelling. */}
+            {clips(ask.word)?.trick && <p className="sh-trick font-display m-0">Trick word</p>}
             <div className="sh-top">
               <button type="button" className="btn btn-cyan sw-hear" data-lit={lit} aria-label="Hear the word" onClick={() => void sayWord(ask.word)}>
                 <Sprite id="speaker" palette="ink" size={48} />

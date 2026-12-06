@@ -4,6 +4,7 @@
 import type { FactStat } from "./deal.ts";
 import type { AnswerInput, BoardKind, PlayConfig } from "./play.ts";
 import type { PrizeFields } from "./prizes.ts";
+import type { WordKind } from "./spellinghive/list.ts";
 import type { TicketLine } from "./tickets.ts";
 
 /** Every error reply, whatever the route. */
@@ -259,6 +260,8 @@ export interface GrownupReply {
 /** A word of a spelling list as the screens get it (Spelling Hive). */
 export interface SpellingWord {
   word: string;
+  /** A core word or a trick word: which group it is shown in. */
+  kind: WordKind;
   sentence: string | null;
   /** The clips that say them: `clipUrl()`. */
   clip: string;
@@ -299,7 +302,7 @@ export interface GrownupSpellingReply {
 /** PUT /api/grownup/spelling (needs the PIN): the same list for each of these players. The first is the one whose list was typed; for the others their own list is kept as an old one. */
 export interface SaveSpellingRequest {
   playerIds: string[];
-  words: { word: string; sentence?: string | null }[];
+  words: { word: string; kind?: WordKind; sentence?: string | null }[];
   /** Start a new week: the list in use is kept as an old one. Otherwise it is put right in place. */
   fresh: boolean;
 }

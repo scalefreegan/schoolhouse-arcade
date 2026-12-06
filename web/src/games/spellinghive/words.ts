@@ -7,6 +7,8 @@ import { clipUrl, type SpellingList } from "../../../shared/wire.ts";
 
 export interface HiveWord {
   word: string;
+  /** A trick word: the round says so, and asks it as any other. */
+  trick: boolean;
   rung: number;
   /** Written by hand at the top of its ladder: its cell has wax. */
   sealed: boolean;
@@ -20,7 +22,7 @@ export interface HiveWord {
 export function hiveOf(words: SpellingList["words"]): HiveWord[] {
   return words.map((w) => {
     const clip = clipUrl(w.clip);
-    return { word: w.word, rung: w.rung, sealed: w.sealed, clip, say: w.sentenceClip ? [clip, clipUrl(w.sentenceClip), clip] : [clip] };
+    return { word: w.word, trick: w.kind === "trick", rung: w.rung, sealed: w.sealed, clip, say: w.sentenceClip ? [clip, clipUrl(w.sentenceClip), clip] : [clip] };
   });
 }
 
@@ -28,6 +30,6 @@ export function hiveOf(words: SpellingList["words"]): HiveWord[] {
 export function guestHive(rungs: Record<string, number>, sealed: string[] = []): HiveWord[] {
   return SAMPLE_WORDS.map((word) => {
     const clip = sayUrl(wordById(word)!);
-    return { word, rung: rungs[word] ?? 0, sealed: sealed.includes(word), clip, say: [clip] };
+    return { word, trick: false, rung: rungs[word] ?? 0, sealed: sealed.includes(word), clip, say: [clip] };
   });
 }

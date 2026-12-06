@@ -2065,6 +2065,12 @@ select.field {
   gap: calc(var(--px) * 6);
   max-width: 100%;
 }
+/* A trick word's mark, over the hear button: the game talking. */
+.sh-trick {
+  color: var(--cyan);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+}
 /* Copy it: the word to look at, in the game's colour. */
 .sh-model {
   color: var(--cyan);

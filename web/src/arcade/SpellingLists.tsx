@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { LIST_MAX, LIST_MIN, SENTENCE_MAX, TOP_RUNG, WORD_MAX, cleanList, cleanSentence, cleanWord, wordsFrom } from "../../shared/spellinghive/list.ts";
+import { KINDS, LIST_MAX, LIST_MIN, SENTENCE_MAX, TOP_RUNG, WORD_MAX, cleanList, cleanSentence, cleanWord, wordsFrom, type ListWord, type WordKind } from "../../shared/spellinghive/list.ts";
 import { clipUrl, type GrownupPlayer, type GrownupSpellingReply, type SpellingList, type SpellingTest, type SpellingWord } from "../../shared/wire.ts";
 import { ApiError, getSpelling, saveSpelling } from "../api/client.ts";
 import { Cell } from "../games/spellinghive/Hive.tsx";
@@ -10,7 +10,14 @@ import { AvatarSprite, Sprite } from "../sprites/Sprite.tsx";
 // types this week's words (and, for a word that needs one, a sentence to
 // say with it), for one player or several. Saving has every new word said
 // by the arcade's voice (web/server/spelling.ts), so a saved list can
-// always be heard, here and in the game.
+// always be heard, here and in the game. A word is a core word or a trick
+// word, as a school's sheet has them: typed in its own group, shown in it.
+
+/** A kind's name, as a heading and inside a sentence. */
+const KIND_NAME: Record<WordKind, { title: string; one: string; hint: string }> = {
+  core: { title: "Core words", one: "core word", hint: "Words that follow this week's pattern." },
+  trick: { title: "Trick words", one: "trick word", hint: "Words that do not sound out, learned by heart." },
+};
 
 const message = (e: unknown) => (e instanceof ApiError ? e.message : String(e));
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -18,35 +25,41 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month
 interface Row {
   /** Stable while the row is on screen (React's key). */
   id: number;
+  kind: WordKind;
   word: string;
   sentence: string;
 }
 
 let nextRow = 1;
-const row = (word = "", sentence = ""): Row => ({ id: nextRow++, word, sentence });
-const rowsOf = (list: SpellingList | undefined): Row[] => (list ? list.words.map((w) => row(w.word, w.sentence ?? "")) : [row(), row(), row()]);
+const row = (kind: WordKind, word = "", sentence = ""): Row => ({ id: nextRow++, kind, word, sentence });
+const rowsOf = (list: SpellingList | undefined): Row[] => (list ? list.words.map((w) => row(w.kind, w.word, w.sentence ?? "")) : [row("core"), row("core"), row("core")]);
+/** The words of one kind, in the list's order. */
+const ofKind = <W extends { kind: WordKind }>(words: W[], kind: WordKind): W[] => words.filter((w) => w.kind === kind);
 
 /** What is said for a word: the word, its sentence, the word again. */
 const hear = (w: SpellingWord) => void say(w.sentenceClip ? [clipUrl(w.clip), clipUrl(w.sentenceClip), clipUrl(w.clip)] : [clipUrl(w.clip)], { gap: 0.35 });
 
-function Editor({ player, others, list, busy, onSave, onCancel }: { player: GrownupPlayer; others: GrownupPlayer[]; list: SpellingList | undefined; busy: boolean; onSave: (playerIds: string[], words: { word: string; sentence: string | null }[], fresh: boolean) => void; onCancel: () => void }) {
+function Editor({ player, others, list, busy, onSave, onCancel }: { player: GrownupPlayer; others: GrownupPlayer[]; list: SpellingList | undefined; busy: boolean; onSave: (playerIds: string[], words: ListWord[], fresh: boolean) => void; onCancel: () => void }) {
   const [rows, setRows] = useState<Row[]>(() => rowsOf(list));
   const [paste, setPaste] = useState("");
   const [also, setAlso] = useState<string[]>([]);
-  // Rows left empty are not part of the list.
-  const typed = rows.filter((r) => r.word.trim() || r.sentence.trim());
-  const clean = cleanList(typed.map((r) => ({ word: r.word, sentence: r.sentence })));
-  const fault = typeof clean === "string" ? clean : null;
+  // Rows left empty are not part of the list. It is kept a group at a time: the core words, then the trick words.
+  const typed = KINDS.flatMap((kind) => ofKind(rows, kind)).filter((r) => r.word.trim() || r.sentence.trim());
+  const clean = cleanList(typed.map((r) => ({ word: r.word, kind: r.kind, sentence: r.sentence })));
+  // A sentence typed with no word: told by its place in its own group, which is how the rows are numbered here.
+  const wordless = typed.find((r) => !r.word.trim());
+  const fault = wordless ? `${KIND_NAME[wordless.kind].title}, row ${ofKind(rows, wordless.kind).indexOf(wordless) + 1}: type the word this sentence goes with.` : typeof clean === "string" ? clean : null;
   const pasted = wordsFrom(paste);
   const room = LIST_MAX - typed.length;
 
   const change = (id: number, patch: Partial<Row>) => setRows((all) => all.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-  const addPasted = () => {
+  const addPasted = (kind: WordKind) => {
     const have = new Set(typed.map((r) => cleanWord(r.word)));
     const fresh = pasted.words.filter((w) => !have.has(w)).slice(0, room);
-    setRows([...typed, ...fresh.map((w) => row(w))]);
+    setRows([...typed, ...fresh.map((w) => row(kind, w))]);
     setPaste("");
   };
+  const adding = Math.min(pasted.words.length, Math.max(room, 0));
   const submit = (fresh: boolean) => (ev: FormEvent) => {
     ev.preventDefault();
     if (typeof clean !== "string" && !busy) onSave([player.id, ...also], clean, fresh);
@@ -63,37 +76,51 @@ function Editor({ player, others, list, busy, onSave, onCancel }: { player: Grow
         </span>
       </p>
       <p className="mt-2 mb-0 text-dim">
-        {LIST_MIN} to {LIST_MAX} words, in small letters, up to {WORD_MAX} letters each. A sentence is optional: it is said between the word and the word again, which tells there from their.
+        {LIST_MIN} to {LIST_MAX} words in all, in small letters, up to {WORD_MAX} letters each. A sentence is optional: it is said between the word and the word again, which tells there from their.
       </p>
-      <ol className="m-0 mt-3 list-none p-0">
-        {rows.map((r, i) => {
-          const saved = savedAs(r);
-          return (
-            <li key={r.id} className="mt-2 grid grid-cols-[1.5rem_1fr_auto_auto] items-center gap-2 sm:grid-cols-[1.5rem_11rem_1fr_auto_auto]">
-              <span className="text-right text-dim">{i + 1}</span>
-              <input className="field field-plain sm-letter w-auto! min-w-0 max-sm:col-span-3" aria-label={`Word ${i + 1}`} value={r.word} maxLength={WORD_MAX + 2} autoCapitalize="none" autoComplete="off" autoCorrect="off" spellCheck={false} placeholder="word" onChange={(ev) => change(r.id, { word: ev.target.value })} />
-              <input className="field field-plain w-auto! min-w-0 max-sm:col-start-2" aria-label={`A sentence for word ${i + 1}`} value={r.sentence} maxLength={SENTENCE_MAX} autoComplete="off" placeholder="A sentence (optional)" onChange={(ev) => change(r.id, { sentence: ev.target.value })} />
-              <button type="button" className="btn btn-quiet" disabled={!saved} aria-label={saved ? `Hear ${saved.word}` : "Save the list to hear this word"} onClick={() => saved && hear(saved)}>
-                <Sprite id="speaker" size={20} />
-              </button>
-              <button type="button" className="btn btn-quiet" aria-label={`Take out word ${i + 1}`} onClick={() => setRows((all) => all.filter((x) => x.id !== r.id))}>
-                ×
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      <div className="mt-3 flex flex-wrap items-end gap-3">
-        <button type="button" className="btn btn-quiet" disabled={rows.length >= LIST_MAX} onClick={() => setRows((all) => [...all, row()])}>
-          Add a word
-        </button>
+      {KINDS.map((kind) => {
+        const name = KIND_NAME[kind];
+        const mine = ofKind(rows, kind);
+        return (
+          <fieldset key={kind} className="m-0 mt-4 border-0 p-0">
+            <legend className="p-0">
+              <span className="font-display text-xs text-cyan">{name.title}</span> <span className="text-dim">{name.hint}</span>
+            </legend>
+            <ol className="m-0 list-none p-0">
+              {mine.map((r, i) => {
+                const saved = savedAs(r);
+                const nth = `${name.one} ${i + 1}`;
+                return (
+                  <li key={r.id} className="mt-2 grid grid-cols-[1.5rem_1fr_auto_auto] items-center gap-2 sm:grid-cols-[1.5rem_11rem_1fr_auto_auto]">
+                    <span className="text-right text-dim">{i + 1}</span>
+                    <input className="field field-plain sm-letter w-auto! min-w-0 max-sm:col-span-3" aria-label={`The ${nth}`} value={r.word} maxLength={WORD_MAX + 2} autoCapitalize="none" autoComplete="off" autoCorrect="off" spellCheck={false} placeholder="word" onChange={(ev) => change(r.id, { word: ev.target.value })} />
+                    <input className="field field-plain w-auto! min-w-0 max-sm:col-start-2" aria-label={`A sentence for ${nth}`} value={r.sentence} maxLength={SENTENCE_MAX} autoComplete="off" placeholder="A sentence (optional)" onChange={(ev) => change(r.id, { sentence: ev.target.value })} />
+                    <button type="button" className="btn btn-quiet" disabled={!saved} aria-label={saved ? `Hear ${saved.word}` : "Save the list to hear this word"} onClick={() => saved && hear(saved)}>
+                      <Sprite id="speaker" size={20} />
+                    </button>
+                    <button type="button" className="btn btn-quiet" aria-label={`Take out ${nth}`} onClick={() => setRows((all) => all.filter((x) => x.id !== r.id))}>
+                      ×
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            <button type="button" className="btn btn-quiet mt-2" disabled={rows.length >= LIST_MAX} onClick={() => setRows((all) => [...all, row(kind)])}>
+              Add a {name.one}
+            </button>
+          </fieldset>
+        );
+      })}
+      <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="block min-w-48 flex-1">
           Or paste several
           <textarea className="field field-plain block" rows={2} value={paste} autoCapitalize="none" autoComplete="off" spellCheck={false} placeholder={"ship, fish, dish"} onChange={(ev) => setPaste(ev.target.value)} />
         </label>
-        <button type="button" className="btn btn-quiet" disabled={!pasted.words.length || room <= 0} onClick={addPasted}>
-          {pasted.words.length > 1 ? `Add ${Math.min(pasted.words.length, Math.max(room, 0))} words` : "Add"}
-        </button>
+        {KINDS.map((kind) => (
+          <button key={kind} type="button" className="btn btn-quiet" disabled={!adding} onClick={() => addPasted(kind)}>
+            {adding > 1 ? `Add ${adding} as ${KIND_NAME[kind].one}s` : `Add as a ${KIND_NAME[kind].one}`}
+          </button>
+        ))}
       </div>
       {pasted.skipped.length > 0 && <p className="mt-2 mb-0 text-dim">Not words a list can hold: {pasted.skipped.slice(0, 6).join(", ")}</p>}
 
@@ -131,10 +158,22 @@ function Editor({ player, others, list, busy, onSave, onCancel }: { player: Grow
   );
 }
 
-/** ". Last test 3 Dec: 5 of 6 right", counting only words still on the list; nothing if no test asked any of them. */
+/**
+ * ". Last test 3 Dec: 5 of 6 right", counting only words still on the list;
+ * nothing if no test asked any of them. A list of both kinds says each:
+ * "4 of 5 core words, 1 of 1 trick words right".
+ */
 function tested(list: SpellingList, test: SpellingTest | undefined): string {
-  const asked = list.words.flatMap((w) => (test?.words[w.word] ? [test.words[w.word]] : []));
-  return test && asked.length ? `. Last test ${day(test.at)}: ${asked.filter((a) => a.correct).length} of ${asked.length} right` : "";
+  if (!test) return "";
+  const score = (words: SpellingList["words"]) => {
+    const asked = words.flatMap((w) => (test.words[w.word] ? [test.words[w.word]] : []));
+    return { right: asked.filter((a) => a.correct).length, of: asked.length };
+  };
+  const all = score(list.words);
+  if (!all.of) return "";
+  const each = KINDS.map((kind) => ({ kind, ...score(ofKind(list.words, kind)) })).filter((k) => k.of);
+  const told = each.length > 1 ? each.map((k) => `${k.right} of ${k.of} ${KIND_NAME[k.kind].one}s`).join(", ") : `${all.right} of ${all.of}`;
+  return `. Last test ${day(test.at)}: ${told} right`;
 }
 
 /**
@@ -143,23 +182,32 @@ function tested(list: SpellingList, test: SpellingTest | undefined): string {
  * was typed.
  */
 function Words({ list, test }: { list: SpellingList; test: SpellingTest | undefined }) {
+  // A list of one kind reads as it always did; one of both has each group under its name.
+  const groups = KINDS.map((kind) => ({ kind, words: ofKind(list.words, kind) })).filter((g) => g.words.length);
   return (
-    <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
-      {list.words.map((w) => {
-        const last = test?.words[w.word];
-        return (
-          <li key={w.word} className="flex max-w-full flex-wrap items-center gap-x-1" aria-label={`${w.word}: ${Math.min(w.rung, TOP_RUNG)} of ${TOP_RUNG}${w.sealed && w.rung >= TOP_RUNG ? ", written by hand" : ""}${last ? (last.correct ? ", right in the test" : `, typed ${last.made} in the test`) : ""}`}>
-            <Cell rung={w.rung} sealed={w.sealed} size={20} />
-            <span className="sm-letter">{w.word}</span>
-            {last && !last.correct && (
-              <span className="text-dim">
-                (typed <span className="sm-letter">{last.made}</span>)
-              </span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      {groups.map((g) => (
+        <span key={g.kind} className="block">
+          {groups.length > 1 && <span className="block text-dim">{KIND_NAME[g.kind].title}</span>}
+          <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0" aria-label={KIND_NAME[g.kind].title}>
+            {g.words.map((w) => {
+              const last = test?.words[w.word];
+              return (
+                <li key={w.word} className="flex max-w-full flex-wrap items-center gap-x-1" aria-label={`${w.word}: ${Math.min(w.rung, TOP_RUNG)} of ${TOP_RUNG}${w.sealed && w.rung >= TOP_RUNG ? ", written by hand" : ""}${last ? (last.correct ? ", right in the test" : `, typed ${last.made} in the test`) : ""}`}>
+                  <Cell rung={w.rung} sealed={w.sealed} size={20} />
+                  <span className="sm-letter">{w.word}</span>
+                  {last && !last.correct && (
+                    <span className="text-dim">
+                      (typed <span className="sm-letter">{last.made}</span>)
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </span>
+      ))}
+    </>
   );
 }
 
@@ -181,7 +229,7 @@ export function SpellingLists({ pin, players }: { pin: string; players: GrownupP
     };
   }, [pin]);
 
-  const save = async (playerIds: string[], words: { word: string; sentence: string | null }[], fresh: boolean) => {
+  const save = async (playerIds: string[], words: ListWord[], fresh: boolean) => {
     setBusy(true);
     setNotice(null);
     try {

@@ -50,7 +50,7 @@ web/shared/wordfamilies/words.ts  Word Families: the endings (families), every w
 web/shared/wordfamilies/rules.ts  its one game (build), an answer as text, faultOf() (a fair tray), and settle()
 web/shared/wordfamilies/pick.ts   a round's two families and eight words, and each word's tray
 web/shared/wordfamilies/session.ts a round as events: next, pick, pause (the screen's reducer); PACE, REVEAL_WAIT_MS
-web/shared/spellinghive/list.ts  Spelling Hive: what a spelling list may be (cleanList(), wordsFrom()), what is said for a word, the ladder's rungs
+web/shared/spellinghive/list.ts  Spelling Hive: what a spelling list may be (cleanList(), wordsFrom()), a word's kind (core or trick), what is said for a word, the ladder's rungs
 web/shared/spellinghive/rules.ts  its four games (practice, test, write, review), an answer as text (the rung and the letters made), climb() (the ladder), the sample list, and settle(): a play judged against a list handed in
 web/shared/spellinghive/pick.ts   a round's words (Practice: up to eight, those still climbing first; the Test: all; Write it: up to eight, full cells without wax first; Review: as Practice, of the words from before) and what each rung shows (askFor(): letters shown, tiles)
 web/shared/spellinghive/session.ts a round as events: next, place, take, key, back, ink, seal, go, pause (the screen's reducer); PACE, REVEAL_WAIT_MS
@@ -374,7 +374,11 @@ other rule here holds in both.
   takes its last word to the top adds `FULL_HIVE_BONUS` as a `hive` row,
   and the first wins the Full Hive badge; a list saved with nothing left to
   fill is marked then and never paid (`saveList()`); honey only (a word at the top was
-  typed right from hearing). It will not start with the sound off, nor
+  typed right from hearing). **A word is a core word or a trick word**
+  (`spelling_words.kind`, `KINDS` in `list.ts`; a list from before is all
+  core): the kind is which group a grown-up types and reads it in, and a
+  mark on the child's screen. Nothing is asked, judged, paid or moved
+  differently by it. It will not start with the sound off, nor
   without a list.
 - **A cabinet's scene is only something to see** (Sight Word Sprint's
   runner, Word Families' house, Spelling Hive's comb, Rhyme Time's stage, Sound Machine's line,

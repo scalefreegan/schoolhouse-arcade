@@ -373,7 +373,9 @@ other rule here holds in both.
   its ladder in the play's own transaction (`spellingPlay.after()`,
   `climb()`), read again under the player's lock: a round sent twice climbs
   once. The rung is the server's to say: a word asked on a rung above the
-  one it stands on is refused (it decides the pay and the climb). The
+  one it stands on is refused (it decides the pay and the climb), but for
+  Spell asked of a word on Look (`mayAsk()`: the harder ask, and how a
+  screen loaded before Look asks it). The
   rungs are copy, fill, fix, look (the word shown for `lookMs()`, then
   hidden and typed: it pays as a word made with help) and spell; a rung is
   stored beside the ladder's length when it was written

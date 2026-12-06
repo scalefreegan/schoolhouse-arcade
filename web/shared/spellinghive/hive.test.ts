@@ -12,7 +12,7 @@ import { RULES } from "../rules.ts";
 import { sayUrl, wordById } from "../sightwords/words.ts";
 import { LIST_MAX, RUNGS, TOP_RUNG, WORD_MAX, cleanWord, type Rung } from "./list.ts";
 import { askFor, blanksFor, roundPlan, testPlan, writePlan } from "./pick.ts";
-import { FULL_HIVE_BONUS, REVIEW_POOL, KIND_CODE, MADE_MAX, MIN_ANSWER_MS, ROUND_WORDS, SAMPLE_WORDS, WRITE_PAY, answerText, climb, climbed, kindAt, parseAnswer, pay, roundLength, sealedBy, settle, starsFor } from "./rules.ts";
+import { FULL_HIVE_BONUS, REVIEW_POOL, KIND_CODE, MADE_MAX, MIN_ANSWER_MS, ROUND_WORDS, SAMPLE_WORDS, WRITE_PAY, answerText, climb, climbed, kindAt, mayAsk, parseAnswer, pay, roundLength, sealedBy, settle, starsFor } from "./rules.ts";
 import { PACE, advance, lettersOf, lookMs, madeOf, sealable, startSession, typedKind, waited, type Session, type SessionEvent } from "./session.ts";
 
 const CONFIG = { level: "list", mode: "practice", skill: "hive" };
@@ -150,7 +150,10 @@ test("settle judges what was made against the word, for any rung, and refuses wh
   const seen = settle(CONFIG, [{ fact: "their", given: "l:their", ms: 1 }, { fact: "there", given: "l:their", ms: 1 }], looked);
   assert.deepEqual([seen.right, seen.wrong, pay(CONFIG, seen)], [1, 1, 1]);
   assert.deepEqual(climbed({ their: 3, there: 3 }, seen.answers), { their: 4, there: 2 });
-  refused(() => settle(CONFIG, [{ fact: "their", given: "s:their", ms: 1 }], looked), /not that far up its ladder/);
+  // A word on Look may be asked as Spell, the harder ask (and how a screen from before Look asks it): typed right it is at the top, and pays so.
+  const heard = settle(CONFIG, [{ fact: "their", given: "s:their", ms: 1 }, { fact: "there", given: "s:thier", ms: 1 }], looked);
+  assert.deepEqual([heard.right, pay(CONFIG, heard), climbed({ their: 3, there: 3 }, heard.answers)], [1, 2, { their: TOP_RUNG, there: 2 }]);
+  assert.deepEqual([mayAsk("spell", 3), mayAsk("spell", 2), mayAsk("look", 2), mayAsk("look", 3), mayAsk("copy", 5), mayAsk("spell", 4)], [true, false, false, true, true, true]);
   refused(() => settle(CONFIG, [{ fact: "their", given: "l:their+", ms: 1 }], looked), /how the word was asked/);
   refused(() => settle(CONFIG, [answers[0], answers[0]], given), /once in a round/);
   refused(() => settle(CONFIG, [...answers, { fact: "could", given: "s:could", ms: 1 }], given), /not a round/);

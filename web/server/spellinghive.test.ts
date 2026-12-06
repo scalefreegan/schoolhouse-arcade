@@ -111,7 +111,6 @@ test("a round is judged against the player's own list and stored as text; each w
   assert.equal((await play(pip, made("x", { their: "their" }))).status, 201);
   assert.equal((await play(pip, made("c", { their: "their" }))).status, 201);
   assert.deepEqual((await rungs(pip)).their, 3, "fixed, then copied again: still where fixing took it");
-  assert.equal((await play(pip, made("s", { their: "their" }))).status, 400, "not yet typed from hearing alone: it is looked at first");
   assert.equal((await play(pip, made("l", { their: "their" }))).status, 201);
   assert.equal((await rungs(pip)).their, 4, "looked at, hidden and typed: one more rung");
   assert.equal((await play(pip, made("s", { their: "their" }))).status, 201);
@@ -215,7 +214,7 @@ test("the cabinet's progress and the counter work as for any game: stars on its 
 });
 
 test("a place written on the ladder of four is read on today's: its spell and its top are one higher, so nothing climbed is lost; a play writes it on today's", async (t) => {
-  const { join, give, play, sit, rungs, results, query } = await arcade(t);
+  const { join, give, play, sit, rungs, results, hive, query } = await arcade(t);
   const pip = await join("PIP");
   await give([pip], WEEK);
   // As the rows of before the "look" rung stand, and as code from before it writes them: no ladder said.
@@ -228,11 +227,23 @@ test("a place written on the ladder of four is read on today's: its spell and it
   assert.deepEqual([typed.status, typed.body.tickets.lines.find((l) => l.reason === "play")?.amount], [201, 3]);
   assert.deepEqual(await rungs(pip), { their: 5, there: 5, two: 3, friend: 1 });
   assert.deepEqual(await rows(), [["friend", 1, 4], ["their", 4, 4], ["there", 5, LADDER], ["two", 3, LADDER]], "a word played is written on today's ladder; one not played is left as it was");
-  assert.equal((await play(pip, made("s", { two: "two" }))).status, 400, "three on today's ladder is Look, not yet Spell");
+  // A screen loaded before Look was a rung asks the word after Fix as Spell: its round is taken (the harder ask), not refused.
+  const stale = await play(pip, made("s", { two: "two" }));
+  assert.deepEqual([stale.status, stale.body.tickets.lines.find((l) => l.reason === "play")?.amount, (await rungs(pip)).two], [201, 2, 5]);
   // The Test takes the rest to the top: the word that was there all along counts, and the list is full.
   const sat = await sit(pip, made("s", { their: "their", there: "there", two: "two", friend: "friend" }));
   assert.deepEqual([sat.status, sat.body.tickets.lines.filter((l) => l.reason === "hive").length], [201, 1]);
   assert.deepEqual(await rows(), [["friend", 5, LADDER], ["their", 5, LADDER], ["there", 5, LADDER], ["two", 5, LADDER]]);
+
+  // Review and a list saved already full read rows of the old ladder the same way.
+  const max = await join("MAX");
+  await give([max], ["night", "light", "right", "might"]);
+  for (const [word, rung] of Object.entries({ night: 4, light: 4, right: 3, might: 4 })) await query(`insert into spelling_progress (player_id, word, rung) values ($1, $2, $3)`, [max, word, rung]);
+  await give([max], ["could", "would", "said"], true);
+  assert.deepEqual((await hive(max)).body.review.map((w) => [w.word, w.rung]), [["right", 4]], "those at the old top are done; the one that was to be typed from hearing still is");
+  await give([max], ["night", "light", "might"], true);
+  const full = await query("select (l.full_at is not null) as full from spelling_lists l where l.player_id = $1 order by l.created_at, l.id", [max]);
+  assert.deepEqual(full.map((l) => l.full), [false, false, true], "a list given with every word at the old top has nothing to fill");
 });
 
 test("the Test: every word typed, from any rung; a word spelled right goes to the top and a miss takes nothing; a word not typed is refused", async (t) => {

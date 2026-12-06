@@ -13,8 +13,8 @@
 // An answer is `<kind>:<what was made>`: `c:their`, `s:thier`; `s:their+`
 // when a word typed right was then written by hand too; `w:their` for a
 // word written in a Write it round. The kind is
-// the rung it was asked on (copy, fill, fix, spell), which may not be above
-// the rung the word stands on; what was made is the
+// the rung it was asked on (copy, fill, fix, look, spell), which may not be
+// above the rung the word stands on (but for Spell on Look: mayAsk()); what was made is the
 // letters the child put together, whichever way that rung has them do it.
 // Every kind is judged the same way: it is right when what was made is the
 // word (`fact`). It is stored as text (`answers.given_text`).
@@ -123,6 +123,18 @@ export function climb(rung: number, kind: Kind, correct: boolean, mode: string =
   return Math.min(TOP_RUNG, Math.max(rung, RUNGS.indexOf(kind) + 1));
 }
 
+/**
+ * Whether a word standing at `rung` may be asked as `kind`: on its own rung
+ * or a lower one. And a word on Look may be asked as Spell: nothing is
+ * shown, so it is the harder ask and gives nothing away. That is also how a
+ * screen loaded before Look was a rung asks such a word (to it, the rung
+ * after Fix is Spell), and its round is not refused for it.
+ */
+export function mayAsk(kind: Rung, rung: number): boolean {
+  const own = kindAt(rung);
+  return RUNGS.indexOf(kind) <= RUNGS.indexOf(own) || (own === "look" && kind === "spell");
+}
+
 type Answered = { fact: string; given: unknown; correct?: boolean };
 
 /** Every word's place after a play's answers, from where each stood (a word not there stood at the bottom). */
@@ -213,7 +225,8 @@ export function starsFor(right: number, asked: number): number {
  * And in Practice a word asked on a rung above the one it stands on:
  * the rung decides what a right answer pays and how far the word climbs,
  * so it is the server's to say, not the screen's. A rung below is let be
- * (it pays no more, and climb() never lowers a word for a right answer).
+ * (it pays no more, and climb() never lowers a word for a right answer),
+ * and so is Spell for a word standing on Look (mayAsk()).
  * Rungs move only with a play, and the round clock refuses a round if
  * another of the player's was stored since it started, so an honest screen
  * is never above where the server has the word.
@@ -241,7 +254,7 @@ export function settle(config: PlayConfig, inputs: AnswerInput[], given?: unknow
     } else if (read.kind === "write") throw new RuleError("A word is written by hand in Write it.");
     else if (config.mode === "test") {
       if (read.kind !== "spell" || read.written) throw new RuleError("In the Test every word is typed.");
-    } else if (stood !== null && RUNGS.indexOf(read.kind) > RUNGS.indexOf(kindAt(stood))) throw new RuleError(`"${fact}" is not that far up its ladder yet.`);
+    } else if (stood !== null && !mayAsk(read.kind, stood)) throw new RuleError(`"${fact}" is not that far up its ladder yet. Load the page again, then start a new round.`);
     const ms = countedMs(input.ms);
     const correct = read.made === fact;
     answers.push({ fact, given: text as string, ms, correct });

@@ -775,7 +775,9 @@ each time it is spelled right, and steps down one for a miss:
    down for a few seconds (two, and a quarter more for each letter), then
    the word is gone and is typed from memory. A letter typed hides it at
    once, and it does not come back. (Added 2026-12: words already at
-   "Spell it" or full stayed there.)
+   "Spell it" or full stayed there. A word on this rung may also be asked
+   as "Spell it", the harder ask: a screen loaded before the rung was added
+   does, and its round is taken.)
 5. **Spell it**: hear it, and type it with nothing shown, on a keyboard
    laid out as keyboards are. This is the test.
 

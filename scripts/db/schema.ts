@@ -394,6 +394,18 @@ export const spellingClips = pgTable(
   (t) => [primaryKey({ columns: [t.arcadeId, t.key] })],
 ).enableRLS();
 
+/** The recording of one plain word (2 to 12 small letters), said once for the
+ *  whole site and kept: every arcade whose list holds the word plays this
+ *  one, so no word is recorded twice. `key` is spelling_clips' (a hash of
+ *  the voice and the text). It is nobody's: it holds no arcade, and stays
+ *  when a list drops the word or an arcade is deleted. A sentence is never
+ *  here: it is its arcade's own (spelling_clips). */
+export const spellingWordClips = pgTable("spelling_word_clips", {
+  key: text("key").primaryKey(),
+  audio: bytea("audio").notNull(),
+  createdAt: tz("created_at").notNull().defaultNow(),
+}).enableRLS();
+
 /** The server's own few settings, shared by every arcade: today the key round
  *  clocks are signed with when ARCADE_CLOCK_SECRET is not set (web/server/clock.ts).
  *  The PIN's hash lives on its arcade. */

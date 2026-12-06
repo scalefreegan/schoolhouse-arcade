@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnswerInput, PlayConfig } from "../../../shared/play.ts";
+import { LETTERS, letterUrl } from "../../../shared/spellinghive/letters.ts";
 import { TOP_RUNG } from "../../../shared/spellinghive/list.ts";
 import { climbed, parseAnswer, sealedBy, spellingHiveRules } from "../../../shared/spellinghive/rules.ts";
 import { ApiError, getHive } from "../../api/client.ts";
@@ -13,6 +14,9 @@ import { NeedsSound } from "../NeedsSound.tsx";
 import { Comb } from "./Hive.tsx";
 import { guestHive, hiveOf, type HiveWord } from "./words.ts";
 import { RoundScreen } from "./Round.tsx";
+
+/** The clips that say the letters' names (shared/spellinghive/letters.ts). */
+const LETTER_URLS = LETTERS.flatMap((l) => letterUrl(l) ?? []);
 
 const GAME: CabinetGame = {
   id: "spelling-hive",
@@ -98,6 +102,8 @@ export function SpellingHive(props: GameProps) {
       if (!now?.words?.length) throw new Error(NO_LIST);
       const words = config.mode === "review" ? now.review : now.words;
       if (!words.length) throw new Error(NO_REVIEW);
+      // The letters' names are asked for and never waited on: a round starts without them.
+      void preload([], LETTER_URLS);
       // Every word's clip before the round; a sentence is asked for too, but does not hold it up.
       await preload(
         words.map((w) => w.clip),

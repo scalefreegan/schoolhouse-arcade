@@ -10,6 +10,7 @@ import type { AnswerInput } from "../play.ts";
 import { RuleError } from "../play.ts";
 import { RULES } from "../rules.ts";
 import { sayUrl, wordById } from "../sightwords/words.ts";
+import { LETTERS, SPEECH_DIR, allClips, letterClip, letterUrl } from "./letters.ts";
 import { LIST_MAX, RUNGS, TOP_RUNG, WORD_MAX, cleanWord, type Rung } from "./list.ts";
 import { askFor, blanksFor, roundPlan, testPlan, writePlan } from "./pick.ts";
 import { FULL_HIVE_BONUS, REVIEW_POOL, KIND_CODE, MADE_MAX, MIN_ANSWER_MS, ROUND_WORDS, SAMPLE_WORDS, WRITE_PAY, answerText, climb, climbed, kindAt, mayAsk, parseAnswer, pay, roundLength, sealedBy, settle, starsFor } from "./rules.ts";
@@ -31,6 +32,18 @@ test("the game is listed, live, with rules; its ids are the ones stored on plays
     assert.equal(cleanWord(w), w);
     assert.ok(fs.existsSync(new URL(`../../public${sayUrl(wordById(w)!)}`, import.meta.url)), `${w} has a clip`);
   }
+});
+
+test("every letter a word may hold has a clip that says its name; what is not a letter has none", () => {
+  assert.equal(LETTERS.join(""), "abcdefghijklmnopqrstuvwxyz");
+  const manifest = JSON.parse(fs.readFileSync(new URL(`../../public/${SPEECH_DIR}/manifest.json`, import.meta.url), "utf8")) as { clips: Record<string, { kind: string; letter: string }> };
+  assert.deepEqual(Object.keys(manifest.clips).sort(), allClips().sort());
+  for (const letter of LETTERS) {
+    assert.ok(fs.statSync(new URL(`../../public${letterUrl(letter)}`, import.meta.url)).size > 1000, `${letter} has a clip`);
+    assert.deepEqual([manifest.clips[letterClip(letter)].kind, manifest.clips[letterClip(letter)].letter], ["letter", letter]);
+    assert.equal(cleanWord(letter.repeat(2)), letter.repeat(2), "and is a letter a word may hold");
+  }
+  for (const not of ["", "A", "ab", "1", "é", "-"]) assert.equal(letterUrl(not), null);
 });
 
 test("an answer is written as its rung and the letters made, and read back the same; anything else is not an answer", () => {
@@ -231,6 +244,15 @@ test("a round, event by event: a word comes, tiles go to the first empty place a
       assert.deepEqual(advance(put, { type: "back" }).placed, s.placed);
       assert.equal(advance(s, { type: "take", place: first }), s);
       assert.equal(advance(s, { type: "place", tile: 99 }), s);
+    }
+    // A tile the word has no room for changes nothing, and so is not said either (Round.tsx asks the session): on Fill it some places are shown, and stay "empty of a tile" for good.
+    if (ask.kind === "fill") {
+      let full = s;
+      ask.tray.forEach((_, tile) => (full = advance(full, { type: "place", tile })));
+      assert.equal(lettersOf(full).every((c) => c !== null), true);
+      const spare = ask.tray.findIndex((_, n) => !full.placed.includes(n));
+      assert.ok(spare >= 0 && full.placed.includes(null), "two tiles too many, and the shown places hold no tile");
+      assert.equal(advance(full, { type: "place", tile: spare }), full);
     }
     // The second word is missed; the others are made right.
     const wrong = i === 1;

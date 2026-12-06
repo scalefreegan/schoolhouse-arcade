@@ -1041,6 +1041,9 @@ select.field {
   gap: calc(var(--px) * 3);
 }
 .gm-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: calc(var(--px) * 10);
   height: calc(var(--px) * 10);
   background: var(--tube);
@@ -1049,11 +1052,6 @@ select.field {
     0 var(--px) 0 0 var(--line),
     calc(var(--px) * -1) 0 0 0 var(--line),
     var(--px) 0 0 0 var(--line);
-}
-.gm-slot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 /* A gem set in its slot as the word is cut: it drops in, in steps. */
 .gm-set { animation: gm-drop 0.2s steps(3) both; }

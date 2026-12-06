@@ -496,8 +496,9 @@ test("Split: a word comes up whole; a tap on a gap cuts it there and another joi
   s = answerAt(s, 9000, false);
   assert.deepEqual([s.phase, s.last?.correct, s.round.score, s.round.streak, gemsOf("gems", s.answers)], ["wrong", false, 100, 0, 3]);
   assert.equal(String(s.answers[1].given).split("|").length, 3, "the wrong split had as many pieces as the word has sounds");
-  // Easy: a word takes one cut fewer than it has sounds, so its pieces never outnumber its gem slots. Every word
-  // here has th (four letters, three sounds): the first two gaps are cut, the third is refused until one is joined.
+  // Easy: a word takes one cut fewer than it has sounds, so its pieces never outnumber its gem slots. The third
+  // word of this round has th (four letters, three sounds: the next line says so, should the deal ever change):
+  // two gaps are cut, the third is refused until one is joined.
   s = advance(s, { type: "next", now: 9000 + PACE.wrong, seed: 5 });
   const third = s.word!;
   assert.deepEqual([third.id.length, third.tiles.length, cutsLeft(s)], [4, 3, 2]);

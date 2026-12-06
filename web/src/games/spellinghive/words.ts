@@ -33,3 +33,20 @@ export function guestHive(rungs: Record<string, number>, sealed: string[] = []):
     return { word, trick: false, rung: rungs[word] ?? 0, sealed: sealed.includes(word), clip, say: [clip] };
   });
 }
+
+/** Whether the guide was left on, on this device: one of the game's last settings, like any game's. */
+const GUIDE_KEY = "arcade.spelling-hive.guide";
+export function guideKept(): boolean {
+  try {
+    return localStorage.getItem(GUIDE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+export function keepGuide(on: boolean): void {
+  try {
+    localStorage.setItem(GUIDE_KEY, on ? "1" : "0");
+  } catch {
+    // A browser that keeps nothing: the guide is as the round has it.
+  }
+}

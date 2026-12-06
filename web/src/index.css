@@ -2128,11 +2128,33 @@ select.field {
   width: 100%;
   max-width: 44rem;
 }
-.sh-pad {
+/* The pad's box: the canvas, and over it the guide (the word on the line,
+   to trace or to check against: the game's own writing, faint). */
+.sh-padbox {
+  position: relative;
+  container-type: size;
   flex: 1 1 auto;
   min-width: 0;
   height: 10rem;
+}
+.sh-guide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: var(--cyan);
+  opacity: 0.4;
+  /* As tall as the pad lets it be, and no wider than the pad for its letters. */
+  font-size: min(52cqh, calc(140cqw / var(--n, 5)));
+  letter-spacing: 0.06em;
+}
+.sh-pad {
+  display: block;
+  width: 100%;
+  height: 100%;
   color: var(--magenta);
+  /* The line is at 28% from the bottom: the guide's baseline (Pad.tsx, y 72%). */
   background: linear-gradient(var(--line), var(--line)) left 0 bottom 28% / 100% var(--px) no-repeat, var(--tube);
   box-shadow:
     0 calc(var(--px) * -1) 0 0 var(--line),
@@ -2144,7 +2166,17 @@ select.field {
   user-select: none;
   -webkit-user-select: none;
 }
-.sh-board[data-kind="write"] .sh-pad { height: 13rem; }
+.sh-board[data-kind="write"] .sh-padbox { height: 13rem; }
+/* Beside the pad: show the word on it, and wipe it. */
+.sh-padkeys {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 2);
+}
+.sh-padkeys > .btn[aria-pressed="true"] {
+  --btn: var(--cyan);
+  color: var(--tube);
+}
 /* A place for each letter. They shrink together so the longest word fits a phone. */
 .sh-places {
   --gap: calc(var(--px) * 2);
@@ -2259,9 +2291,9 @@ button.sh-box { cursor: pointer; }
   .sh-scene { --wide: 2.25rem; padding-bottom: 2.25rem; }
   .sh-comb .sm-letter { font-size: 1em; }
   .sh-write { flex-direction: column; align-items: stretch; gap: calc(var(--px) * 2); }
-  .sh-pad { flex: none; height: 8.5rem; }
-  .sh-board[data-kind="write"] .sh-pad { height: 11rem; }
-  .sh-wipe { align-self: flex-end; }
+  .sh-padbox { flex: none; height: 8.5rem; }
+  .sh-board[data-kind="write"] .sh-padbox { height: 11rem; }
+  .sh-padkeys { flex-direction: row; justify-content: flex-end; }
   /* The points, the seal and the arrow in one row of a narrow screen. */
   .sm-after.sh-offer { gap: calc(var(--px) * 2); }
   .sm-after.sh-offer > p { font-size: 1rem; }

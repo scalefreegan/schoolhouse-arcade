@@ -1,10 +1,16 @@
-import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, type CSSProperties, type Ref } from "react";
 
 // A pad to write a word on by hand, with a finger, a Pencil or a mouse.
 // What is drawn is ink on this canvas and nothing else: it is never read,
 // judged, sent or kept, and it is gone when the pad is wiped or the word
 // moves on. The arcade cannot read a child's handwriting, so it does not
 // pretend to: the child looks at the word beside it and says if it matches.
+//
+// The guide is the word itself, drawn faintly on the pad's line in the
+// letters' own face: there from the start it is a word to trace, and
+// brought up after writing it lies over the ink, to check by eye. It is
+// only something to see: nothing is compared, and what is drawn is still
+// never read.
 
 export interface PadHandle {
   wipe: () => void;
@@ -13,7 +19,8 @@ export interface PadHandle {
 /** How thick the pen is, in the pad's own pixels (before the screen's density). */
 const PEN = 7;
 
-export function Pad({ ref, label, onInk }: { ref?: Ref<PadHandle>; label: string; onInk: (inked: boolean) => void }) {
+/** `guide`: the word to show on the pad's line, or null for an empty pad. */
+export function Pad({ ref, label, guide = null, onInk }: { ref?: Ref<PadHandle>; label: string; guide?: string | null; onInk: (inked: boolean) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   /** Where each pointer that is down was last: a palm and a finger, or two fingers, each draw their own line. */
   const last = useRef(new Map<number, { x: number; y: number }>());
@@ -87,21 +94,31 @@ export function Pad({ ref, label, onInk }: { ref?: Ref<PadHandle>; label: string
   };
 
   return (
-    <canvas
-      ref={canvas}
-      className="sh-pad"
-      role="img"
-      aria-label={label}
-      onPointerDown={(ev) => {
-        ev.currentTarget.setPointerCapture(ev.pointerId);
-        last.current.delete(ev.pointerId);
-        draw(ev);
-      }}
-      onPointerMove={(ev) => {
-        if (last.current.has(ev.pointerId)) draw(ev);
-      }}
-      onPointerUp={(ev) => last.current.delete(ev.pointerId)}
-      onPointerCancel={(ev) => last.current.delete(ev.pointerId)}
-    />
+    <div className="sh-padbox">
+      {/* Over the canvas, and drawn through (it takes no pointer). Its baseline is the pad's line. The canvas keeps its place among the children, so bringing the guide up wipes nothing. */}
+      {guide && (
+        <svg className="sh-guide sm-letter" aria-hidden style={{ "--n": Math.max(guide.length, 3) } as CSSProperties}>
+          <text x="50%" y="72%" textAnchor="middle">
+            {guide}
+          </text>
+        </svg>
+      )}
+      <canvas
+        ref={canvas}
+        className="sh-pad"
+        role="img"
+        aria-label={label}
+        onPointerDown={(ev) => {
+          ev.currentTarget.setPointerCapture(ev.pointerId);
+          last.current.delete(ev.pointerId);
+          draw(ev);
+        }}
+        onPointerMove={(ev) => {
+          if (last.current.has(ev.pointerId)) draw(ev);
+        }}
+        onPointerUp={(ev) => last.current.delete(ev.pointerId)}
+        onPointerCancel={(ev) => last.current.delete(ev.pointerId)}
+      />
+    </div>
   );
 }

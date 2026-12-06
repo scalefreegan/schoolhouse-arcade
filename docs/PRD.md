@@ -856,6 +856,13 @@ word. It appears three ways:
   and no right answers: its words count toward no badge, and its results
   say only how many were written.
 
+**Trace** (added 2026-12), a button beside every pad: it lays the word on
+the pad's writing line, faint, in the letters' own face. Left on, the word
+is there from the start and is traced (the easy way in); off, the child
+writes alone and presses it afterwards to see the word over their own
+writing before saying it matches. The choice stays as it was left, on the
+device. Nothing is compared or read: it is a picture to look at.
+
 Wax is the child's own word that they wrote it, and is only something to
 see: a full cell with a pale cap, there and in Grown-ups. A word that steps
 down keeps its mark, and shows it again when it is back at the top. No

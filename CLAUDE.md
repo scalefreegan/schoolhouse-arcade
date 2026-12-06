@@ -96,7 +96,7 @@ web/src/games/soundmachine/  Sound Machine: SoundMachine (what it hands Cabinet)
 web/src/games/rhymetime/     Rhyme Time: RhymeTime (what it hands Cabinet), Round (the stage, the pictures, and Written: a word with its ending lit)
 web/src/games/sightwords/    Sight Word Sprint: SightWordSprint (what it hands Cabinet), Round (the words and the trail)
 web/src/games/wordfamilies/  Word Families: WordFamilies (what it hands Cabinet), Round (the house, the word and the tray)
-web/src/games/spellinghive/ Spelling Hive: SpellingHive (what it hands Cabinet, and the player's list), Round (the places, the tiles, the keyboard, the comb), Pad (a word written by hand: never read, sent or kept), Hive (a cell, the comb), words (the list as the screens hold it)
+web/src/games/spellinghive/ Spelling Hive: SpellingHive (what it hands Cabinet, and the player's list), Round (the places, the tiles, the keyboard, the comb), Pad (a word written by hand: never read, sent or kept; the word on its line to trace or check against), Hive (a cell, the comb), words (the list as the screens hold it)
 web/src/games/NeedsSound.tsx the notice and the in-round box for a game that will not play with the sound off
 web/src/sprites/art.ts   every drawing, as rows of characters and palettes
 web/src/sprites/Sprite.tsx  <Sprite> and <AvatarSprite>
@@ -387,7 +387,11 @@ other rule here holds in both.
   costs. The Test (`test`) is every word typed: right is the top from any
   rung, a miss moves nothing, and an answer not typed is refused.
   **Handwriting is never read, judged, sent or kept** (`Pad.tsx`): the
-  child says whether it matches. Write it (`write`) pays a flat `WRITE_PAY`
+  child says whether it matches. The Trace button lays the word on the
+  pad's line, faint, in the letters' face: left on it is a word to trace,
+  pressed after writing it is the word to check against by eye. It is only
+  something to see (the choice is kept on the device, with a game's last
+  settings); nothing is compared. Write it (`write`) pays a flat `WRITE_PAY`
   for a finished round, once a day (`spellingPlay.pay()`, not again within
   `WRITE_REST_MS`), moves no rung, and is nobody's right answer: it is
   stored with no score and no right count, so no badge counts it. Wax (`sealed`) is a word written by

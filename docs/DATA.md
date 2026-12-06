@@ -294,7 +294,7 @@ and 48 kbit/s as it comes, with none of the cutting `speech:build` does),
 and keeps the list only if every clip came back. The clips are rows
 (`spelling_clips`), served by `GET /api/spelling/clip/<key>` to the
 arcade's own devices, and cached there for good: a key names its sound. An
-arcade may have 400 new clips made in a day (`CLIPS_PER_DAY`), counted in
+arcade may have 150 new clips made in a day (`CLIPS_PER_DAY`) and the whole site 1000 (`SITE_CLIPS_PER_DAY`), counted in
 `rate_windows` only for clips that were made. The server needs
 `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION` (`docs/HOSTING.md`); without
 them a list cannot be saved, and the editor says so. What is sent is the

@@ -12,6 +12,7 @@ import { setDb } from "./db.ts";
 import { handleGrownup } from "./grownup.ts";
 import { handlePlayers } from "./players.ts";
 import { clipKey, setSpeech, speechReady, ssmlOf, type ToSay } from "./speech.ts";
+import { MAX_OWNED_ARCADES } from "../shared/arcades.ts";
 import { CLIPS_PER_DAY, SITE_CLIPS_PER_DAY, handleSpelling, hearSpelling, saveSpelling } from "./spelling.ts";
 import type { HearSpellingReply } from "../shared/wire.ts";
 import { request } from "./testhttp.ts";
@@ -364,6 +365,14 @@ test("a word is heard before its list is saved: the clip a save would make, made
   assert.equal((await clip(home, up)).status, 200, "a minute on: still there to save");
   await hearSpelling(db, home, { word: "noon" }, t0 + 2 * 60 * 60 * 1000);
   assert.equal((await clip(home, up)).status, 404);
+  // Heard again after it went: made again, and there to play (never dropped by the hear that returns it).
+  const back = await hearSpelling(db, home, { word: "moon", sentence: "The moon is up." }, t0 + 2 * 60 * 60 * 1000 + 1);
+  assert.equal((await clip(home, back.sentenceClip!)).status, 200);
+  const sofar = said.length;
+  const later = await hearSpelling(db, home, { word: "moon", sentence: "The moon is up." }, t0 + 5 * 60 * 60 * 1000);
+  assert.equal((await clip(home, later.sentenceClip!)).status, 200, "hours on, heard again: it is there");
+  assert.equal(said.length, sofar, "and was not said again");
+  await save(home, { playerIds: [pip], words: WEEK, fresh: false });
   assert.equal(await count("spelling_clips"), 2, "the list's two sentences are all the arcade holds");
   // The voice down: told so, and nothing kept.
   setDown(true);
@@ -431,4 +440,8 @@ test("the whole site's new clips in a day have a ceiling, whichever arcade asks"
   await assert.rejects(hearSpelling(db, club, { word: "fish" }, now), (e: { status?: number }) => e.status === 429);
   // Tomorrow is another day.
   await hearSpelling(db, club, { word: "fish" }, now + DAY_MS);
+});
+
+test("one grown-up's arcades cannot between them use up the whole site's day", () => {
+  assert.ok(MAX_OWNED_ARCADES * CLIPS_PER_DAY < SITE_CLIPS_PER_DAY);
 });

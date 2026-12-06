@@ -259,16 +259,17 @@ export async function clipOf(db: Db, arcadeId: string, key: string): Promise<Uin
  * sentence reworded or taken out), in use or retired. Returns how many
  * went. With `before`, only those made before then: a sentence a grown-up
  * has just heard, and not yet saved, is left. The site's words are never
- * dropped: a word that comes back is not recorded again.
+ * dropped: a word that comes back is not recorded again. `spare`: keys
+ * left alone whatever their age (what is being heard now).
  */
-export async function dropUnsaidClips(db: Db, arcadeId: string, before?: Date): Promise<number> {
+export async function dropUnsaidClips(db: Db, arcadeId: string, before?: Date, spare: string[] = []): Promise<number> {
   const said = await db
     .select({ clip: spellingWords.clip, sentenceClip: spellingWords.sentenceClip })
     .from(spellingWords)
     .innerJoin(spellingLists, eq(spellingLists.id, spellingWords.listId))
     .innerJoin(players, eq(players.id, spellingLists.playerId))
     .where(eq(players.arcadeId, arcadeId));
-  const keep = [...new Set(said.flatMap((w) => (w.sentenceClip ? [w.clip, w.sentenceClip] : [w.clip])))];
+  const keep = [...new Set([...spare, ...said.flatMap((w) => (w.sentenceClip ? [w.clip, w.sentenceClip] : [w.clip]))])];
   const gone = await db
     .delete(spellingClips)
     .where(and(eq(spellingClips.arcadeId, arcadeId), keep.length ? notInArray(spellingClips.key, keep) : undefined, before ? lt(spellingClips.createdAt, before) : undefined))

@@ -30,11 +30,15 @@ import { clipKey, makeClips, speechReady, type ToSay } from "./speech.ts";
 // list is kept only if every one came back. So a list that is there can
 // always be said.
 
-/** How many clips one arcade may have made in a day: a class's lists many
- *  times over, and a ceiling on what a mistake or a loop can spend. */
-export const CLIPS_PER_DAY = 400;
+/** How many clips one arcade may have made in a day: a class's longest
+ *  list, a sentence with every word, several times over, and a ceiling on
+ *  what a mistake or a loop can spend. */
+export const CLIPS_PER_DAY = 150;
 /** And every arcade together: what the whole site may have said new in a
- *  day, so that no number of arcades can spend more of the voice than this. */
+ *  day, so that no number of arcades can spend more of the voice than this.
+ *  More than one grown-up's arcades can reach between them
+ *  (MAX_OWNED_ARCADES of CLIPS_PER_DAY), so no one account can shut the
+ *  voice for everybody; a test holds the two to that. */
 export const SITE_CLIPS_PER_DAY = 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A sentence heard and never saved is dropped once it is this old (hearSpelling()). */
@@ -96,13 +100,14 @@ export async function hearSpelling(db: Db, arcadeId: string, body: Partial<HearS
   const word: ToSay = { text, kind: "word" };
   const sentence: ToSay | null = said ? { text: said, kind: "sentence" } : null;
   const say = sentence ? [word, sentence] : [word];
-  const held = new Set(await clipsHeld(db, arcadeId, say.map(clipKey)));
-  await sayNew(db, arcadeId, say.filter((s) => !held.has(clipKey(s))), now);
   // Sentences heard here and never saved do not pile up: those from an
   // earlier sitting go now (the arcade's next save would take them too).
+  // Never the one asked for now: heard again, it is neither lost nor made twice.
   await db.transaction(async (tx) => {
-    if (await lockArcade(tx, arcadeId)) await dropUnsaidClips(tx, arcadeId, new Date(now - UNSAVED_KEPT_MS));
+    if (await lockArcade(tx, arcadeId)) await dropUnsaidClips(tx, arcadeId, new Date(now - UNSAVED_KEPT_MS), say.map(clipKey));
   });
+  const held = new Set(await clipsHeld(db, arcadeId, say.map(clipKey)));
+  await sayNew(db, arcadeId, say.filter((s) => !held.has(clipKey(s))), now);
   return { clip: clipKey(word), sentenceClip: sentence ? clipKey(sentence) : null };
 }
 

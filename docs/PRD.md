@@ -711,7 +711,8 @@ players get it; a link can also be pasted there. They get a copy as the
 list is then: later changes to either do not reach the other, and opening
 the link again gives the list as it is now. Nothing about the player, the
 arcade or the grown-up goes with it. *Stop sharing* makes the link lead
-nowhere. A copy costs nothing of the voice: words are the whole site's and
+nowhere, and a link ends by itself when its list stops being the one in
+use (a new week, the player retired): a new week's list is shared afresh. A copy costs nothing of the voice: words are the whole site's and
 the sentences' recordings are copied.
 
 A word is a **core word** or a **trick word**, as a school's sheet has them

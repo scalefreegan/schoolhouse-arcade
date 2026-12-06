@@ -189,7 +189,11 @@ export async function saveList(tx: Db, playerId: string, words: WordRow[], how: 
     const renamed = name ?? (numbered ? defaultListName(await had()) : null);
     if (renamed !== null) await tx.update(spellingLists).set({ name: renamed }).where(eq(spellingLists.id, id));
   } else {
-    if (current) await tx.update(spellingLists).set({ retiredAt: sql`now()` }).where(eq(spellingLists.id, current.id));
+    if (current) {
+      // A list kept as an old one is no longer shared: its link was for the list in use, where it could be switched off.
+      await tx.update(spellingLists).set({ retiredAt: sql`now()` }).where(eq(spellingLists.id, current.id));
+      await tx.delete(spellingShares).where(eq(spellingShares.listId, current.id));
+    }
     [{ id }] = await tx
       .insert(spellingLists)
       .values({ playerId, name: name ?? defaultListName((await had()) + 1) })
@@ -305,6 +309,18 @@ export async function shareList(db: Db, listId: string, token: string): Promise<
   return row.token;
 }
 
+/** Stop sharing every list of a player (one retired): their links read nothing from then on. */
+export async function unshareListsOf(db: Db, playerId: string): Promise<void> {
+  const lists = await db.select({ id: spellingLists.id }).from(spellingLists).where(eq(spellingLists.playerId, playerId));
+  if (lists.length)
+    await db.delete(spellingShares).where(
+      inArray(
+        spellingShares.listId,
+        lists.map((l) => l.id),
+      ),
+    );
+}
+
 /** Stop sharing a list: its link reads nothing from then on. */
 export async function unshareList(db: Db, listId: string): Promise<void> {
   await db.delete(spellingShares).where(eq(spellingShares.listId, listId));
@@ -320,7 +336,8 @@ export interface SharedList {
 /**
  * The list shared under a token, or null. The one read here that crosses
  * arcades, and the token is what allows it: the list's name and words,
- * nothing of the player it is for.
+ * nothing of the player it is for. Never a list kept as an old one, nor a
+ * retired player's: a share ends with its list's use.
  */
 export async function sharedList(db: Db, token: string): Promise<SharedList | null> {
   const rows = await db
@@ -329,7 +346,8 @@ export async function sharedList(db: Db, token: string): Promise<SharedList | nu
     .innerJoin(spellingLists, eq(spellingLists.id, spellingShares.listId))
     .innerJoin(players, eq(players.id, spellingLists.playerId))
     .innerJoin(spellingWords, eq(spellingWords.listId, spellingLists.id))
-    .where(eq(spellingShares.token, token))
+    // Only a list in use, of a player still playing: those are the ones a grown-up sees, and can stop sharing.
+    .where(and(eq(spellingShares.token, token), isNull(spellingLists.retiredAt), isNull(players.retiredAt)))
     .orderBy(asc(spellingWords.position));
   if (!rows.length) return null;
   return { name: rows[0].name ?? "Spelling List", arcadeId: rows[0].arcadeId, words: rows.map((r) => ({ word: r.word, kind: kindOf(r.kind), sentence: r.sentence, clip: r.clip, sentenceClip: r.sentenceClip })) };

@@ -25,7 +25,7 @@ import { clipKey, makeClips, speechReady, type ToSay } from "./speech.ts";
 //   GET /api/grownup/spelling        every player's list in use, and how far each word has been taken
 //   POST /api/grownup/spelling/say   have one word (and its sentence) said before its list is saved { word, sentence? }
 //   POST /api/grownup/spelling/share   share a player's list in use by link, or stop { playerId, on }
-//   GET  /api/grownup/spelling/shared/<token>   a list someone shared: its name and words
+//   POST /api/grownup/spelling/shared  a list someone shared: its name and words { token }
 //   POST /api/grownup/spelling/import  a copy of a shared list for players of this arcade { token, playerIds }
 //   PUT /api/grownup/spelling        give players a list { playerIds, words: [{ word, kind?, sentence? }], fresh, name? }
 //
@@ -201,7 +201,10 @@ function tokenSent(sent: unknown): string {
  * Share a player's list in use by link, or stop. Whoever is sent the link
  * (a grown-up of any arcade, signed in, behind their own PIN) may read the
  * list's name, words and sentences and take a copy; nothing of the player.
- * Stopping makes the link read nothing; sharing again makes a new link.
+ * Stopping makes the link read nothing; sharing again makes a new link. A
+ * share ends too when its list stops being the one in use (a new week, a
+ * copy taken, the player retired): only a list a grown-up can see shared,
+ * and stop, is ever read through a link.
  */
 export async function shareSpelling(db: Db, arcadeId: string, body: Partial<ShareSpellingRequest>): Promise<GrownupSpellingReply> {
   if (!isUuid(body.playerId) || !(await findPlayer(db, arcadeId, body.playerId))) throw new HttpError(404, "no such player");

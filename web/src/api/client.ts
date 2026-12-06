@@ -109,7 +109,7 @@ export const openLevelFor = (pin: string, req: OpenLevelRequest) => api<{ levels
 export const getSpelling = (pin: string) => api<GrownupSpellingReply>("/api/grownup/spelling", undefined, "GET", withPin(pin));
 export const hearSpelling = (pin: string, req: HearSpellingRequest) => api<HearSpellingReply>("/api/grownup/spelling/say", req, "POST", withPin(pin));
 export const shareSpelling = (pin: string, req: ShareSpellingRequest) => api<GrownupSpellingReply>("/api/grownup/spelling/share", req, "POST", withPin(pin));
-export const getSharedSpelling = (pin: string, token: string) => api<SharedSpellingReply>(`/api/grownup/spelling/shared/${token}`, undefined, "GET", withPin(pin));
+export const getSharedSpelling = (pin: string, token: string) => api<SharedSpellingReply>("/api/grownup/spelling/shared", { token }, "POST", withPin(pin));
 export const importSpelling = (pin: string, req: ImportSpellingRequest) => api<GrownupSpellingReply>("/api/grownup/spelling/import", req, "POST", withPin(pin));
 export const saveSpelling = (pin: string, req: SaveSpellingRequest) => api<GrownupSpellingReply>("/api/grownup/spelling", req, "PUT", withPin(pin));
 export const changePlayerAsGrownup = (pin: string, id: string, input: PlayerInput) => api<Player>(`/api/grownup/players/${id}`, input, "PATCH", withPin(pin));

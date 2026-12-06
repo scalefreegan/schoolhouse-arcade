@@ -92,7 +92,7 @@ export const PRIVACY: LegalDoc = {
     },
     {
       title: "Who can see it",
-      body: ["The grown-ups of an arcade see that arcade's players and what they have played, and nobody else's. No arcade can see another, with one exception you choose: a spelling list you share by link. Whoever is given that link, and has an arcade of their own, can read the list's name, its words and its sentences, and take a copy; they see nothing about the player it was typed for, your arcade or you. Stop sharing and the link leads nowhere. A link opened on a device is remembered there for a day, until the list is used or put aside. The person who runs the service can reach the database to keep it working and to answer a request for help, and looks only when that is needed."],
+      body: ["The grown-ups of an arcade see that arcade's players and what they have played, and nobody else's. No arcade can see another, with one exception you choose: a spelling list you share by link. Whoever is given that link, and has an arcade of their own, can read the list's name, its words and its sentences, and take a copy; they see nothing about the player it was typed for, your arcade or you. Stop sharing and the link leads nowhere; it also ends by itself when that list is replaced by a new week's or the player is retired. A link opened on a device is remembered there for a day, until the list is used or put aside. The person who runs the service can reach the database to keep it working and to answer a request for help, and looks only when that is needed."],
     },
     {
       title: "Backups",

@@ -327,7 +327,7 @@ export interface ShareSpellingRequest {
   playerId: string;
   on: boolean;
 }
-/** GET /api/grownup/spelling/shared/<token> (needs the PIN): a list someone shared, to look at before taking a copy. */
+/** POST /api/grownup/spelling/shared { token } (needs the PIN): a list someone shared, to look at before taking a copy. */
 export interface SharedSpellingReply {
   name: string;
   words: { word: string; kind: WordKind; sentence: string | null }[];

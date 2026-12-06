@@ -149,7 +149,9 @@ follows these, and replaces the Mac-only rules as it lands:
   delete, lets a grown-up of any arcade, behind their own PIN, read the
   list's name, words and sentences and take a copy for their own players
   (`importSpelling()`: checked again as a typed list is; its sentences'
-  clips copied, never said again). Nothing of the player, the arcade or a
+  clips copied, never said again). Only a list in use is read through a
+  token, so a share can always be seen and stopped; the token rides in a
+  request's body, never its path (a 500 logs the path). Nothing of the player, the arcade or a
   grown-up is read through it, and nothing is ever written across.
 - **Only grown-ups sign in** (Supabase Auth: Google, or an emailed
   code or link); the server checks the session on every route. Our tables hold a

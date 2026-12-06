@@ -20,6 +20,7 @@ import { HttpError, isUuid, methodNotAllowed, pathSegments, readJsonBody, sendJs
 import { atThisMac } from "./origin.ts";
 import { changePin, mayChooseFirst, pinIsSet, requirePin, setFirstPin, type FirstPinBy } from "./pin.ts";
 import { lookFrom, nameFrom, patchFrom, toPlayer } from "./players.ts";
+import { unshareListsOf } from "../../scripts/db/spelling.ts";
 import { grownupSpelling, hearSpelling, importSpelling, saveSpelling, shareSpelling, sharedSpelling } from "./spelling.ts";
 
 // /api/grownup: everything that costs real money or overrides the game, in
@@ -46,7 +47,7 @@ import { grownupSpelling, hearSpelling, importSpelling, saveSpelling, shareSpell
 //   GET    /api/grownup/spelling        every player's spelling list in use (spelling.ts)
 //   POST   /api/grownup/spelling/say    one word (and its sentence) said before its list is saved { word, sentence? }
 //   POST   /api/grownup/spelling/share  share a player's list in use by link, or stop { playerId, on }
-//   GET    /api/grownup/spelling/shared/<token>  a list someone shared, to look at
+//   POST   /api/grownup/spelling/shared a list someone shared, to look at { token }
 //   POST   /api/grownup/spelling/import a copy of a shared list for players { token, playerIds }
 //   PUT    /api/grownup/spelling        give players a list { playerIds, words, fresh }: its new words are said first
 
@@ -165,8 +166,7 @@ export async function handleGrownup(req: IncomingMessage, res: ServerResponse): 
   const db = rawDb();
   const arcade = await arcadeOf(req, db);
   const [what, id, ...rest] = pathSegments(req);
-  // One route has a third part: a shared list's token.
-  if (rest.length && !(what === "spelling" && id === "shared" && rest.length === 1)) throw new HttpError(404, "no such route");
+  if (rest.length) throw new HttpError(404, "no such route");
 
   if (what === "pin" && id === undefined) {
     // Who may choose the first PIN: with sign-in on, the arcade's signed-in
@@ -247,10 +247,11 @@ export async function handleGrownup(req: IncomingMessage, res: ServerResponse): 
     return sendJson(res, 200, await shareSpelling(db, arcade, await readJsonBody<Partial<ShareSpellingRequest>>(req)));
   }
   if (what === "spelling" && id === "shared") {
-    // A list someone shared, by its token: the one thing read here that is another arcade's.
-    if (req.method !== "GET") return methodNotAllowed(res, "GET");
-    if (rest.length !== 1) throw new HttpError(404, "no such route");
-    return sendJson(res, 200, await sharedSpelling(db, rest[0]));
+    // A list someone shared, by its token: the one thing read here that is
+    // another arcade's. The token is in the body, never the address: a 500's
+    // log line holds the path (errlog.ts).
+    if (req.method !== "POST") return methodNotAllowed(res, "POST");
+    return sendJson(res, 200, await sharedSpelling(db, (await readJsonBody<{ token?: unknown }>(req)).token));
   }
   if (what === "spelling" && id === "import") {
     if (req.method !== "POST") return methodNotAllowed(res, "POST");
@@ -286,6 +287,8 @@ export async function handleGrownup(req: IncomingMessage, res: ServerResponse): 
     }
     if (req.method !== "DELETE") return methodNotAllowed(res, "PATCH, DELETE");
     if (!isUuid(id) || !(await retirePlayer(db, arcade, id))) throw new HttpError(404, "no such player");
+    // A retired player's lists are no longer shared (nobody could switch the link off).
+    await unshareListsOf(db, id);
     return sendJson(res, 200, { ok: true });
   }
   if (id !== undefined || (what !== "redeem" && what !== "tickets" && what !== "levels")) throw new HttpError(404, "no such route");

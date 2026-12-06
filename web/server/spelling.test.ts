@@ -450,7 +450,7 @@ test("a list is shared by link: another arcade looks at it and takes a copy, and
   const { home, club, as, join, save, read, clip, said, query } = await arcade(t);
   const [pip, roo, kit] = [await join(home, "PIP"), await join(club, "ROO"), await join(club, "KIT")];
   const post = (a: string, path: string, body: unknown, pin = true) => request<Reply<GrownupSpellingReply>>(grownup, "POST", path, body, as(a, pin));
-  const look = (a: string, token: string, pin = true) => request<Reply<SharedSpellingReply>>(grownup, "GET", `/spelling/shared/${token}`, undefined, as(a, pin));
+  const look = (a: string, token: string, pin = true) => request<Reply<SharedSpellingReply>>(grownup, "POST", "/spelling/shared", { token }, as(a, pin));
   const words = [{ word: "their", kind: "trick", sentence: "Their dog is big." }, { word: "ship" }, { word: "fish" }];
   await save(home, { playerIds: [pip], words, fresh: false, name: "Unit 3" });
 
@@ -507,9 +507,20 @@ test("a list is shared by link: another arcade looks at it and takes a copy, and
   assert.equal((await look(club, token)).status, 404);
   assert.equal((await post(club, "/spelling/import", { token, playerIds: [kit] })).status, 404);
   assert.notEqual((await post(home, "/spelling/share", { playerId: pip, on: true })).body.shares[pip], token);
-  // A new week is a new list: the link stays with the list it was made for, which is kept.
+  // A new week retires the list: its link ends with it (there would be no way left to switch it off).
   const kept = (await read(home)).body.shares[pip];
+  assert.equal((await look(club, kept)).status, 200);
   await save(home, { playerIds: [pip], words: [{ word: "moon" }, { word: "soon" }, { word: "noon" }], fresh: true });
   assert.deepEqual((await read(home)).body.shares, {}, "the new week's list is not shared");
-  assert.deepEqual((await look(club, kept)).body.words.map((w) => w.word), ["their", "ship", "fish"]);
+  assert.equal((await look(club, kept)).status, 404);
+  assert.equal((await post(club, "/spelling/import", { token: kept, playerIds: [kit] })).status, 404);
+  assert.deepEqual(await query(`select count(*)::int as n from spelling_shares`), [{ n: 0 }]);
+  // A player retired: their list's link ends too.
+  const last = (await post(home, "/spelling/share", { playerId: pip, on: true })).body.shares[pip];
+  assert.equal((await look(club, last)).status, 200);
+  assert.equal((await request(grownup, "DELETE", `/players/${pip}`, undefined, as(home, true))).status, 200);
+  assert.equal((await look(club, last)).status, 404);
+  assert.deepEqual(await query(`select count(*)::int as n from spelling_shares`), [{ n: 0 }]);
+  // A token is never in an address: the route with one in its path is no route.
+  assert.equal((await request(grownup, "GET", `/spelling/shared/${last}`, undefined, as(club, true))).status, 404);
 });

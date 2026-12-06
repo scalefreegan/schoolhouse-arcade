@@ -260,7 +260,7 @@ const behindThePin = (playerId: string, prizeId: string): [string, string, unkno
   ["GET", "/spelling"],
   ["POST", "/spelling/say", { word: "cat" }],
   ["POST", "/spelling/share", { playerId, on: true }],
-  ["GET", "/spelling/shared/aaaaaaaaaaaaaaaaaaaaaa"],
+  ["POST", "/spelling/shared", { token: "aaaaaaaaaaaaaaaaaaaaaa" }],
   ["POST", "/spelling/import", { token: "aaaaaaaaaaaaaaaaaaaaaa", playerIds: [playerId] }],
   ["PUT", "/spelling", { playerIds: [playerId], words: [{ word: "cat" }, { word: "hat" }, { word: "bat" }], fresh: false }],
   ["POST", "/pin", { pin: "0000" }],

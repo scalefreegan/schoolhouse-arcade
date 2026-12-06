@@ -386,7 +386,7 @@ export function RoundScreen({ list, mode, player, onDone, onQuit }: { list: Hive
                 <Pad key={s.seq} ref={pad} label={`Write ${writing ? ask.word : "the word"} here`} guide={guide ? ask.word : null} onInk={onInk} />
                 <div className="sh-padkeys">
                   {/* The word on the pad's line: on from the start it is traced; pressed after writing it is checked against. */}
-                  <button type="button" className="btn btn-quiet" aria-pressed={guide} aria-label="Show the word on the pad" onClick={showGuide}>
+                  <button type="button" className="btn btn-quiet" aria-pressed={guide} aria-label="Trace: show the word on the pad" onClick={showGuide}>
                     Trace
                   </button>
                   <button type="button" className="btn btn-quiet sh-wipe" disabled={!padInk} onClick={() => pad.current?.wipe()}>

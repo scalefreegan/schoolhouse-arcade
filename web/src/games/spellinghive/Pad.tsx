@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  type CSSProperties,
-  type Ref,
-} from "react";
+import { useEffect, useImperativeHandle, useRef, type CSSProperties, type Ref } from "react";
 
 // A pad to write a word on by hand, with a finger, a Pencil or a mouse.
 // What is drawn is ink on this canvas and nothing else: it is never read,
@@ -25,18 +19,8 @@ export interface PadHandle {
 /** How thick the pen is, in the pad's own pixels (before the screen's density). */
 const PEN = 7;
 
-export function Pad({
-  ref,
-  label,
-  guide = null,
-  onInk,
-}: {
-  ref?: Ref<PadHandle>;
-  label: string;
-  /** The word to show on the line, or null for an empty pad. */ guide?:
-    string | null;
-  onInk: (inked: boolean) => void;
-}) {
+/** `guide`: the word to show on the pad's line, or null for an empty pad. */
+export function Pad({ ref, label, guide = null, onInk }: { ref?: Ref<PadHandle>; label: string; guide?: string | null; onInk: (inked: boolean) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   /** Where each pointer that is down was last: a palm and a finger, or two fingers, each draw their own line. */
   const last = useRef(new Map<number, { x: number; y: number }>());
@@ -56,10 +40,7 @@ export function Pad({
     const fit = () => {
       const box = el.getBoundingClientRect();
       const scale = window.devicePixelRatio || 1;
-      const [w, h] = [
-        Math.round(box.width * scale),
-        Math.round(box.height * scale),
-      ];
+      const [w, h] = [Math.round(box.width * scale), Math.round(box.height * scale)];
       if (el.width === w && el.height === h) return;
       el.width = w;
       el.height = h;
@@ -88,10 +69,7 @@ export function Pad({
   const at = (ev: React.PointerEvent<HTMLCanvasElement>) => {
     const el = ev.currentTarget;
     const box = el.getBoundingClientRect();
-    return {
-      x: ((ev.clientX - box.left) / box.width) * el.width,
-      y: ((ev.clientY - box.top) / box.height) * el.height,
-    };
+    return { x: ((ev.clientX - box.left) / box.width) * el.width, y: ((ev.clientY - box.top) / box.height) * el.height };
   };
   const draw = (ev: React.PointerEvent<HTMLCanvasElement>) => {
     const el = ev.currentTarget;
@@ -117,13 +95,9 @@ export function Pad({
 
   return (
     <div className="sh-padbox">
-      {/* Under the pointer's reach: the pad is drawn on through it. Its baseline is the pad's line. */}
+      {/* Over the canvas, and drawn through (it takes no pointer). Its baseline is the pad's line. The canvas keeps its place among the children, so bringing the guide up wipes nothing. */}
       {guide && (
-        <svg
-          className="sh-guide sm-letter"
-          aria-hidden
-          style={{ "--n": Math.max(guide.length, 3) } as CSSProperties}
-        >
+        <svg className="sh-guide sm-letter" aria-hidden style={{ "--n": Math.max(guide.length, 3) } as CSSProperties}>
           <text x="50%" y="72%" textAnchor="middle">
             {guide}
           </text>

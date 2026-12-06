@@ -39,7 +39,7 @@ uses, which is why an id never changes once live. Mirrors Lean Into It's `docs/D
 | `spelling_lists` | a player's spelling list for Spelling Hive, typed by a grown-up behind the PIN. One is in use (`retired_at` null, a unique index); starting a new week retires it, and it is kept (migration `0011`). `full_at` is when a play first took its last word to the top: its bonus was paid then, once (migration `0012`) | `scripts/db/spelling.ts` |
 | `spelling_words` | one word of a list, in the order typed: its spelling (lower case), its kind (`core` or `trick`: the group it is shown in, and nothing else), the sentence said with it if any, and the keys of the clips that say them | `scripts/db/spelling.ts` |
 | `spelling_progress` | how far a player has taken a word up the ladder (`rung`, 0 to 4) and whether it has been written by hand since (`sealed`). Keyed by player and word, not by list: a word that comes back keeps its place | `scripts/db/spelling.ts` |
-| `spelling_clips` | an mp3 of one word or sentence, made for one arcade when a list was saved. `key` is a hash of the voice and the text, so a word on forty lists is made and kept once; a clip no list says any more is deleted on the next save | `scripts/db/spelling.ts` |
+| `spelling_clips` | an mp3 of one word or sentence, made for one arcade when a list was saved, or when a grown-up pressed a word's speaker while typing one. `key` is a hash of the voice and the text, so a word on forty lists is made and kept once; a clip no list says any more is deleted on the next save | `scripts/db/spelling.ts` |
 
 The four spelling tables have row level security turned on in their own
 migration (no policy: only the server's role, their owner, reads them), so

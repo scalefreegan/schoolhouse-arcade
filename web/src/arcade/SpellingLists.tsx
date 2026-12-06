@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { KINDS, LIST_MAX, LIST_MIN, SENTENCE_MAX, TOP_RUNG, WORD_MAX, cleanList, cleanSentence, cleanWord, wordsFrom, type ListWord, type WordKind } from "../../shared/spellinghive/list.ts";
 import { clipUrl, type GrownupPlayer, type GrownupSpellingReply, type SpellingList, type SpellingTest, type SpellingWord } from "../../shared/wire.ts";
 import { ApiError, getSpelling, hearSpelling, saveSpelling } from "../api/client.ts";
@@ -72,9 +72,9 @@ function Editor({ pin, voice, player, others, list, busy, onSave, onCancel }: { 
     return word && sentence !== false ? { word, sentence } : null;
   };
   // A row not saved yet is said by the arcade's voice when its speaker is
-  // pressed: the very clip a save would make, so it is made once. What was
-  // made while this form is open is remembered by what was typed.
-  const made = useRef(new Map<string, Pick<SpellingWord, "clip" | "sentenceClip">>());
+  // pressed: the very clip a save would make, so it is made once. The
+  // server is asked each time (it makes nothing it holds): a clip this form
+  // remembered could have been dropped by a save elsewhere since.
   const [asking, setAsking] = useState<number | null>(null);
   const [unheard, setUnheard] = useState<string | null>(null);
   const hearRow = async (r: Row) => {
@@ -82,15 +82,10 @@ function Editor({ pin, voice, player, others, list, busy, onSave, onCancel }: { 
     if (saved) return hear(saved);
     const what = sayable(r);
     if (!what || asking !== null) return;
-    const key = `${what.word}|${what.sentence ?? ""}`;
-    const had = made.current.get(key);
-    if (had) return hear(had);
     setAsking(r.id);
     setUnheard(null);
     try {
-      const clips = await hearSpelling(pin, what);
-      made.current.set(key, clips);
-      hear(clips);
+      hear(await hearSpelling(pin, what));
     } catch (e) {
       setUnheard(message(e));
     } finally {
@@ -119,7 +114,8 @@ function Editor({ pin, voice, player, others, list, busy, onSave, onCancel }: { 
             </legend>
             <ol className="m-0 list-none p-0">
               {mine.map((r, i) => {
-                const can = voice && sayable(r) !== null;
+                // A saved row's clip is there to play whether or not the voice can make new ones.
+                const can = savedAs(r) !== undefined || (voice && sayable(r) !== null);
                 const nth = `${name.one} ${i + 1}`;
                 return (
                   <li key={r.id} className="mt-2 grid grid-cols-[1.5rem_1fr_auto_auto] items-center gap-2 sm:grid-cols-[1.5rem_11rem_1fr_auto_auto]">
@@ -169,9 +165,14 @@ function Editor({ pin, voice, player, others, list, busy, onSave, onCancel }: { 
         </fieldset>
       )}
 
+      {unheard && (
+        <p role="alert" className="mt-3 mb-0 text-cyan">
+          {unheard}
+        </p>
+      )}
       <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
-        <p className="m-0 flex-1 text-dim" role={unheard || (fault && typed.length) ? "alert" : undefined}>
-          {unheard ? unheard : fault && typed.length ? fault : `${typed.length} ${typed.length === 1 ? "word" : "words"}. Saving has each new one said by the arcade's voice; it takes a few seconds.`}
+        <p className="m-0 flex-1 text-dim" role={fault && typed.length ? "alert" : undefined}>
+          {fault && typed.length ? fault : `${typed.length} ${typed.length === 1 ? "word" : "words"}. Saving has each new one said by the arcade's voice; it takes a few seconds.`}
         </p>
         <button type="button" className="btn btn-quiet" onClick={onCancel}>
           Cancel

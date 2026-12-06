@@ -46,7 +46,9 @@ function Editor({ player, others, list, busy, onSave, onCancel }: { player: Grow
   // Rows left empty are not part of the list. It is kept a group at a time: the core words, then the trick words.
   const typed = KINDS.flatMap((kind) => ofKind(rows, kind)).filter((r) => r.word.trim() || r.sentence.trim());
   const clean = cleanList(typed.map((r) => ({ word: r.word, kind: r.kind, sentence: r.sentence })));
-  const fault = typeof clean === "string" ? clean : null;
+  // A sentence typed with no word: told by its place in its own group, which is how the rows are numbered here.
+  const wordless = typed.find((r) => !r.word.trim());
+  const fault = wordless ? `${KIND_NAME[wordless.kind].title}, row ${ofKind(rows, wordless.kind).indexOf(wordless) + 1}: type the word this sentence goes with.` : typeof clean === "string" ? clean : null;
   const pasted = wordsFrom(paste);
   const room = LIST_MAX - typed.length;
 

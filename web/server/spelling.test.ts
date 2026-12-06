@@ -303,7 +303,17 @@ test("a word is kept as a core word or a trick word, and a list from before is a
   const bad = await save(home, { playerIds: [pip], words: [{ word: "there", kind: "sight" }, { word: "their" }, { word: "two" }], fresh: false });
   assert.equal(bad.status, 400);
   assert.deepEqual(await kinds(), ["there:core", "their:trick", "two:trick"]);
+  // Given to a second player who has these words in this order as core words: theirs is the same list, put right in place.
+  const max = await join(home, "MAX");
+  assert.equal((await save(home, { playerIds: [max], words: mixed.map(({ word }) => ({ word })), fresh: false })).status, 200);
+  assert.equal((await save(home, { playerIds: [pip, max], words: mixed, fresh: false })).status, 200);
+  assert.deepEqual((await read(home)).body.lists[max].words.map((w) => `${w.word}:${w.kind}`), ["there:core", "their:trick", "two:trick"]);
+  assert.deepEqual(await query(`select count(*)::int as n from spelling_lists where player_id = $1`, [max]), [{ n: 1 }], "no list of theirs was retired for a change of kind");
   // The player's own cabinet is told each word's kind too.
   const mine = await request<Reply<HiveReply>>(spelling, "GET", `/?player=${pip}`, undefined, { host: "localhost:38900", "x-schoolhouse-arcade": "1", [ARCADE_HEADER]: home });
   assert.deepEqual(mine.body.list?.words.map((w) => w.kind), ["core", "trick", "trick"]);
+  // And so is Review: a word of an earlier week keeps the kind it had then.
+  assert.equal((await save(home, { playerIds: [pip], words: [{ word: "ship" }, { word: "fish" }, { word: "dish" }], fresh: true })).status, 200);
+  const later = await request<Reply<HiveReply>>(spelling, "GET", `/?player=${pip}`, undefined, { host: "localhost:38900", "x-schoolhouse-arcade": "1", [ARCADE_HEADER]: home });
+  assert.deepEqual(later.body.review.map((w) => `${w.word}:${w.kind}`), ["there:core", "their:trick", "two:trick"]);
 });

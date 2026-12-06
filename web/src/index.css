@@ -55,7 +55,10 @@
   --color-bad: var(--bad);
   --font-display: "Press Start 2P", ui-monospace, monospace;
   --font-body: "VT323", ui-monospace, monospace;
-  --font-letters: "Pixelify Sans", ui-rounded, system-ui, sans-serif;
+  /* What a child reads: a schoolbook face (Andika, drawn for first readers:
+     a round one-storey a and g, an open c, an e with a clear bar, l not 1). */
+  --font-letters: "Andika", ui-rounded, system-ui, sans-serif;
+  --letters-weight: 700;
 }
 
 html {
@@ -474,16 +477,18 @@ select.field {
 /* ---------- Sound Machine ---------- */
 
 /* A letter to be read, not a label: as it is written, never upper-cased,
-   and in a face of its own (Pixelify Sans), whose small letters are the
-   shapes a first reader knows. The display face draws l like 1 and g like
-   9, and has no small letters to speak of. */
+   and in a face of its own (Andika, a schoolbook face: smooth, where all
+   else here is pixels), whose small letters are the shapes a first reader
+   knows and can tell apart: a pixel face draws e, c and o alike. The
+   display face draws l like 1 and g like 9, and has no small letters to
+   speak of. */
 .sm-letter,
 .sm-box,
 .sm-tile,
 .sm-sound,
 .sm-tried {
   font-family: var(--font-letters);
-  font-weight: 600;
+  font-weight: var(--letters-weight);
   text-transform: none;
   line-height: 1;
 }
@@ -917,7 +922,7 @@ select.field {
   background: var(--raised);
   color: var(--magenta);
   font-family: var(--font-letters);
-  font-weight: 600;
+  font-weight: var(--letters-weight);
   font-size: calc(var(--letter-h) * 0.62);
   line-height: 1;
   text-transform: none;
@@ -2142,7 +2147,7 @@ select.field {
   background: var(--tube);
   color: var(--magenta);
   font-family: var(--font-letters);
-  font-weight: 600;
+  font-weight: var(--letters-weight);
   line-height: 1;
   text-transform: none;
   font-size: min(3.25rem, calc(92cqw / var(--n)));
@@ -2197,7 +2202,7 @@ button.sh-box { cursor: pointer; }
   background: var(--btn);
   color: var(--fg);
   font-family: var(--font-letters);
-  font-weight: 600;
+  font-weight: var(--letters-weight);
   font-size: 2.25rem;
   line-height: 1;
   text-transform: none;

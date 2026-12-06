@@ -13,6 +13,7 @@ import { handleGrownup } from "./grownup.ts";
 import { handlePlayers } from "./players.ts";
 import { clipKey, setSpeech, speechReady, ssmlOf, type ToSay } from "./speech.ts";
 import { CLIPS_PER_DAY, handleSpelling, saveSpelling } from "./spelling.ts";
+import type { HearSpellingReply } from "../shared/wire.ts";
 import { request } from "./testhttp.ts";
 
 // Spelling Hive's lists, through the real routes on an in-process PGlite.
@@ -316,4 +317,43 @@ test("a word is kept as a core word or a trick word, and a list from before is a
   assert.equal((await save(home, { playerIds: [pip], words: [{ word: "ship" }, { word: "fish" }, { word: "dish" }], fresh: true })).status, 200);
   const later = await request<Reply<HiveReply>>(spelling, "GET", `/?player=${pip}`, undefined, { host: "localhost:38900", "x-schoolhouse-arcade": "1", [ARCADE_HEADER]: home });
   assert.deepEqual(later.body.review.map((w) => `${w.word}:${w.kind}`), ["there:core", "their:trick", "two:trick"]);
+});
+
+test("a word is heard before its list is saved: the clip a save would make, made once, behind the PIN, and dropped if no list comes to say it", async (t) => {
+  const { home, club, as, join, save, clip, count, said, setDown } = await arcade(t);
+  const pip = await join(home, "PIP");
+  const hearIt = (a: string, body: unknown, pin = true) => request<Reply<HearSpellingReply>>(grownup, "POST", "/spelling/say", body, as(a, pin));
+  assert.equal((await hearIt(home, { word: "their" }, false)).status, 401, "behind the PIN");
+  for (const bad of [{}, { word: "don't" }, { word: "their", sentence: "<break/>" }, { word: 7 }]) assert.equal((await hearIt(home, bad)).status, 400, JSON.stringify(bad));
+  assert.equal(said.length, 0, "nothing was sent for what a list cannot hold");
+
+  const heard = await hearIt(home, { word: " Their ", sentence: "Their dog is big." });
+  assert.equal(heard.status, 200);
+  assert.deepEqual(heard.body, { clip: clipKey({ text: "their", kind: "word" }), sentenceClip: clipKey({ text: "Their dog is big.", kind: "sentence" }) });
+  assert.deepEqual(said.map((s) => `${s.kind}:${s.text}`).sort(), ["sentence:Their dog is big.", "word:their"]);
+  assert.equal(text((await clip(home, heard.body.clip)).body), "mp3:word:their");
+  assert.equal((await clip(club, heard.body.clip)).status, 404, "another arcade's clip");
+  // Heard again, and then saved: nothing is made twice.
+  assert.equal((await hearIt(home, { word: "their", sentence: "Their dog is big." })).status, 200);
+  assert.equal((await hearIt(home, { word: "moon" })).status, 200);
+  assert.equal(said.length, 3);
+  assert.equal((await save(home, { playerIds: [pip], words: WEEK, fresh: false })).status, 200);
+  assert.deepEqual(said.map((s) => s.text).sort(), ["I have two cats.", "Their dog is big.", "moon", "their", "there", "two"], "the save asked only for what had not been heard");
+  // "moon" was heard and is in no list: the save dropped it.
+  assert.equal(await count("spelling_clips"), 5);
+  assert.equal((await clip(home, clipKey({ text: "moon", kind: "word" }))).status, 404);
+  // The voice down: told so, and nothing kept.
+  setDown(true);
+  assert.equal((await hearIt(home, { word: "soon" })).status, 500, "the stand-in voice throws; the real one answers 502");
+  assert.equal(await count("spelling_clips"), 5);
+});
+
+test("hearing words counts in the arcade's day of new clips, and is refused past it", async (t) => {
+  const { db, home, as } = await arcade(t);
+  await countInWindow(db, speechKey(home), 24 * 60 * 60 * 1000, Date.now(), CLIPS_PER_DAY - 1);
+  const hearIt = (body: unknown) => request<Reply<HearSpellingReply>>(grownup, "POST", "/spelling/say", body, as(home, true));
+  assert.equal((await hearIt({ word: "moon", sentence: "The moon is up." })).status, 429, "two new clips, room for one");
+  assert.equal((await hearIt({ word: "moon" })).status, 200);
+  assert.equal((await hearIt({ word: "moon" })).status, 200, "held already: nothing new to count");
+  assert.equal((await hearIt({ word: "soon" })).status, 429);
 });

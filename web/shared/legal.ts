@@ -86,7 +86,7 @@ export const PRIVACY: LegalDoc = {
       title: "Where it is kept, and who helps run it",
       body: [
         "These companies handle data for the arcade, and only to run it:",
-        ["Supabase: sign-in and the database, in the United States", "Vercel: serves the site, and keeps ordinary short-lived server logs (such as the address a request came from)", "Resend: sends the sign-in email, if you sign in by email", "Google: sign-in, if you choose Google", "GitHub: holds the nightly backups, encrypted", "Microsoft (Azure Speech): says a spelling list aloud. When a grown-up saves a list, its words and sentences are sent there to be turned into recordings, with nothing else: no name, no account, nothing about a child"],
+        ["Supabase: sign-in and the database, in the United States", "Vercel: serves the site, and keeps ordinary short-lived server logs (such as the address a request came from)", "Resend: sends the sign-in email, if you sign in by email", "Google: sign-in, if you choose Google", "GitHub: holds the nightly backups, encrypted", "Microsoft (Azure Speech): says a spelling list aloud. When a grown-up saves a list, or presses a word's speaker while typing one, its words and sentences are sent there to be turned into recordings, with nothing else: no name, no account, nothing about a child"],
         "Every other spoken word in the games is a recording made ahead of time. Nothing a child says, types or does is sent anywhere to make speech.",
       ],
     },

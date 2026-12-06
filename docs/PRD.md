@@ -724,6 +724,12 @@ tells there from their. Only what the grown-up typed is sent, so a list
 should hold no child's name. An arcade may have 400 new clips made in a
 day.
 
+A grown-up can hear a word before the list is saved (decided 2026-12-06):
+a row's speaker has that word, and its sentence, said by the same voice
+then and there. It is the clip the save would make, kept and counted in the
+same 400, so nothing is made twice; one that no list comes to say is
+dropped at the arcade's next save. In a saved list, pressing a word says it.
+
 Decided against: the device's own voice (robotic, and different on every
 device), a grown-up recording each word (a chore, and it would keep a
 voice), and asking the child to say the word (speech recognition is poor

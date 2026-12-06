@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { KINDS, LIST_MAX, LIST_MIN, SENTENCE_MAX, TOP_RUNG, WORD_MAX, cleanList, cleanSentence, cleanWord, wordsFrom, type ListWord, type WordKind } from "../../shared/spellinghive/list.ts";
 import { clipUrl, type GrownupPlayer, type GrownupSpellingReply, type SpellingList, type SpellingTest, type SpellingWord } from "../../shared/wire.ts";
-import { ApiError, getSpelling, saveSpelling } from "../api/client.ts";
+import { ApiError, getSpelling, hearSpelling, saveSpelling } from "../api/client.ts";
 import { Cell } from "../games/spellinghive/Hive.tsx";
 import { say } from "../speech.ts";
 import { AvatarSprite, Sprite } from "../sprites/Sprite.tsx";
@@ -37,9 +37,9 @@ const rowsOf = (list: SpellingList | undefined): Row[] => (list ? list.words.map
 const ofKind = <W extends { kind: WordKind }>(words: W[], kind: WordKind): W[] => words.filter((w) => w.kind === kind);
 
 /** What is said for a word: the word, its sentence, the word again. */
-const hear = (w: SpellingWord) => void say(w.sentenceClip ? [clipUrl(w.clip), clipUrl(w.sentenceClip), clipUrl(w.clip)] : [clipUrl(w.clip)], { gap: 0.35 });
+const hear = (w: Pick<SpellingWord, "clip" | "sentenceClip">) => void say(w.sentenceClip ? [clipUrl(w.clip), clipUrl(w.sentenceClip), clipUrl(w.clip)] : [clipUrl(w.clip)], { gap: 0.35 });
 
-function Editor({ player, others, list, busy, onSave, onCancel }: { player: GrownupPlayer; others: GrownupPlayer[]; list: SpellingList | undefined; busy: boolean; onSave: (playerIds: string[], words: ListWord[], fresh: boolean) => void; onCancel: () => void }) {
+function Editor({ pin, voice, player, others, list, busy, onSave, onCancel }: { pin: string; voice: boolean; player: GrownupPlayer; others: GrownupPlayer[]; list: SpellingList | undefined; busy: boolean; onSave: (playerIds: string[], words: ListWord[], fresh: boolean) => void; onCancel: () => void }) {
   const [rows, setRows] = useState<Row[]>(() => rowsOf(list));
   const [paste, setPaste] = useState("");
   const [also, setAlso] = useState<string[]>([]);
@@ -64,8 +64,34 @@ function Editor({ player, others, list, busy, onSave, onCancel }: { player: Grow
     ev.preventDefault();
     if (typeof clean !== "string" && !busy) onSave([player.id, ...also], clean, fresh);
   };
-  /** The saved word a row still spells, sentence and all: it can be heard as it will be said. */
+  /** The saved word a row still spells, sentence and all: it is heard without asking for anything. */
   const savedAs = (r: Row) => list?.words.find((w) => w.word === cleanWord(r.word) && (w.sentence ?? null) === cleanSentence(r.sentence));
+  /** What a row would be said as, once it is a word (and a sentence) a list can hold; else null. */
+  const sayable = (r: Row) => {
+    const [word, sentence] = [cleanWord(r.word), cleanSentence(r.sentence)];
+    return word && sentence !== false ? { word, sentence } : null;
+  };
+  // A row not saved yet is said by the arcade's voice when its speaker is
+  // pressed: the very clip a save would make, so it is made once. The
+  // server is asked each time (it makes nothing it holds): a clip this form
+  // remembered could have been dropped by a save elsewhere since.
+  const [asking, setAsking] = useState<number | null>(null);
+  const [unheard, setUnheard] = useState<string | null>(null);
+  const hearRow = async (r: Row) => {
+    const saved = savedAs(r);
+    if (saved) return hear(saved);
+    const what = sayable(r);
+    if (!what || asking !== null) return;
+    setAsking(r.id);
+    setUnheard(null);
+    try {
+      hear(await hearSpelling(pin, what));
+    } catch (e) {
+      setUnheard(message(e));
+    } finally {
+      setAsking(null);
+    }
+  };
 
   return (
     <form className="panel panel-cyan mt-2" onSubmit={submit(false)}>
@@ -76,7 +102,7 @@ function Editor({ player, others, list, busy, onSave, onCancel }: { player: Grow
         </span>
       </p>
       <p className="mt-2 mb-0 text-dim">
-        {LIST_MIN} to {LIST_MAX} words in all, in small letters, up to {WORD_MAX} letters each. A sentence is optional: it is said between the word and the word again, which tells there from their.
+        {LIST_MIN} to {LIST_MAX} words in all, in small letters, up to {WORD_MAX} letters each. A sentence is optional: it is said between the word and the word again, which tells there from their. Press a speaker to hear a word as the arcade will say it.
       </p>
       {KINDS.map((kind) => {
         const name = KIND_NAME[kind];
@@ -88,15 +114,16 @@ function Editor({ player, others, list, busy, onSave, onCancel }: { player: Grow
             </legend>
             <ol className="m-0 list-none p-0">
               {mine.map((r, i) => {
-                const saved = savedAs(r);
+                // A saved row's clip is there to play whether or not the voice can make new ones.
+                const can = savedAs(r) !== undefined || (voice && sayable(r) !== null);
                 const nth = `${name.one} ${i + 1}`;
                 return (
                   <li key={r.id} className="mt-2 grid grid-cols-[1.5rem_1fr_auto_auto] items-center gap-2 sm:grid-cols-[1.5rem_11rem_1fr_auto_auto]">
                     <span className="text-right text-dim">{i + 1}</span>
                     <input className="field field-plain sm-letter w-auto! min-w-0 max-sm:col-span-3" aria-label={`The ${nth}`} value={r.word} maxLength={WORD_MAX + 2} autoCapitalize="none" autoComplete="off" autoCorrect="off" spellCheck={false} placeholder="word" onChange={(ev) => change(r.id, { word: ev.target.value })} />
                     <input className="field field-plain w-auto! min-w-0 max-sm:col-start-2" aria-label={`A sentence for ${nth}`} value={r.sentence} maxLength={SENTENCE_MAX} autoComplete="off" placeholder="A sentence (optional)" onChange={(ev) => change(r.id, { sentence: ev.target.value })} />
-                    <button type="button" className="btn btn-quiet" disabled={!saved} aria-label={saved ? `Hear ${saved.word}` : "Save the list to hear this word"} onClick={() => saved && hear(saved)}>
-                      <Sprite id="speaker" size={20} />
+                    <button type="button" className="btn btn-quiet" disabled={!can || asking !== null} aria-label={can ? `Hear ${cleanWord(r.word)}` : "Type a word to hear it"} title={can ? "Hear it as the arcade will say it" : "Type a word to hear it"} onClick={() => void hearRow(r)}>
+                      {asking === r.id ? "…" : <Sprite id="speaker" size={20} />}
                     </button>
                     <button type="button" className="btn btn-quiet" aria-label={`Take out ${nth}`} onClick={() => setRows((all) => all.filter((x) => x.id !== r.id))}>
                       ×
@@ -138,6 +165,11 @@ function Editor({ player, others, list, busy, onSave, onCancel }: { player: Grow
         </fieldset>
       )}
 
+      {unheard && (
+        <p role="alert" className="mt-3 mb-0 text-cyan">
+          {unheard}
+        </p>
+      )}
       <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
         <p className="m-0 flex-1 text-dim" role={fault && typed.length ? "alert" : undefined}>
           {fault && typed.length ? fault : `${typed.length} ${typed.length === 1 ? "word" : "words"}. Saving has each new one said by the arcade's voice; it takes a few seconds.`}
@@ -194,8 +226,10 @@ function Words({ list, test }: { list: SpellingList; test: SpellingTest | undefi
               const last = test?.words[w.word];
               return (
                 <li key={w.word} className="flex max-w-full flex-wrap items-center gap-x-1" aria-label={`${w.word}: ${Math.min(w.rung, TOP_RUNG)} of ${TOP_RUNG}${w.sealed && w.rung >= TOP_RUNG ? ", written by hand" : ""}${last ? (last.correct ? ", right in the test" : `, typed ${last.made} in the test`) : ""}`}>
-                  <Cell rung={w.rung} sealed={w.sealed} size={20} />
-                  <span className="sm-letter">{w.word}</span>
+                  <button type="button" className="sl-word" title={`Hear ${w.word}`} onClick={() => hear(w)}>
+                    <Cell rung={w.rung} sealed={w.sealed} size={20} />
+                    <span className="sm-letter">{w.word}</span>
+                  </button>
                   {last && !last.correct && (
                     <span className="text-dim">
                       (typed <span className="sm-letter">{last.made}</span>)
@@ -237,7 +271,7 @@ export function SpellingLists({ pin, players }: { pin: string; players: GrownupP
       setError(null);
       setEditing(null);
       const names = players.filter((p) => playerIds.includes(p.id)).map((p) => p.name);
-      setNotice(`Saved ${words.length} words for ${names.join(", ")}. Press a speaker to hear one.`);
+      setNotice(`Saved ${words.length} words for ${names.join(", ")}. Press a word to hear it.`);
     } catch (e) {
       setError(message(e));
     } finally {
@@ -268,7 +302,7 @@ export function SpellingLists({ pin, players }: { pin: string; players: GrownupP
             if (editing === p.id) {
               return (
                 <li key={p.id}>
-                  <Editor player={p} others={players.filter((o) => o.id !== p.id)} list={list} busy={busy} onSave={(ids, words, fresh) => void save(ids, words, fresh)} onCancel={() => setEditing(null)} />
+                  <Editor pin={pin} voice={data.voice} player={p} others={players.filter((o) => o.id !== p.id)} list={list} busy={busy} onSave={(ids, words, fresh) => void save(ids, words, fresh)} onCancel={() => setEditing(null)} />
                 </li>
               );
             }
@@ -282,7 +316,7 @@ export function SpellingLists({ pin, players }: { pin: string; players: GrownupP
                       <Words list={list} test={data.tests[p.id]} />
                       <span className="block text-dim">
                         {list.words.length} words, since {day(list.startedAt)}
-                        {tested(list, data.tests[p.id])}
+                        {tested(list, data.tests[p.id])}. Press a word to hear it.
                       </span>
                     </>
                   ) : (

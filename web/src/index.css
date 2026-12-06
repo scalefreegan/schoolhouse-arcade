@@ -211,6 +211,21 @@ body {
   color: var(--dim);
   cursor: not-allowed;
 }
+/* Grown-ups, Spelling: a word of a saved list, pressed to hear it. */
+.sl-word {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--px) * 1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.sl-word:hover, .sl-word:focus-visible { color: var(--cyan); }
+/* A picture on a button that cannot be pressed is dimmed as its words are. */
+.btn:disabled svg { opacity: 0.35; }
 .btn-cyan { --btn: var(--cyan); }
 .btn-yellow { --btn: var(--yellow); }
 .btn-good { --btn: var(--good); }

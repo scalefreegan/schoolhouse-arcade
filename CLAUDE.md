@@ -70,7 +70,7 @@ web/server/players.ts    /api/players
 web/server/plays.ts      /api/plays: start a round, post a round, a high score table, a player's progress
 web/server/counter.ts    /api/counter: the Prize Counter as a player sees it (read-only)
 web/server/grownup.ts    /api/grownup: everything behind the PIN
-web/server/spelling.ts   /api/spelling?player=: a player's list and each word's rung; /api/spelling/clip/<key>: an arcade's spoken clip; for /api/grownup/spelling, each player's list and saving one (its new words said first); spellingPlay: what a play of Spelling Hive is judged against and moves
+web/server/spelling.ts   /api/spelling?player=: a player's list and each word's rung; /api/spelling/clip/<key>: an arcade's spoken clip; for /api/grownup/spelling, each player's list, saving one (its new words said first) and hearing a word before the save; spellingPlay: what a play of Spelling Hive is judged against and moves
 web/server/playextra.ts  PlayExtra: what a game adds to a play (what it is judged against, a pay that needs the player's other plays, what it moves in the play's transaction, and what that adds: a fact for the badges, a ticket line)
 web/server/speech.ts     the arcade's voice at run time: makeClips() (Azure Speech; the key in the environment), setSpeech() for tests
 web/server/pin.ts        the PIN: its hash, the check, the lock after wrong tries
@@ -304,9 +304,12 @@ other rule here holds in both.
   last one's speech, and so does the pause box, in any phase. No clip is waited on without a limit, and only a Build
   round's word clips and a Rhyme Time round's words can stop a round from
   starting.
-- **A spelling list is said when it is saved, and only then** (Spelling
-  Hive; `web/server/spelling.ts`, `speech.ts`): the one time the running
-  server calls out. Behind the PIN; only the words and sentences a grown-up
+- **A spelling list is said when it is saved, or when a grown-up presses a
+  word's speaker while typing it, and only then** (Spelling
+  Hive; `web/server/spelling.ts`, `speech.ts`): the one place the running
+  server calls out. A word heard before the save (`hearSpelling()`) is the
+  clip the save would make, kept and counted the same, so it is made once;
+  one no list comes to say is dropped by the arcade's next save. Behind the PIN; only the words and sentences a grown-up
   typed are sent, never a name or an id; every clip is made before anything
   is written, so a saved list can always be said; an arcade's new clips in a
   day are capped (`CLIPS_PER_DAY`, counted in the database). A sentence may

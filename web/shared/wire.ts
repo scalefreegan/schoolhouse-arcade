@@ -299,6 +299,16 @@ export interface GrownupSpellingReply {
   /** This server can make speech. Without it a list cannot be saved. */
   voice: boolean;
 }
+/** POST /api/grownup/spelling/say (needs the PIN): have a word said, and its sentence, before its list is saved. */
+export interface HearSpellingRequest {
+  word: string;
+  sentence?: string | null;
+}
+/** The clips that say them: `clipUrl()`. */
+export interface HearSpellingReply {
+  clip: string;
+  sentenceClip: string | null;
+}
 /** PUT /api/grownup/spelling (needs the PIN): the same list for each of these players. The first is the one whose list was typed; for the others their own list is kept as an old one. */
 export interface SaveSpellingRequest {
   playerIds: string[];

@@ -5,7 +5,7 @@ import { openLevels } from "../shared/play.ts";
 import { ADJUST_MAX, MAX_PRIZES, NOTE_MAX, cleanPrize, type PrizeFields } from "../shared/prizes.ts";
 import { RULES } from "../shared/rules.ts";
 import { MAX_PLAYERS } from "../shared/roster.ts";
-import type { AdjustRequest, GrownupPlayer, GrownupReply, LevelState, OpenLevelRequest, PinState, PlayerInput, RedeemReply, RedeemRequest, RosterReply, RosterRequest, SaveSpellingRequest } from "../shared/wire.ts";
+import type { AdjustRequest, GrownupPlayer, GrownupReply, HearSpellingRequest, LevelState, OpenLevelRequest, PinState, PlayerInput, RedeemReply, RedeemRequest, RosterReply, RosterRequest, SaveSpellingRequest } from "../shared/wire.ts";
 import { renameArcade } from "../../scripts/db/arcades.ts";
 import { countPlayers, createPlayers, findPlayer, listPlayers, lockPlayer, retirePlayer, updatePlayer } from "../../scripts/db/players.ts";
 import { openLevel, opensIn, opensOf, starsIn, starsOf } from "../../scripts/db/plays.ts";
@@ -20,7 +20,7 @@ import { HttpError, isUuid, methodNotAllowed, pathSegments, readJsonBody, sendJs
 import { atThisMac } from "./origin.ts";
 import { changePin, mayChooseFirst, pinIsSet, requirePin, setFirstPin, type FirstPinBy } from "./pin.ts";
 import { lookFrom, nameFrom, patchFrom, toPlayer } from "./players.ts";
-import { grownupSpelling, saveSpelling } from "./spelling.ts";
+import { grownupSpelling, hearSpelling, saveSpelling } from "./spelling.ts";
 
 // /api/grownup: everything that costs real money or overrides the game, in
 // the request's arcade (arcade.ts), behind that arcade's PIN.
@@ -44,6 +44,7 @@ import { grownupSpelling, saveSpelling } from "./spelling.ts";
 //   POST   /api/grownup/delete          delete the arcade and every row of it { name }: its owner, sign-in on, its name typed exactly
 //   GET    /api/grownup/export          everything the arcade holds, as one JSON file (any of its grown-ups)
 //   GET    /api/grownup/spelling        every player's spelling list in use (spelling.ts)
+//   POST   /api/grownup/spelling/say    one word (and its sentence) said before its list is saved { word, sentence? }
 //   PUT    /api/grownup/spelling        give players a list { playerIds, words, fresh }: its new words are said first
 
 function prizeFrom(body: Partial<PrizeFields>): PrizeFields {
@@ -230,6 +231,11 @@ export async function handleGrownup(req: IncomingMessage, res: ServerResponse): 
     if (req.method === "GET") return sendJson(res, 200, await grownupSpelling(db, arcade));
     if (req.method !== "PUT") return methodNotAllowed(res, "GET, PUT");
     return sendJson(res, 200, await saveSpelling(db, arcade, await readJsonBody<Partial<SaveSpellingRequest>>(req)));
+  }
+  if (what === "spelling" && id === "say") {
+    // One word said before its list is saved. Behind the PIN like a save: it costs the same little.
+    if (req.method !== "POST") return methodNotAllowed(res, "POST");
+    return sendJson(res, 200, await hearSpelling(db, arcade, await readJsonBody<Partial<HearSpellingRequest>>(req)));
   }
   if (what === "prizes" && id === undefined) {
     if (req.method !== "POST") return methodNotAllowed(res, "POST");

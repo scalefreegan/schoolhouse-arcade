@@ -258,6 +258,7 @@ const behindThePin = (playerId: string, prizeId: string): [string, string, unkno
   ["PATCH", `/players/${playerId}`, { name: "Hacked" }],
   ["PATCH", "/arcade", { name: "Renamed" }],
   ["GET", "/spelling"],
+  ["POST", "/spelling/say", { word: "cat" }],
   ["PUT", "/spelling", { playerIds: [playerId], words: [{ word: "cat" }, { word: "hat" }, { word: "bat" }], fresh: false }],
   ["POST", "/pin", { pin: "0000" }],
   ["GET", "/no-such-thing"],

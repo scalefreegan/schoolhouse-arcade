@@ -1050,6 +1050,16 @@ select.field {
     calc(var(--px) * -1) 0 0 0 var(--line),
     var(--px) 0 0 0 var(--line);
 }
+.gm-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* A gem set in its slot as the word is cut: it drops in, in steps. */
+.gm-set { animation: gm-drop 0.2s steps(3) both; }
+/* A gap the word has no room to cut: its mark goes, and it takes no tap. */
+.gm-cut:disabled { cursor: default; }
+.gm-cut:disabled .gm-cut-mark { background: none; }
 /* The round's gems, along the bottom of the machine. */
 .gm-tray {
   display: flex;
@@ -2309,7 +2319,7 @@ button.sh-box { cursor: pointer; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hop, .blink, .starfield, .card[data-state="wrong"], .lamp[data-state="now"], .sm-belt[data-run="true"], .sm-choice[data-state="wrong"], .rt-choice[data-state="wrong"], .sw-choice[data-state="wrong"], .wf-tray .sm-tile[data-state="wrong"], .sw-strip, .sw-runner, .sw-trick[data-trick], .gm-drop, .cc-stars, .cc-rider[data-hop="true"], .sm-line-belt[data-run="true"], .sm-line-row[data-new="true"], .sm-line-mach[data-on="true"], .rt-box[data-on="true"], .rt-dancer[data-dance], .wf-home[data-arrive="true"], .wf-yard > span[data-new="true"] > svg, .wf-walker .sw-trick[data-trick], .sh-cells > li[data-new="true"] > svg, .sh-look::after { animation: none; }
+  .hop, .blink, .starfield, .card[data-state="wrong"], .lamp[data-state="now"], .sm-belt[data-run="true"], .sm-choice[data-state="wrong"], .rt-choice[data-state="wrong"], .sw-choice[data-state="wrong"], .wf-tray .sm-tile[data-state="wrong"], .sw-strip, .sw-runner, .sw-trick[data-trick], .gm-drop, .gm-set, .cc-stars, .cc-rider[data-hop="true"], .sm-line-belt[data-run="true"], .sm-line-row[data-new="true"], .sm-line-mach[data-on="true"], .rt-box[data-on="true"], .rt-dancer[data-dance], .wf-home[data-arrive="true"], .wf-yard > span[data-new="true"] > svg, .wf-walker .sw-trick[data-trick], .sh-cells > li[data-new="true"] > svg, .sh-look::after { animation: none; }
   .cc-burst > i { animation: none; opacity: 0; }
   .cc-blast { display: none; }
   .cc-sky[data-away="true"] > .cc-comet { visibility: visible; }

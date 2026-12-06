@@ -2,7 +2,7 @@ import { Fragment, useEffect, useEffectEvent, useReducer, useRef, useState } fro
 import type { FactStat } from "../../../shared/deal.ts";
 import type { AnswerInput } from "../../../shared/play.ts";
 import { answerOf, gemsOf, type Mode, type Skill } from "../../../shared/soundmachine/rules.ts";
-import { PACE, advance, built, cutEnough, full, gemsMayFly, startSession } from "../../../shared/soundmachine/session.ts";
+import { PACE, advance, built, cutEnough, cutsLeft, full, gemsMayFly, pieces, startSession } from "../../../shared/soundmachine/session.ts";
 import { ROUND_WORDS, clipUrl, slowClip, tileClip, wordById, wordClip, type SoundLevel, type Word } from "../../../shared/soundmachine/words.ts";
 import type { Player } from "../../../shared/wire.ts";
 import { sfx } from "../../sound.ts";
@@ -338,6 +338,7 @@ export function RoundScreen({ level, mode, skill, stats, player, onDone, onQuit 
                 <SplitWord
                   letters={word.id}
                   cuts={s.cuts}
+                  more={cutsLeft(s) > 0}
                   onCut={(at) => {
                     sfx.tap();
                     send({ type: "cut", at });
@@ -345,9 +346,14 @@ export function RoundScreen({ level, mode, skill, stats, player, onDone, onQuit 
                 />
               )}
               {skill === "easy" && !judged && (
-                <div className="gm-slots" role="img" aria-label={`${word.tiles.length} sounds`}>
+                // A gem goes in a slot for each piece the word is cut into (none while it is whole), and
+                // the word takes no more cuts than fill them. Placed, not won: they are the player's
+                // answer so far, and only a right one sends gems to the tray.
+                <div className="gm-slots" role="img" aria-label={`${word.tiles.length} sounds${cutEnough(s) ? `, ${pieces(s).length} pieces cut` : ""}`}>
                   {word.tiles.map((_, i) => (
-                    <span key={i} className="gm-slot" />
+                    <span key={i} className="gm-slot">
+                      {cutEnough(s) && i < pieces(s).length && <Jewel i={i} size={24} className="gm-set" />}
+                    </span>
                   ))}
                 </div>
               )}
@@ -524,9 +530,11 @@ export function RoundScreen({ level, mode, skill, stats, player, onDone, onQuit 
  * themselves cannot be pressed: a tap on a letter's left or right half goes
  * to the gap on that side, if there is one (each gap reaches half a letter
  * either way; the outer half of the first and last letter does nothing), so
- * a five-letter word on a phone still has gaps a finger can hit.
+ * a five-letter word on a phone still has gaps a finger can hit. On Easy,
+ * once the word is in as many pieces as it has gem slots, the gaps not cut
+ * stop taking a tap until one is joined again.
  */
-function SplitWord({ letters, cuts, onCut }: { letters: string; cuts: boolean[]; onCut: (at: number) => void }) {
+function SplitWord({ letters, cuts, more, onCut }: { letters: string; cuts: boolean[]; /** The word takes another cut (session.ts cutsLeft): if not, a gap not cut cannot be pressed. */ more: boolean; onCut: (at: number) => void }) {
   const n = letters.length;
   return (
     <div className="gm-word" role="group" aria-label={`${letters}: tap between the letters to split it into its sounds`}>
@@ -536,7 +544,7 @@ function SplitWord({ letters, cuts, onCut }: { letters: string; cuts: boolean[];
             {ch}
           </span>
           {i < n - 1 && (
-            <button type="button" className="gm-cut" data-cut={cuts[i]} aria-pressed={cuts[i]} aria-label={cuts[i] ? `Join ${ch} and ${letters[i + 1]}` : `Split between ${ch} and ${letters[i + 1]}`} onClick={() => onCut(i)}>
+            <button type="button" className="gm-cut" data-cut={cuts[i]} aria-pressed={cuts[i]} disabled={!cuts[i] && !more} aria-label={cuts[i] ? `Join ${ch} and ${letters[i + 1]}` : `Split between ${ch} and ${letters[i + 1]}`} onClick={() => onCut(i)}>
               <span className="gm-cut-mark" />
             </button>
           )}

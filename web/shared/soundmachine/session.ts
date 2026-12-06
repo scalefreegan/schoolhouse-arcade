@@ -140,11 +140,24 @@ export function pieces(s: Session): string[] {
 /**
  * Gems: the lever will work, once the word has been cut at least once (a
  * word whole is not an answer anyone meant). On either skill: Easy's gem
- * slots say how many sounds there are, but do not hold the lever until the
- * pieces match them, or every three-letter word would have one answer the
- * lever allowed, the right one. The pieces may be wrong: that is the
+ * slots say how many sounds there are (and the word takes no more pieces:
+ * cutsLeft), but do not hold the lever until the pieces fill them, or every
+ * three-letter word would have one answer the lever allowed, the right one. The pieces may be wrong: that is the
  * player's answer.
  */
+/**
+ * Gems: how many more cuts the word will take. On Easy a word takes one cut
+ * fewer than it has sounds, so its pieces never outnumber the gem slots
+ * shown for it (which cuts they are is still the player's to choose, and
+ * the lever still works on fewer); on Arcade, which shows no slots, any gap
+ * may be cut. A cut can always be joined again.
+ */
+export function cutsLeft(s: Session): number {
+  if (s.phase !== "ask" || s.mode !== "gems" || !s.word) return 0;
+  const made = s.cuts.filter(Boolean).length;
+  return s.skill === "easy" ? Math.max(0, Math.max(1, s.word.tiles.length - 1) - made) : s.cuts.length - made;
+}
+
 export function cutEnough(s: Session): boolean {
   return s.phase === "ask" && s.mode === "gems" && s.cuts.some(Boolean);
 }
@@ -219,6 +232,8 @@ export function advance(s: Session, ev: SessionEvent): Session {
 
     case "cut":
       if (s.phase !== "ask" || s.mode !== "gems" || !Number.isInteger(ev.at) || ev.at < 0 || ev.at >= s.cuts.length) return s;
+      // A gap not yet cut is cut only while the word takes another (cutsLeft); a cut is always joined.
+      if (!s.cuts[ev.at] && cutsLeft(s) <= 0) return s;
       return { ...s, cuts: s.cuts.map((c, i) => (i === ev.at ? !c : c)) };
 
     case "go":

@@ -122,7 +122,9 @@ export function forgetInvite(): void {
   }
 }
 
-/** Sign this device out: the session, which arcade, and who was playing. */
+/** Sign this device out: the session, which arcade, and who was playing.
+ *  Only this device: supabase-js's default ("global") would end the
+ *  grown-up's sessions on every device at once. */
 export async function signOut(): Promise<void> {
   storeArcadeId(null);
   forgetInvite();
@@ -131,7 +133,7 @@ export async function signOut(): Promise<void> {
   } catch {
     /* nothing kept */
   }
-  await supabase?.auth.signOut();
+  await supabase?.auth.signOut({ scope: "local" });
 }
 
 /** Take the emailed link's `?code=` off the address once it has been used, keeping the route. */

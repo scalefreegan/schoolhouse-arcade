@@ -528,17 +528,17 @@ speed.
 
 ### Words and levels
 
-Fifty words in five levels of ten, a trail in five stretches. A round asks
-eight of its level's ten, leaning towards the ones the player has missed.
+Sixty words in five levels of eleven to thirteen, a trail in five stretches. A round asks
+eight of its level's words, leaning towards the ones the player has missed.
 A star on a level opens the next.
 
 | Level | Words |
 |---|---|
-| Meadow (`meadow`) | the I a to is you and we my go |
-| Woods (`woods`) | of was are he she me no so do see |
-| Creek (`creek`) | said have they with what for here come some like |
-| Hills (`hills`) | where there were when who want look one does from |
-| Summit (`summit`) | could would because people your very again any many put |
+| Meadow (`meadow`) | the I a to is you and we my go be |
+| Woods (`woods`) | of was are he she me no so do see his as has |
+| Creek (`creek`) | said have they with what for here come some like by or into |
+| Hills (`hills`) | where there were when who want look one does from why try |
+| Summit (`summit`) | could would because people your very again any many put also |
 
 A word's id is its spelling. No two words in the game sound alike (to has
 no two beside it, there no their, no no know): the word is asked by voice
@@ -577,10 +577,10 @@ server's round clock holds.
 
 Each word has one plain clip, made by `npm run speech:build` into
 `web/public/speech/sight-word-sprint/` (`sight-<word>.mp3`). A level's
-ten clips are fetched before a round starts, and a round does not start
+clips are fetched before a round starts, and a round does not start
 without them. Like Sound Machine it will not start, or go on, with the
 sound switched off. The results list the words missed, each to hear again.
-*Grown-ups → Sound check* lists the fifty words last.
+*Grown-ups → Sound check* lists the sixty words last.
 
 ## Word Families
 

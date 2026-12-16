@@ -231,7 +231,7 @@ sixteen words have one plain clip each,
 the same form, made and checked by the same commands (`--only word-van`
 finds a clip in either folder).
 
-Sight Word Sprint's fifty words have one plain clip each,
+Sight Word Sprint's sixty words have one plain clip each,
 `web/public/speech/sight-word-sprint/sight-<word>.mp3`, with a manifest of
 the same form whose entries also name the word (`word`), which is what
 `--verify` listens for. A clip's name is its own across all three folders.

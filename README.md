@@ -95,7 +95,7 @@ yellow. [`docs/PRD.md`](docs/PRD.md) has the whole design.
     </td>
     <td width="50%" valign="top">
       <h3>Known on sight</h3>
-      <p>Fifty words in five levels, from Meadow to Summit. On Easy the other three words look nothing like the word; on Arcade they are its look-alikes (the, they, there), so only reading the whole word finds it. No two words in the game sound the same, and the Mac checks every question was a fair one before it scores the answer.</p>
+      <p>Sixty words in five levels, from Meadow to Summit. On Easy the other three words look nothing like the word; on Arcade they are its look-alikes (the, they, there), so only reading the whole word finds it. No two words in the game sound the same, and the Mac checks every question was a fair one before it scores the answer.</p>
     </td>
   </tr>
   <tr>

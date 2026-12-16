@@ -31,13 +31,13 @@ const level = (id: string, title: string, list: string): SightLevel => {
   return { id, title, blurb: words.slice(0, 3).map((w) => w.id).join(" "), words };
 };
 
-/** A trail in five stretches, in the order they open. Ten words each. */
+/** A trail in five stretches, in the order they open. Eleven to thirteen words each. */
 export const LEVELS: SightLevel[] = [
-  level("meadow", "Meadow", "the I a to is you and we my go"),
-  level("woods", "Woods", "of was are he she me no so do see"),
-  level("creek", "Creek", "said have they with what for here come some like"),
-  level("hills", "Hills", "where there were when who want look one does from"),
-  level("summit", "Summit", "could would because people your very again any many put"),
+  level("meadow", "Meadow", "the I a to is you and we my go be"),
+  level("woods", "Woods", "of was are he she me no so do see his as has"),
+  level("creek", "Creek", "said have they with what for here come some like by or into"),
+  level("hills", "Hills", "where there were when who want look one does from why try"),
+  level("summit", "Summit", "could would because people your very again any many put also"),
 ];
 
 export const WORDS: SightWord[] = LEVELS.flatMap((l) => l.words);

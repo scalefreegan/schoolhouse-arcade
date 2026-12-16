@@ -442,6 +442,10 @@ test("the whole site's new clips in a day have a ceiling, whichever arcade asks"
   await hearSpelling(db, club, { word: "fish" }, now + DAY_MS);
 });
 
+// PGlite has one connection and runs transactions one at a time, so this
+// shows the check and the count are in one transaction or statement, not that
+// Postgres's own locks hold between connections: after a change to them, run
+// the same burst on a throwaway Postgres.
 test("words asked for all at once cannot get past either day's ceiling, and one the voice did not make is given back", async (t) => {
   const { db, home, club, said, setDown } = await arcade(t);
   const now = Date.now();

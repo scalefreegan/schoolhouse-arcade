@@ -134,6 +134,10 @@ test("the PIN's wrong tries are kept in the database: a new server instance stil
   assert.equal(await verdict(requirePin(db, home, req("0000"), 1000 + LOCK_MS + 1)), "pin_wrong", "and the count starts again");
 });
 
+// PGlite has one connection and runs transactions one at a time, so this
+// shows the check and the count are in one transaction or statement, not that
+// Postgres's own locks hold between connections: after a change to them, run
+// the same burst on a throwaway Postgres.
 test("PIN guesses sent all at once are judged one at a time: the lock holds, and the right PIN among the rest does not get in", async (t) => {
   const fresh = await freshDb();
   setDb(fresh.db);

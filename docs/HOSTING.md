@@ -44,7 +44,7 @@ nothing):
 
 | Variable | What |
 |---|---|
-| `DATABASE_URL` | Supabase → Connect → Transaction pooler (port 6543), with the password. One connection per function instance; nothing leans on a session. Without it every database route answers 503 ("this copy of the arcade has no database") |
+| `DATABASE_URL` | Supabase → Connect → Transaction pooler (port 6543), with the password, and `?sslmode=require&uselibpqcompat=true` added at the end (without an `sslmode` the connection is not encrypted; with this one it is, though Supabase's certificate is not checked). One connection per function instance; nothing leans on a session. Without it every database route answers 503 ("this copy of the arcade has no database") |
 | `VERCEL` | set by Vercel; selects the hosted pool (`poolConfig()` in `web/server/db.ts`) |
 
 Grown-up sign-in (arc-vhp.5) needs three more, set for **Production and

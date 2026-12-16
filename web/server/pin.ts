@@ -89,22 +89,39 @@ export async function changePin(db: Db, arcadeId: string, pin: unknown): Promise
  * counting the try, so guesses sent all at once are judged in turn and the
  * sixth finds the lock the fifth made. Read first and counted after, with
  * nothing held, every guess of a burst would find no lock.
+ *
+ * The slow part, hashing what was sent, is done before the row is held: a
+ * queue for the row holds database connections, which every arcade shares.
+ * What the hash said is told to nobody until the lock has been read.
  */
 export async function requirePin(db: Db, arcadeId: string, req: IncomingMessage, now: number = Date.now()): Promise<void> {
+  const sent = req.headers[PIN_HEADER];
+  const stored = await pinHashOf(db, arcadeId);
+  if (stored === null) throw refuse(401, "There is no grown-up PIN yet.", "pin_unset");
+  // Locked already: no need to hash, or to wait for the row, to say so.
+  const locked = lockedFor(await pinLockedUntil(db, arcadeId), now);
+  if (locked) throw locked;
+  const right = isRight(sent, stored);
   // The refusal is handed out of the transaction and thrown after it: thrown
   // inside, it would undo the count it is about.
-  const refused = await db.transaction((tx) => judgePin(tx, arcadeId, req.headers[PIN_HEADER], now));
+  const refused = await db.transaction((tx) => judgePin(tx, arcadeId, sent, { stored, right }, now));
   if (refused) throw refused;
 }
 
-/** Judge one try with the arcade held (requirePin): null to let it in, or why not. */
-async function judgePin(tx: Db, arcadeId: string, sent: string | string[] | undefined, now: number): Promise<HttpError | null> {
+const isRight = (sent: string | string[] | undefined, stored: string): boolean => typeof sent === "string" && PIN_RE.test(sent) && matches(sent, stored);
+
+const lockedFor = (until: Date | null, now: number): HttpError | null => (until && now < until.getTime() ? refuse(429, `Too many wrong tries. Wait ${Math.ceil((until.getTime() - now) / 1000)} seconds.`, "pin_locked") : null);
+
+/** Judge one try with the arcade held (requirePin): null to let it in, or why
+ *  not. `checked`: the hash it was compared with, and whether it matched. */
+async function judgePin(tx: Db, arcadeId: string, sent: string | string[] | undefined, checked: { stored: string; right: boolean }, now: number): Promise<HttpError | null> {
   await lockArcade(tx, arcadeId);
   const stored = await pinHashOf(tx, arcadeId);
   if (stored === null) return refuse(401, "There is no grown-up PIN yet.", "pin_unset");
-  const until = (await pinLockedUntil(tx, arcadeId))?.getTime() ?? 0;
-  if (now < until) return refuse(429, `Too many wrong tries. Wait ${Math.ceil((until - now) / 1000)} seconds.`, "pin_locked");
-  if (typeof sent === "string" && PIN_RE.test(sent) && matches(sent, stored)) {
+  const locked = lockedFor(await pinLockedUntil(tx, arcadeId), now);
+  if (locked) return locked;
+  // The PIN was changed since it was compared: compare again with the new one.
+  if (stored === checked.stored ? checked.right : isRight(sent, stored)) {
     // The right PIN ends a run of wrong ones.
     await clearPinGuard(tx, arcadeId);
     return null;

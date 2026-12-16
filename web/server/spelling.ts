@@ -104,10 +104,11 @@ async function sayNew(db: Db, arcadeId: string, missing: ToSay[], now: number): 
     throw e;
   }
   const { clips, failed } = made;
-  await giveBack(asked - clips.length);
   const words = new Set(missing.filter((s) => s.kind === "word").map(clipKey));
   await addWordClips(db, clips.filter((c) => words.has(c.key)));
   await addClips(db, arcadeId, clips.filter((c) => !words.has(c.key)));
+  // Last, once what was paid for is safely kept.
+  await giveBack(asked - clips.length);
   if (failed !== null) throw failed;
 }
 

@@ -56,7 +56,8 @@ jobs:
     env:
       # The exact Vercel CLI: it is handed the deploy token and the production
       # environment, so a release nobody here chose must never run. Raise it
-      # by hand, to one that has been out for a few days.
+      # by hand, to one that has been out for a while. (Only the CLI itself is
+      # fixed: npx still takes the newest of what it depends on.)
       VERCEL_CLI: "69.2.0"
     # One production deploy at a time, in push order; a queued one waits.
     concurrency:

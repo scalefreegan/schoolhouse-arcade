@@ -44,7 +44,7 @@ nothing):
 
 | Variable | What |
 |---|---|
-| `DATABASE_URL` | Supabase → Connect → Transaction pooler (port 6543), with the password. One connection per function instance; nothing leans on a session. Without it every database route answers 503 ("this copy of the arcade has no database") |
+| `DATABASE_URL` | Supabase → Connect → Transaction pooler (port 6543), with the password, and `?sslmode=require&uselibpqcompat=true` added at the end (without an `sslmode` the connection is not encrypted; with this one it is, though Supabase's certificate is not checked). One connection per function instance; nothing leans on a session. Without it every database route answers 503 ("this copy of the arcade has no database") |
 | `VERCEL` | set by Vercel; selects the hosted pool (`poolConfig()` in `web/server/db.ts`) |
 
 Grown-up sign-in (arc-vhp.5) needs three more, set for **Production and
@@ -100,7 +100,8 @@ before the code that needs them (below).
   2. `vercel pull --environment=production`, `vercel build --prod` (runs
      `vercel.json`'s install and build commands with the production
      environment, so the `VITE_ARCADE_…` values are baked in), `vercel
-     deploy --prebuilt --prod`.
+     deploy --prebuilt --prod`. The CLI's version is fixed (`VERCEL_CLI` in
+     `ci.yml`): it is handed the deploy token, so it is raised by hand.
 
 Vercel's own deploy of `main` is turned off (`vercel.json`,
 `git.deploymentEnabled.main: false`), so production never gets code ahead
@@ -199,7 +200,14 @@ sign-in on, every route also needs a grown-up's session (401
 
 Limits kept in the database, so every instance sees them: five wrong PINs
 in a row lock an arcade's PIN for a minute (`pin_guards`), and a player can
-start 30 rounds a minute (`rate_windows`; more gets 429 `slow_down`).
+start 30 rounds a minute (`rate_windows`; more gets 429 `slow_down`). Tries
+sent all at once are judged one at a time, with the arcade's row held, and a
+spoken clip is counted before it is asked for, so a burst gets past neither.
+
+A lost device: Grown-ups, Family, **Sign out everywhere** ends that
+grown-up's sessions on every device. The server checks a session's token, not
+Supabase, so a token already handed out works until it runs out (an hour at
+most).
 
 Every response carries the headers in `securityHeaders()`
 (`scripts/vercel-build.mjs`): the CSP lets in only this site, Google's

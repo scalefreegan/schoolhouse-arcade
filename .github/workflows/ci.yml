@@ -53,6 +53,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production
+    env:
+      # The exact Vercel CLI: it is handed the deploy token and the production
+      # environment, so a release nobody here chose must never run. Raise it
+      # by hand, to one that has been out for a while. (Only the CLI itself is
+      # fixed: npx still takes the newest of what it depends on.)
+      VERCEL_CLI: "69.2.0"
     # One production deploy at a time, in push order; a queued one waits.
     concurrency:
       group: production-deploy
@@ -94,16 +100,16 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+        run: npx --yes "vercel@$VERCEL_CLI" pull --yes --environment=production --token="$VERCEL_TOKEN"
       - name: Build (vercel.json's install and build commands, production environment)
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
+        run: npx --yes "vercel@$VERCEL_CLI" build --prod --token="$VERCEL_TOKEN"
       - name: Deploy the build to production
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: npx --yes vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+        run: npx --yes "vercel@$VERCEL_CLI" deploy --prebuilt --prod --token="$VERCEL_TOKEN"

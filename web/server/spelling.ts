@@ -7,7 +7,7 @@ import { FULL_HIVE_BONUS, REVIEW_POOL, WRITE_PAY, WRITE_REST_MS, climbed, parseA
 import { SHARE_TOKEN_RE, type GrownupSpellingReply, type HearSpellingReply, type HearSpellingRequest, type HiveReply, type ImportSpellingRequest, type SaveSpellingRequest, type ShareSpellingRequest, type SharedSpellingReply, type SpellingList, type SpellingTest } from "../shared/wire.ts";
 import type { PlayExtra } from "./playextra.ts";
 import { lockArcade } from "../../scripts/db/arcades.ts";
-import { countInWindow } from "../../scripts/db/limits.ts";
+import { giveBackInWindow, takeInWindow } from "../../scripts/db/limits.ts";
 import { findPlayer, listPlayers, lockPlayer } from "../../scripts/db/players.ts";
 import { finishedSince, latestIn } from "../../scripts/db/plays.ts";
 import { anyPaid } from "../../scripts/db/tickets.ts";
@@ -16,7 +16,7 @@ import { SITE_SPEECH_KEY, speechKey } from "../../scripts/db/whole.ts";
 import { arcadeOf } from "./arcade.ts";
 import { rawDb, type Db } from "./db.ts";
 import { HttpError, isUuid, methodNotAllowed, pathSegments, queryParams, sendJson } from "./http.ts";
-import { clipKey, makeClips, speechReady, type ToSay } from "./speech.ts";
+import { clipKey, makeClips, speechReady, type Made, type ToSay } from "./speech.ts";
 
 // Spelling Hive's lists and their voice.
 //   GET /api/spelling?player=        a player's own list in use, with each word's place on the ladder
@@ -73,23 +73,42 @@ export async function grownupSpelling(db: Db, arcadeId: string): Promise<Grownup
  * Have said what nobody has said yet, and keep it: a plain word for the
  * whole site (it is recorded once, ever, whoever's list it is on), a
  * sentence for the arcade that typed it. Refused past the arcade's day
- * (CLIPS_PER_DAY) or the whole site's (SITE_CLIPS_PER_DAY): asked first,
- * counted after, so a try that fails spends nothing. What was made is kept
- * and counted even if one failed (it was paid for, and a second try then
- * asks only for the rest); the failure is thrown after.
+ * (CLIPS_PER_DAY) or the whole site's (SITE_CLIPS_PER_DAY). The room is
+ * taken before anything is asked of the voice, so saves sent all at once
+ * cannot each find it free; what was not made is given back, so a try that
+ * fails spends nothing. What was made is kept and counted even if one
+ * failed (it was paid for, and a second try then asks only for the rest);
+ * the failure is thrown after.
  */
 async function sayNew(db: Db, arcadeId: string, missing: ToSay[], now: number): Promise<void> {
   if (!missing.length) return;
-  if ((await countInWindow(db, speechKey(arcadeId), DAY_MS, now, 0)) + missing.length > CLIPS_PER_DAY) throw new HttpError(429, "This arcade has had a great many new words said today. Try again tomorrow.", "slow_down");
-  if ((await countInWindow(db, SITE_SPEECH_KEY, DAY_MS, now, 0)) + missing.length > SITE_CLIPS_PER_DAY) throw new HttpError(429, "The arcade's voice has said all the new words it can today. Try again tomorrow.", "slow_down");
-  const { clips, failed } = await makeClips(missing);
+  const asked = missing.length;
+  // Both or neither: a refusal by the site's day undoes what the arcade's took.
+  await db.transaction(async (tx) => {
+    if (!(await takeInWindow(tx, speechKey(arcadeId), DAY_MS, now, asked, CLIPS_PER_DAY))) throw new HttpError(429, "This arcade has had a great many new words said today. Try again tomorrow.", "slow_down");
+    if (!(await takeInWindow(tx, SITE_SPEECH_KEY, DAY_MS, now, asked, SITE_CLIPS_PER_DAY))) throw new HttpError(429, "The arcade's voice has said all the new words it can today. Try again tomorrow.", "slow_down");
+  });
+  const giveBack = async (n: number) => {
+    if (!n) return;
+    await db.transaction(async (tx) => {
+      await giveBackInWindow(tx, speechKey(arcadeId), DAY_MS, now, n);
+      await giveBackInWindow(tx, SITE_SPEECH_KEY, DAY_MS, now, n);
+    });
+  };
+  let made: Made;
+  try {
+    made = await makeClips(missing);
+  } catch (e) {
+    // Nothing was asked of the voice (it is not set up here).
+    await giveBack(asked);
+    throw e;
+  }
+  const { clips, failed } = made;
   const words = new Set(missing.filter((s) => s.kind === "word").map(clipKey));
   await addWordClips(db, clips.filter((c) => words.has(c.key)));
   await addClips(db, arcadeId, clips.filter((c) => !words.has(c.key)));
-  if (clips.length) {
-    await countInWindow(db, speechKey(arcadeId), DAY_MS, now, clips.length);
-    await countInWindow(db, SITE_SPEECH_KEY, DAY_MS, now, clips.length);
-  }
+  // Last, once what was paid for is safely kept.
+  await giveBack(asked - clips.length);
   if (failed !== null) throw failed;
 }
 

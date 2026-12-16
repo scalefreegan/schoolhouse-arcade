@@ -2,7 +2,7 @@ import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { PIN_RE } from "../shared/prizes.ts";
 import type { ErrorCode } from "../shared/wire.ts";
-import { addPinHash, pinHashOf, setPinHash } from "../../scripts/db/arcades.ts";
+import { addPinHash, lockArcade, pinHashOf, setPinHash } from "../../scripts/db/arcades.ts";
 import { clearPinGuard, countWrongPin, pinLockedUntil } from "../../scripts/db/limits.ts";
 import type { Db } from "./db.ts";
 import { HttpError } from "./http.ts";
@@ -84,21 +84,51 @@ export async function changePin(db: Db, arcadeId: string, pin: unknown): Promise
  * Let the request through only if it carries the grown-up PIN. Throws 401
  * (no PIN chosen yet, or the wrong one) or 429 (locked after too many wrong
  * tries). `now` is the clock, for the tests.
+ *
+ * One try at a time in an arcade: its row is held from reading the lock to
+ * counting the try, so guesses sent all at once are judged in turn and the
+ * sixth finds the lock the fifth made. Read first and counted after, with
+ * nothing held, every guess of a burst would find no lock.
+ *
+ * The slow part, hashing what was sent, is done before the row is held: a
+ * queue for the row holds database connections, which every arcade shares.
+ * What the hash said is told to nobody until the lock has been read.
  */
 export async function requirePin(db: Db, arcadeId: string, req: IncomingMessage, now: number = Date.now()): Promise<void> {
+  const sent = req.headers[PIN_HEADER];
   const stored = await pinHashOf(db, arcadeId);
   if (stored === null) throw refuse(401, "There is no grown-up PIN yet.", "pin_unset");
-  const until = (await pinLockedUntil(db, arcadeId))?.getTime() ?? 0;
-  if (now < until) throw refuse(429, `Too many wrong tries. Wait ${Math.ceil((until - now) / 1000)} seconds.`, "pin_locked");
-  const sent = req.headers[PIN_HEADER];
-  if (typeof sent === "string" && PIN_RE.test(sent) && matches(sent, stored)) {
+  // Locked already: no need to hash, or to wait for the row, to say so.
+  const locked = lockedFor(await pinLockedUntil(db, arcadeId), now);
+  if (locked) throw locked;
+  const right = isRight(sent, stored);
+  // The refusal is handed out of the transaction and thrown after it: thrown
+  // inside, it would undo the count it is about.
+  const refused = await db.transaction((tx) => judgePin(tx, arcadeId, sent, { stored, right }, now));
+  if (refused) throw refused;
+}
+
+const isRight = (sent: string | string[] | undefined, stored: string): boolean => typeof sent === "string" && PIN_RE.test(sent) && matches(sent, stored);
+
+const lockedFor = (until: Date | null, now: number): HttpError | null => (until && now < until.getTime() ? refuse(429, `Too many wrong tries. Wait ${Math.ceil((until.getTime() - now) / 1000)} seconds.`, "pin_locked") : null);
+
+/** Judge one try with the arcade held (requirePin): null to let it in, or why
+ *  not. `checked`: the hash it was compared with, and whether it matched. */
+async function judgePin(tx: Db, arcadeId: string, sent: string | string[] | undefined, checked: { stored: string; right: boolean }, now: number): Promise<HttpError | null> {
+  await lockArcade(tx, arcadeId);
+  const stored = await pinHashOf(tx, arcadeId);
+  if (stored === null) return refuse(401, "There is no grown-up PIN yet.", "pin_unset");
+  const locked = lockedFor(await pinLockedUntil(tx, arcadeId), now);
+  if (locked) return locked;
+  // The PIN was changed since it was compared: compare again with the new one.
+  if (stored === checked.stored ? checked.right : isRight(sent, stored)) {
     // The right PIN ends a run of wrong ones.
-    await clearPinGuard(db, arcadeId);
-    return;
+    await clearPinGuard(tx, arcadeId);
+    return null;
   }
   // A request with no PIN at all is a question ("is one needed?"), not a guess.
-  if (sent !== undefined && (await countWrongPin(db, arcadeId, MAX_TRIES, new Date(now + LOCK_MS)))) {
-    throw refuse(429, `Too many wrong tries. Wait ${LOCK_MS / 1000} seconds.`, "pin_locked");
+  if (sent !== undefined && (await countWrongPin(tx, arcadeId, MAX_TRIES, new Date(now + LOCK_MS)))) {
+    return refuse(429, `Too many wrong tries. Wait ${LOCK_MS / 1000} seconds.`, "pin_locked");
   }
-  throw refuse(401, "That is not the grown-up PIN.", "pin_wrong");
+  return refuse(401, "That is not the grown-up PIN.", "pin_wrong");
 }

@@ -25,15 +25,15 @@ const answerAt = (s: Session, now: number, right: boolean): Session => advance(s
 
 // ---------- the words ----------
 
-test("fifty words in five levels of ten; a word is in one level, spelled in letters, and no two are said alike", () => {
-  assert.deepEqual(LEVELS.map((l) => [l.id, l.words.length]), [["meadow", 10], ["woods", 10], ["creek", 10], ["hills", 10], ["summit", 10]]);
-  assert.equal(new Set(WORDS.map((w) => w.id.toLowerCase())).size, 50);
+test("sixty words in five levels; a word is in one level, spelled in letters, and no two are said alike", () => {
+  assert.deepEqual(LEVELS.map((l) => [l.id, l.words.length]), [["meadow", 11], ["woods", 13], ["creek", 13], ["hills", 12], ["summit", 11]]);
+  assert.equal(new Set(WORDS.map((w) => w.id.toLowerCase())).size, 60);
   for (const w of WORDS) assert.match(w.id, /^([a-z]{1,8}|I)$/, w.id);
   // A word is asked by voice alone: none of these may stand beside the word it sounds like.
   const sameSound = [["to", "two", "too"], ["no", "know"], ["there", "their"], ["here", "hear"], ["one", "won"], ["for", "four"], ["see", "sea"], ["would", "wood"], ["I", "eye"], ["where", "wear"], ["so", "sew"], ["do", "due"], ["we", "wee"], ["be", "bee"], ["by", "buy", "bye"], ["our", "hour"], ["right", "write"]];
   for (const group of sameSound) assert.ok(group.filter((id) => wordById(id)).length <= 1, group.join(" / "));
   assert.ok(ROUND_WORDS <= 10 && CHOICES === 4);
-  assert.deepEqual(poolOf(level("woods")).length, 20);
+  assert.deepEqual(poolOf(level("woods")).length, 24);
   assert.deepEqual(LEVELS.map((l) => l.blurb), ["the I a", "of was are", "said have they", "where there were", "could would because"]);
 });
 
@@ -154,14 +154,14 @@ test("every question dealt is fair: each word on every level and skill, four see
   assert.equal(places.size, CHOICES);
 });
 
-test("a round is eight of the level's ten words, none twice, leaning towards the ones missed", () => {
+test("a round is eight of the level's words, none twice, leaning towards the ones missed", () => {
   for (const l of LEVELS) {
     const words = roundWords(l, {}, seeded(3));
     assert.equal(words.length, ROUND_WORDS);
     assert.equal(new Set(words).size, ROUND_WORDS);
     assert.ok(words.every((w) => l.words.includes(w)));
   }
-  // Two words are left out of each round: a missed word is left out far less often than a known one.
+  // Some words are left out of each round: a missed word is left out far less often than a known one.
   const m = level("meadow");
   const known = { seen: 5, missed: 0, ms: 9000 };
   const stats = Object.fromEntries(m.words.map((w) => [w.id, w.id === "you" ? { ...known, missed: 3 } : known]));

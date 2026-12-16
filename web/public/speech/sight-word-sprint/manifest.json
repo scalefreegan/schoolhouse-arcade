@@ -38,6 +38,24 @@
       "voice": "en-US-SaraNeural",
       "word": "again"
     },
+    "sight-also": {
+      "bytes": 5952,
+      "gainDb": -2.4,
+      "kind": "word",
+      "ms": 695,
+      "post": {
+        "cut": "all",
+        "fadeInMs": 5,
+        "fadeOutMs": 20,
+        "levelDb": -20
+      },
+      "provider": "azure",
+      "recipe": "baa075501e2e61dfd7127fec6ac6c58b55f811a77eeb9bcd8e1881eeeaf97f11",
+      "sha256": "92700ba162aebabff9ed092f84b4f84baeefe6a021e25953dfbf4a5b8f261d94",
+      "ssml": "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\"><voice name=\"en-US-SaraNeural\">also.</voice></speak>",
+      "voice": "en-US-SaraNeural",
+      "word": "also"
+    },
     "sight-and": {
       "bytes": 4992,
       "gainDb": -2.8,
@@ -92,6 +110,42 @@
       "voice": "en-US-SaraNeural",
       "word": "are"
     },
+    "sight-as": {
+      "bytes": 5568,
+      "gainDb": 1.9,
+      "kind": "word",
+      "ms": 625,
+      "post": {
+        "cut": "all",
+        "fadeInMs": 5,
+        "fadeOutMs": 20,
+        "levelDb": -20
+      },
+      "provider": "azure",
+      "recipe": "610b71618c7efd01635da9211ce55c10aabae086fd897ecf2caf0e6082aeaac1",
+      "sha256": "739221ff10ea899ab5100fe728cc7a2ce6f3c064a46067f760ed1768cd9bd792",
+      "ssml": "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\"><voice name=\"en-US-SaraNeural\">as.</voice></speak>",
+      "voice": "en-US-SaraNeural",
+      "word": "as"
+    },
+    "sight-be": {
+      "bytes": 3840,
+      "gainDb": 0.8,
+      "kind": "word",
+      "ms": 415,
+      "post": {
+        "cut": "all",
+        "fadeInMs": 5,
+        "fadeOutMs": 20,
+        "levelDb": -20
+      },
+      "provider": "azure",
+      "recipe": "8de918985cf6da6d0ec506e84805f2e7d75649bc983d9a9305363781f5bc7620",
+      "sha256": "53e80ead5b06ed255abd9fd0ea6aa93680a0341f3ca8400c6075319cb89b8a15",
+      "ssml": "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\"><voice name=\"en-US-SaraNeural\">be.</voice></speak>",
+      "voice": "en-US-SaraNeural",
+      "word": "be"
+    },
     "sight-because": {
       "bytes": 5952,
       "gainDb": 0.2,
@@ -109,6 +163,24 @@
       "ssml": "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\"><voice name=\"en-US-SaraNeural\">because.</voice></speak>",
       "voice": "en-US-SaraNeural",
       "word": "because"
+    },
+    "sight-by": {
+      "bytes": 4800,
+      "gainDb": 1.9,
+      "kind": "word",
+      "ms": 535,
+      "post": {
+        "cut": "all",
+        "fadeInMs": 5,
+        "fadeOutMs": 20,
+        "levelDb": -20
+      },
+      "provider": "azure",
+      "recipe": "497d5f80b22ca4296860121fb240e87edea619a9ac40e10ab5191a56514d1887",
+      "sha256": "de1159887406d0b16cd6dab57b8f1214c43d1763756d85be08fc0a2080fab527",
+      "ssml": "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\"><voice name=\"en-US-SaraNeural\">by.</voice></speak>",
+      "voice": "en-US-SaraNeural",
+      "word": "by"
     },
     "sight-come": {
       "bytes": 4608,
@@ -236,6 +308,24 @@
       "voice": "en-US-SaraNeural",
       "word": "go"
     },
+    "sight-has": {
+      "bytes": 5568,
+      "gainDb": 0.5,
+      "kind": "word",
+      "ms": 625,
+      "post": {
+        "cut": "all",
+        "fadeInMs": 5,
+        "fadeOutMs": 20,
+        "levelDb": -20
+      },
+      "provider": "azure",
+      "recipe": "368b83eada3b66732f0c2dd4cae69a69596e359c81a00c959f8d2f31e972d4f2",
+      "sha256": "a45b32f9dfe6f52ffa6c5e5aaf1c33e0a359755b3b88a18bc535753a8f6e11bc",
+      "ssml": "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\"><voice name=\"en-US-SaraNeural\">has.</voice></speak>",
+      "voice": "en-US-SaraNeural",
+      "word": "has"
+    },
     "sight-have": {
       "bytes": 4800,
       "gainDb": 0.1,
@@ -290,6 +380,24 @@
       "voice": "en-US-SaraNeural",
       "word": "here"
     },
+    "sight-his": {
+      "bytes": 5376,
+      "gainDb": -0.9,
+      "kind": "word",
+      "ms": 605,
+      "post": {
+        "cut": "all",
+        "fadeInMs": 5,
+        "fadeOutMs": 20,
+        "levelDb": -20
+      },
+      "provider": "azure",
+      "recipe": "f44b91ab23309032ddb03bf2318c384965fcb610286056f2e7693a622ac0345f",
+      "sha256": "ac033e448041290e6ce01f00315494c1b20111d2e0d385a9f8d872e38cff6e5f",
+      "ssml": "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\"><voice name=\"en-US-SaraNeural\">his.</voice></speak>",
+      "voice": "en-US-SaraNeural",
+      "word": "his"
+    },
     "sight-i": {
       "bytes": 4608,
       "gainDb": 1,
@@ -307,6 +415,24 @@
       "ssml": "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\"><voice name=\"en-US-SaraNeural\">I.</voice></speak>",
       "voice": "en-US-SaraNeural",
       "word": "i"
+    },
+    "sight-into": {
+      "bytes": 5568,
+      "gainDb": -1.6,
+      "kind": "word",
+      "ms": 635,
+      "post": {
+        "cut": "all",
+        "fadeInMs": 5,
+        "fadeOutMs": 20,
+        "levelDb": -20
+      },
+      "provider": "azure",
+      "recipe": "e284637667203385f178ee92fda01c1b1d38c7bab23b04418cb417a19c1094b4",
+      "sha256": "c1e872bcf0826511ef849cd3e56bbd5f32fd10fd0fde4147833b7264a5b259aa",
+      "ssml": "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\"><voice name=\"en-US-SaraNeural\">into.</voice></speak>",
+      "voice": "en-US-SaraNeural",
+      "word": "into"
     },
     "sight-is": {
       "bytes": 5376,
@@ -469,6 +595,24 @@
       "ssml": "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\"><voice name=\"en-US-SaraNeural\">one.</voice></speak>",
       "voice": "en-US-SaraNeural",
       "word": "one"
+    },
+    "sight-or": {
+      "bytes": 4608,
+      "gainDb": -4.6,
+      "kind": "word",
+      "ms": 505,
+      "post": {
+        "cut": "all",
+        "fadeInMs": 5,
+        "fadeOutMs": 20,
+        "levelDb": -20
+      },
+      "provider": "azure",
+      "recipe": "02eb60ad356521fde35f7eba29748fb01d3dcaf7a61227646b8689109bcbb775",
+      "sha256": "c1a73102e69c9f62047dd0f9db33303f365791fa37b8bbcd12e090def7bfd4e1",
+      "ssml": "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\"><voice name=\"en-US-SaraNeural\">or.</voice></speak>",
+      "voice": "en-US-SaraNeural",
+      "word": "or"
     },
     "sight-people": {
       "bytes": 5376,
@@ -668,6 +812,24 @@
       "voice": "en-US-SaraNeural",
       "word": "to"
     },
+    "sight-try": {
+      "bytes": 4992,
+      "gainDb": 0,
+      "kind": "word",
+      "ms": 555,
+      "post": {
+        "cut": "all",
+        "fadeInMs": 5,
+        "fadeOutMs": 20,
+        "levelDb": -20
+      },
+      "provider": "azure",
+      "recipe": "156c3c4de058704340323e87cf28be53cd17fea0984217548ed3b40bfe5f6a1f",
+      "sha256": "2484717aeecc3b72c2c8f3a6b8cbb49e5a28edb624114c7537142e902728301e",
+      "ssml": "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\"><voice name=\"en-US-SaraNeural\">try.</voice></speak>",
+      "voice": "en-US-SaraNeural",
+      "word": "try"
+    },
     "sight-very": {
       "bytes": 5952,
       "gainDb": -2.4,
@@ -829,6 +991,24 @@
       "ssml": "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\"><voice name=\"en-US-SaraNeural\">who.</voice></speak>",
       "voice": "en-US-SaraNeural",
       "word": "who"
+    },
+    "sight-why": {
+      "bytes": 5184,
+      "gainDb": -1.1,
+      "kind": "word",
+      "ms": 595,
+      "post": {
+        "cut": "all",
+        "fadeInMs": 5,
+        "fadeOutMs": 20,
+        "levelDb": -20
+      },
+      "provider": "azure",
+      "recipe": "fa68d96c21fc94e2fce4bf19c0b111378733b4eaa1fbc8c4b93b7c28521dac1d",
+      "sha256": "8b01f7bceeca12c2f36922750e74c7c70760acc9871faa467e2080f2ec8c0e6e",
+      "ssml": "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\"><voice name=\"en-US-SaraNeural\">why.</voice></speak>",
+      "voice": "en-US-SaraNeural",
+      "word": "why"
     },
     "sight-with": {
       "bytes": 4800,

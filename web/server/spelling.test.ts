@@ -442,6 +442,30 @@ test("the whole site's new clips in a day have a ceiling, whichever arcade asks"
   await hearSpelling(db, club, { word: "fish" }, now + DAY_MS);
 });
 
+test("words asked for all at once cannot get past either day's ceiling, and one the voice did not make is given back", async (t) => {
+  const { db, home, club, said, setDown } = await arcade(t);
+  const now = Date.now();
+  const word = (i: number) => `w${[...String(i).padStart(3, "0")].map((d) => "abcdefghij"[Number(d)]).join("")}`;
+  const ask = async (who: string, from: number, n: number) => {
+    const all = await Promise.allSettled(Array.from({ length: n }, (_, i) => hearSpelling(db, who, { word: word(from + i) }, now)));
+    return all.filter((r) => r.status === "fulfilled").length;
+  };
+  const used = (key: string) => countInWindow(db, key, DAY_MS, now, 0);
+  // The arcade's: room for three.
+  await countInWindow(db, speechKey(home), DAY_MS, now, CLIPS_PER_DAY - 3);
+  assert.equal(await ask(home, 0, 20), 3);
+  assert.deepEqual([said.length, await used(speechKey(home)), await used(SITE_SPEECH_KEY)], [3, CLIPS_PER_DAY, 3], "and what was refused took nothing from the site's day");
+  // The site's: room for two, in an arcade with its whole day left.
+  await countInWindow(db, SITE_SPEECH_KEY, DAY_MS, now, SITE_CLIPS_PER_DAY - 3 - 2);
+  said.length = 0;
+  assert.equal(await ask(club, 100, 20), 2);
+  assert.deepEqual([said.length, await used(speechKey(club)), await used(SITE_SPEECH_KEY)], [2, 2, SITE_CLIPS_PER_DAY], "nor what was refused by the site's from the arcade's");
+  // Tomorrow, with the voice down: nothing is spent.
+  setDown(true);
+  await assert.rejects(hearSpelling(db, club, { word: "moon" }, now + DAY_MS));
+  assert.deepEqual([await countInWindow(db, speechKey(club), DAY_MS, now + DAY_MS, 0), await countInWindow(db, SITE_SPEECH_KEY, DAY_MS, now + DAY_MS, 0)], [0, 0]);
+});
+
 test("one grown-up's arcades cannot between them use up the whole site's day", () => {
   assert.ok(MAX_OWNED_ARCADES * CLIPS_PER_DAY < SITE_CLIPS_PER_DAY);
 });

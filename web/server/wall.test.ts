@@ -134,6 +134,28 @@ test("the PIN's wrong tries are kept in the database: a new server instance stil
   assert.equal(await verdict(requirePin(db, home, req("0000"), 1000 + LOCK_MS + 1)), "pin_wrong", "and the count starts again");
 });
 
+test("PIN guesses sent all at once are judged one at a time: the lock holds, and the right PIN among the rest does not get in", async (t) => {
+  const fresh = await freshDb();
+  setDb(fresh.db);
+  t.after(async () => {
+    setDb(null);
+    await fresh.close();
+  });
+  const db = rawDb();
+  const home = (await homeArcade(db))!;
+  await setFirstPin(db, home, { signIn: false, atMac: true }, "0030");
+  const req = (pin: string) => ({ headers: { "x-grownup-pin": pin } }) as unknown as IncomingMessage;
+  const burst = async (pins: string[], now: number) => {
+    const tally: Record<string, number> = {};
+    for (const v of await Promise.all(pins.map((pin) => requirePin(db, home, req(pin), now).then(() => "in", (e: { code?: string }) => String(e.code))))) tally[v] = (tally[v] ?? 0) + 1;
+    return tally;
+  };
+  const guesses = Array.from({ length: 40 }, (_, i) => String(i).padStart(4, "0"));
+  assert.deepEqual(await burst(guesses, 1000), { pin_wrong: MAX_TRIES - 1, pin_locked: 40 - (MAX_TRIES - 1) });
+  // The app's own screens ask several things at once with the right PIN: all are let in.
+  assert.deepEqual(await burst(Array.from({ length: 12 }, () => "0030"), 1000 + LOCK_MS), { in: 12 });
+});
+
 test("counting in a window: each one counts, the next window starts at one, and old windows are cleared away", async (t) => {
   const fresh = await freshDb();
   t.after(() => fresh.close());

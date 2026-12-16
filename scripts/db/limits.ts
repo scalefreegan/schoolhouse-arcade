@@ -55,3 +55,31 @@ export async function countInWindow(db: Db, key: string, windowMs: number, now: 
     .returning({ count: rateWindows.count });
   return row?.count ?? by;
 }
+
+/**
+ * Take `by` of the `max` there are of `key` in the window `now` falls in, or
+ * none: whether there was room. Asked and counted in one statement, so of
+ * many at the same moment only as many as fit are told yes. For what must be
+ * counted before it is done (a clip that is paid for); what comes to nothing
+ * is given back (giveBackInWindow).
+ */
+export async function takeInWindow(db: Db, key: string, windowMs: number, now: number, by: number, max: number): Promise<boolean> {
+  if (by > max) return false;
+  const windowStart = new Date(Math.floor(now / windowMs) * windowMs);
+  await db.delete(rateWindows).where(and(eq(rateWindows.key, key), lt(rateWindows.windowStart, windowStart)));
+  const rows = await db
+    .insert(rateWindows)
+    .values({ key, windowStart, count: by })
+    .onConflictDoUpdate({ target: [rateWindows.key, rateWindows.windowStart], set: { count: sql`${rateWindows.count} + ${by}` }, setWhere: sql`${rateWindows.count} + ${by} <= ${max}` })
+    .returning({ count: rateWindows.count });
+  return rows.length > 0;
+}
+
+/** Give back `by` of what takeInWindow() took at `now`. A window already cleared away has nothing to give back to. */
+export async function giveBackInWindow(db: Db, key: string, windowMs: number, now: number, by: number): Promise<void> {
+  const windowStart = new Date(Math.floor(now / windowMs) * windowMs);
+  await db
+    .update(rateWindows)
+    .set({ count: sql`greatest(${rateWindows.count} - ${by}, 0)` })
+    .where(and(eq(rateWindows.key, key), eq(rateWindows.windowStart, windowStart)));
+}

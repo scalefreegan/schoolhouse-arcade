@@ -6,7 +6,7 @@ import { MAX_PLAYERS, looksFor, rosterFault, rosterFrom } from "../../shared/ros
 import { ADJUST_MAX, NOTE_MAX, PRIZE_COST_MAX, PRIZE_ICONS, PRIZE_NAME_MAX, cleanPrize, type PrizeFields } from "../../shared/prizes.ts";
 import type { GrownupPlayer, GrownupReply, LedgerLine, MadeInvite, MembersReply, PinState, Player, PlayerInput, Prize } from "../../shared/wire.ts";
 import { ApiError, addPlayers, addPrize, adjustTickets, cancelInvite, changePrize, deleteArcade, exportArcade, renameArcade, choosePin, getGrownup, getMembers, getPinState, handOver, makeInvite, openLevelFor, removeMember, removePrize, changePlayerAsGrownup, retirePlayer, setMyName } from "../api/client.ts";
-import { authOn, signOut, storeArcadeId } from "../auth.ts";
+import { authOn, signOut, signOutEverywhere, storeArcadeId } from "../auth.ts";
 import { go } from "../router.ts";
 import { useSigned, type Signed } from "../signed.ts";
 import { AvatarSprite, Picture, Sprite } from "../sprites/Sprite.tsx";
@@ -484,7 +484,58 @@ function Family({ pin, signed }: { pin: string; signed: Signed }) {
           )}
         </>
       )}
+      <EveryDevice />
       <WholeArcade pin={pin} signed={signed} />
+    </>
+  );
+}
+
+/** Sign out of every device at once: a tablet lost, sold or left somewhere. */
+function EveryDevice() {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const end = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await signOutEverywhere();
+      go("home");
+    } catch {
+      setError("That did not work, and every device is still signed in. Check the internet and try again.");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <h3 className="font-display mt-8 mb-0 text-xs text-dim">Lost a device?</h3>
+      <div className="panel mt-3">
+        <p className="m-0">Sign out everywhere ends your sign-in on every device, this one too. Another device can take up to an hour to be shut out. Other grown-ups stay signed in. If someone may know the PIN, change it first, in Settings.</p>
+        {error && (
+          <p role="alert" className="mt-3 mb-0 text-cyan">
+            {error}
+          </p>
+        )}
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          {asking ? (
+            <>
+              <span>Sign out of every device?</span>
+              <button type="button" className="btn btn-bad" disabled={busy} onClick={() => void end()}>
+                Sign out everywhere
+              </button>
+              <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => (setAsking(false), setError(null))}>
+                Stay signed in
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn btn-quiet" onClick={() => setAsking(true)}>
+              Sign out everywhere
+            </button>
+          )}
+        </div>
+      </div>
     </>
   );
 }

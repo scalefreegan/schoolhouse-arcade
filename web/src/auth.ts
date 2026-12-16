@@ -136,6 +136,19 @@ export async function signOut(): Promise<void> {
   await supabase?.auth.signOut({ scope: "local" });
 }
 
+/**
+ * Sign this grown-up out on every device, this one too: for a tablet that
+ * was lost or given away. The others' sessions end at Supabase at once, but
+ * the pass each already holds is good until it runs out (an hour at most),
+ * which the screen says. Throws, with this device still signed in, when
+ * Supabase could not be told.
+ */
+export async function signOutEverywhere(): Promise<void> {
+  const { error } = (await supabase?.auth.signOut({ scope: "global" })) ?? { error: null };
+  if (error) throw error;
+  await signOut();
+}
+
 /** Take the emailed link's `?code=` off the address once it has been used, keeping the route. */
 export function tidyAddress(): void {
   const u = new URL(window.location.href);
